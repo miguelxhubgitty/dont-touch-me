@@ -2,6 +2,13 @@
 
 Use [CURRENT_STATE.md](CURRENT_STATE.md) for implemented behavior, the review queue and public release status. Follow [BRANCH_WORKFLOW.md](BRANCH_WORKFLOW.md) for design approval, topic branches and integration.
 
+## Decision status and reconsideration
+
+- **Approved:** has an explicit owner-approved design and may be implemented only under the normal branch/PR rules.
+- **Deferred:** idea retained for later, **not** approved for development and **not** a rejection. Revisit only when the owner asks or a material new requirement changes the priority.
+- **Rejected:** the owner explicitly declined the proposal. Record the decision, date, owner's wording where available, and reason; do not suggest it again without a material new reason or explicit owner request. Never infer rejection from silence or deferral.
+- Ideas from agents belong in plans or the roadmap for consideration, not directly in the implementation queue.
+
 ## Animation milestone
 
 1. **[Stretch](plans/stretch-idle.md)** — An occasional 1.8-second upward stretch, squint, hold and return.
