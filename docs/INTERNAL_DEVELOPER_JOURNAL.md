@@ -570,3 +570,13 @@ Verification:
 - `tests/adobe_playable.gd` now fails if any `Polygon2D` remains in the shipping scene, or if the replacement eyes differ from the authored polygon, colour or position.
 
 First fixed on `release/0.1.1` (commit `9c93cf5`); this entry and the fix are backported to `main` unchanged. When the project moves to Godot 4.8 or later, the swap can be removed.
+
+## Local save foundation (PR #82, 2026-12-03)
+
+What: `SaveStore`, the game's first autoload, owns `user://save.json`. Features register named, versioned sections; the store reads, validates, migrates and writes them, and knows nothing about gameplay. No feature registers anything yet, so the current game never creates the file. Audio and orientation settings stay in their own `.cfg` files, untouched.
+
+Why JSON: `JSON.parse` never builds engine objects from a file, the file is readable, and validation is explicit per section.
+
+Safety model: nothing the store cannot read or does not understand is ever overwritten or deleted. Damaged files are renamed to `.unreadable`; a save from a newer game turns saving off for the session; newer and unknown sections are written back as read; a section that fails validation is kept beside the fresh one as `<name>.unreadable`. Writes go to `.tmp`, are re-read and checked, then the old file becomes `.previous` and the temp file takes its place.
+
+Lesson: a mutation check showed my planned rule ("only trust the temp file when save.json is gone") was never exercised. Thinking it through, a complete temp file can only exist after an unfinished write, so it is always the newest save; loading it first is both simpler and safer. Also, `JSON.parse_string` logs an engine error on bad input; `JSON.new().parse()` reports quietly, which matters because damaged saves are expected input.

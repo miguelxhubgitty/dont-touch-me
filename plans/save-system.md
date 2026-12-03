@@ -1,6 +1,6 @@
 # Local save system foundation (proposal)
 
-Status: **Proposal awaiting owner design approval. No implementation.**
+Status: **Approved by the owner 2026-12-03 (autoload `SaveStore`, JSON, settings kept separate, recovery notices; recover from interruption at every write stage; never overwrite newer saves or sections; keep it simple). Implemented on `claude/save-system-plan` (PR #82), awaiting review.**
 Base: `origin/main` at `f487c84`. Workstream 2 of 3; roadmap task T01 (feature F07).
 Player-visible behavior in this step: none. The foundation stores nothing new until a feature
 (discoveries, unlocks, inventory, customization) registers data with it.
@@ -141,3 +141,14 @@ restart (IndexedDB and app sandbox), recorded in `TESTING.md`.
 3. Leave audio and orientation settings in their current files (recommended) versus consolidating
    now.
 4. The recovery notice wording above.
+
+## Implementation record (2026-12-03)
+
+- `scripts/save_store.gd` (autoload `SaveStore` in `project.godot`), `tests/save_store.gd` (74 checks, in `fast`), `tests/run.ps1` (suite registered).
+- **Deviations from the pseudocode, for review:**
+  1. Load order is `save.json.tmp` (only if complete and valid), then `save.json`, then `.previous`. A temporary file survives only a write that did not finish, so a complete one is always the newest save; this recovers more than the planned order and needs no special case. A half-written temporary file is ignored, never set aside, and replaced by the next write.
+  2. A save from a newer game (schema above 1) disables saving for the session with the notice "This save is from a newer version of the game. Progress will not be saved here." A failed write shows "Progress could not be saved." These sit beside the two approved notices and "could not be read or moved" from the plan.
+  3. A section that fails validation or migration is kept, untouched, as `<name>.unreadable` inside the save, and the feature restarts from its defaults (rather than locking the feature out of saving).
+  4. Values are compared and written back by value. JSON stores numbers as decimals, so preserved sections keep their values exactly, but whole numbers may be rewritten as `9.0`, and integers above 2^53 would lose precision (none exist today).
+  5. The `restart` step for the scenario runner (PR #81) follows once both PRs are merged.
+- **Evidence (Windows, Godot 4.7.2):** `save_store` 74/74, covering every interruption point of the write (half-written temp file; complete temp file before renames; stop between the two renames, with a valid or damaged temp file), eight kinds of damaged file, repeated damage, newer schema and newer section, unknown sections, migration, invalid sections, write failure and untouched settings files. Mutation checks: removing the newer-save guard fails 3 checks; reverting the load order fails 19. `fast` (9 suites), `audio` (11) and `animation` (22) pass. A throwaway `.pck` export contains `SaveStore` and no tests, runs with no errors, and creates no save file. The notice was rendered once over the real game for a visual check (bottom of the screen, HUD colors, does not block touches). Web and mobile persistence remain manual release checks.

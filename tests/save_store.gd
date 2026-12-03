@@ -1,0 +1,232 @@
+extends SceneTree
+## SaveStore regression (plans/save-system.md). Every case uses its own folder inside the
+## per-run temp profile; tests/run.ps1's profile guard keeps this off real player data.
+
+const Store := preload("res://scripts/save_store.gd")
+const ROOT := "user://save-tests"
+var failures := 0
+var checks := 0
+var case_number := 0
+var stores: Array[Node] = []
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		printerr("FAIL: " + message)
+
+func valid_counter(data) -> bool:
+	return typeof(data) == TYPE_DICTIONARY and typeof(data.get("count")) in [TYPE_INT, TYPE_FLOAT] and data.count >= 0
+
+func new_case() -> String:
+	case_number += 1
+	var dir := "%s/case-%d" % [ROOT, case_number]
+	DirAccess.make_dir_recursive_absolute(dir)
+	return dir + "/save.json"
+
+func store_at(path: String):
+	var store = Store.new()
+	stores.append(store)
+	store.save_path = path
+	store.load_save()
+	return store
+
+func envelope(sections: Dictionary, schema := 1) -> String:
+	return JSON.stringify({"format": "dtm-save", "schema": schema, "written_at": "", "game_version": "", "sections": sections})
+
+func write_text(path: String, text: String) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+func read_text(path: String) -> String:
+	return FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+
+func counter_file(count: int) -> String:
+	return envelope({"counter": {"version": 1, "data": {"count": count}}})
+
+func counter(store) -> int:
+	return int(store.register("counter", 1, {"count": 0}, valid_counter).count)
+
+func run() -> void:
+	DirAccess.make_dir_recursive_absolute(ROOT)
+	fresh_and_round_trip()
+	rolling_previous()
+	interrupted_writes()
+	corruption()
+	newer_versions()
+	sections_migrate_and_quarantine()
+	write_failure()
+	settings_untouched()
+	autoload_present()
+	for store in stores:
+		store.free()
+	print("Save store checks: %d; failures: %d" % [checks, failures])
+	quit(1 if failures else 0)
+
+func fresh_and_round_trip() -> void:
+	var path := new_case()
+	var store = store_at(path)
+	check(counter(store) == 0 and store.notice == "", "fresh profile returns defaults without a notice")
+	check(store.flush() and not FileAccess.file_exists(path), "nothing is written until a section changes")
+	check(store.set_section("counter", {"count": 7}) and store.flush(), "a changed section is written")
+	check(FileAccess.file_exists(path) and not FileAccess.file_exists(path + ".tmp"), "save written, no temporary file left")
+	check(counter(store_at(path)) == 7, "restart restores the saved value")
+	check(not store.set_section("counter", {"count": -1}), "invalid data is refused")
+	check(not store.set_section("missing", {}), "unregistered sections are refused")
+
+func rolling_previous() -> void:
+	var path := new_case()
+	var store = store_at(path)
+	counter(store)
+	for value in [1, 2, 3]:
+		store.set_section("counter", {"count": value})
+		check(store.flush(), "write %d succeeds over existing files" % value)
+	check(counter(store_at(path)) == 3, "latest write is current")
+	check(JSON.parse_string(read_text(path + ".previous")).sections.counter.data.count == 2, ".previous keeps the write before")
+
+## Builds the file state a crash leaves after each step of _write and loads it.
+func interrupted_writes() -> void:
+	# Step 1: stopped while writing the temporary file.
+	var path := new_case()
+	write_text(path, counter_file(4))
+	write_text(path + ".tmp", counter_file(5).substr(0, 20))
+	var store = store_at(path)
+	check(counter(store) == 4 and store.notice == "", "half-written temp file is ignored; current save loads")
+	store.set_section("counter", {"count": 6})
+	check(store.flush() and counter(store_at(path)) == 6, "next write replaces the abandoned temp file")
+	# Steps 2-3: temporary file complete, nothing renamed yet.
+	path = new_case()
+	write_text(path, counter_file(4))
+	write_text(path + ".tmp", counter_file(5))
+	store = store_at(path)
+	check(counter(store) == 5 and store.notice == "", "a complete temp file is the newest save and loads")
+	store.set_section("counter", {"count": 7})
+	check(store.flush() and counter(store_at(path)) == 7 and not FileAccess.file_exists(path + ".tmp"), "the next write completes normally")
+	# Step 4: save.json already moved to .previous, temp file not yet renamed.
+	path = new_case()
+	write_text(path + ".previous", counter_file(4))
+	write_text(path + ".tmp", counter_file(5))
+	store = store_at(path)
+	check(counter(store) == 5 and store.notice == "", "stop between renames recovers the finished new save")
+	store.set_section("counter", {"count": 8})
+	check(store.flush() and counter(store_at(path)) == 8, "saving continues normally after that recovery")
+	# Step 4 with a damaged temp file: fall back to the previous save.
+	path = new_case()
+	write_text(path + ".previous", counter_file(4))
+	write_text(path + ".tmp", "{\"format\":")
+	store = store_at(path)
+	check(counter(store) == 4 and store.notice == Store.RESTORED_NOTICE, "damaged temp file falls back to .previous with a notice")
+	check(not FileAccess.file_exists(path + ".tmp.unreadable"), "half-written temp files are not kept as unreadable copies")
+
+func corruption() -> void:
+	var damaged := {
+		"truncated": counter_file(1).substr(0, 30),
+		"not json": "hello",
+		"wrong format": JSON.stringify({"format": "other", "schema": 1, "sections": {}}),
+		"schema text": JSON.stringify({"format": "dtm-save", "schema": "1", "sections": {}}),
+		"schema fraction": JSON.stringify({"format": "dtm-save", "schema": 1.5, "sections": {}}),
+		"sections list": JSON.stringify({"format": "dtm-save", "schema": 1, "sections": []}),
+		"section without data": envelope({"counter": {"version": 1}}),
+		"too large": " ".repeat(Store.MAX_BYTES + 1),
+	}
+	for label in damaged:
+		var path := new_case()
+		write_text(path, damaged[label])
+		var original: String = damaged[label]
+		var store = store_at(path)
+		check(counter(store) == 0, "%s: starts fresh" % label)
+		check(store.notice == Store.SET_ASIDE_NOTICE, "%s: notice shown" % label)
+		check(not FileAccess.file_exists(path) and read_text(path + ".unreadable") == original, "%s: kept aside byte for byte" % label)
+		check(store.saving_enabled, "%s: saving continues" % label)
+	# A damaged save with a good previous one restores the previous.
+	var path := new_case()
+	write_text(path, "garbage")
+	write_text(path + ".previous", counter_file(3))
+	var store = store_at(path)
+	check(counter(store) == 3 and store.notice == Store.RESTORED_NOTICE, "damaged save restores .previous with a notice")
+	# Repeated damage never overwrites an earlier unreadable copy.
+	write_text(path, "garbage two")
+	store_at(path)
+	check(read_text(path + ".unreadable") == "garbage" and read_text(path + ".unreadable-2") == "garbage two", "each unreadable copy is kept")
+
+func newer_versions() -> void:
+	# A save from a newer game is never overwritten.
+	var path := new_case()
+	var newer := envelope({"counter": {"version": 1, "data": {"count": 9}}}, 2)
+	write_text(path, newer)
+	write_text(path + ".previous", counter_file(1))
+	var store = store_at(path)
+	check(store.notice == Store.NEWER_NOTICE and not store.saving_enabled, "newer schema disables saving with a notice")
+	counter(store)
+	store.set_section("counter", {"count": 5})
+	check(not store.flush(), "flush refuses while saving is disabled")
+	check(read_text(path) == newer and JSON.parse_string(read_text(path + ".previous")).sections.counter.data.count == 1, "newer save and .previous untouched")
+	# A section from a newer version is kept exactly and cannot be replaced.
+	path = new_case()
+	var future := {"version": 3, "data": {"count": 9, "new_field": ["x"]}}
+	write_text(path, envelope({"counter": future, "other": {"version": 1, "data": {"count": 1}}}))
+	store = store_at(path)
+	check(counter(store) == 0, "newer section gives the feature its defaults")
+	check(not store.set_section("counter", {"count": 1}), "newer section cannot be overwritten")
+	store.register("other", 1, {"count": 0}, valid_counter)
+	store.set_section("other", {"count": 2})
+	check(store.flush(), "other sections still save")
+	var saved = JSON.parse_string(read_text(path)).sections
+	check(saved.counter == JSON.parse_string(JSON.stringify(future)) and saved.other.data.count == 2, "newer section written back untouched")
+	# Unknown sections survive.
+	path = new_case()
+	write_text(path, envelope({"later_feature": {"version": 1, "data": {"a": [1, 2]}}}))
+	store = store_at(path)
+	counter(store)
+	store.set_section("counter", {"count": 1})
+	store.flush()
+	check(JSON.parse_string(read_text(path)).sections.later_feature.data.a == [1.0, 2.0], "unknown section preserved")
+
+func sections_migrate_and_quarantine() -> void:
+	var path := new_case()
+	write_text(path, envelope({"counter": {"version": 1, "data": {"total": 4}}}))
+	var store = store_at(path)
+	var migrate := func(from: int, data):
+		return {"count": data.total} if from == 1 and data.has("total") else null
+	var data = store.register("counter", 2, {"count": 0}, valid_counter, migrate)
+	check(data.count == 4, "section migrates from version 1 to 2")
+	check(store.flush(), "migration is written")
+	var saved = JSON.parse_string(read_text(path)).sections.counter
+	check(saved.version == 2 and saved.data.count == 4, "saved as version 2")
+	# Data that fails validation is kept aside and the feature starts fresh.
+	path = new_case()
+	var bad := {"version": 1, "data": {"count": "lots"}}
+	write_text(path, envelope({"counter": bad}))
+	store = store_at(path)
+	check(counter(store) == 0, "invalid section gives defaults")
+	check(store.set_section("counter", {"count": 1}) and store.flush(), "feature can save again")
+	saved = JSON.parse_string(read_text(path)).sections
+	check(saved.counter.data.count == 1 and saved["counter.unreadable"] == JSON.parse_string(JSON.stringify(bad)), "invalid section kept as counter.unreadable")
+
+func write_failure() -> void:
+	var path := new_case()
+	var store = store_at(path.get_base_dir() + "/no-such-folder/save.json")
+	counter(store)
+	store.set_section("counter", {"count": 1})
+	check(not store.flush(), "write into a missing folder fails")
+	check(store.notice == Store.WRITE_FAILED_NOTICE and not store.saving_enabled, "failure is reported and saving stops")
+
+func settings_untouched() -> void:
+	var files := {"user://audio_settings.cfg": "[audio]\nmuted=false\n", "user://audio_volumes.cfg": "[volumes]\nMusic=36\n\n[display]\norientation=\"Portrait\"\n"}
+	for file in files:
+		write_text(file, files[file])
+	var store = store_at(new_case())
+	counter(store)
+	store.set_section("counter", {"count": 2})
+	store.flush()
+	for file in files:
+		check(read_text(file) == files[file], "%s unchanged by the save store" % file.get_file())
+
+func autoload_present() -> void:
+	var autoload := root.get_node_or_null("SaveStore")
+	check(autoload != null and autoload.get_script() == Store, "SaveStore autoload is registered")
+	check(autoload != null and autoload.save_path == "user://save.json" and not FileAccess.file_exists("user://save.json"), "the current game creates no save file")
