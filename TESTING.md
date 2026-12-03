@@ -28,6 +28,22 @@ pwsh -File tests/run.ps1 -Suite python,workflow -Python <path-to-python>
 
 Add `-Quiet` to any run to print one `PASS: <check> (<seconds>s)` line per check. If a check fails, the runner prints that check's full output under `--- <check> (FAILED) ---` and stops. Quiet mode only changes what is printed. Failure detection stays the same.
 
+### Gameplay scenarios
+
+Scenarios are short, deterministic gameplay scripts ([plan](plans/gameplay-scenario-runner.md)). Each is a JSON fixture in `tests/scenarios/`, played by `tests/scenario_runner.gd` on the real `main.tscn` with both random generators seeded, 60 Hz manual ticks and genuine viewport touch or mouse input. Scenarios in the `fast` group run with every `fast` and `full` run.
+
+```powershell
+pwsh -File tests/run.ps1 -Scenario list                      # ids, groups and descriptions
+pwsh -File tests/run.ps1 -Scenario sleep_wake                # one scenario, headless
+pwsh -File tests/run.ps1 -Scenario pilot -Repeat 3           # a group, repeated to prove identical traces
+pwsh -File tests/run.ps1 -Scenario yawn_interrupt -Render    # also saves PNGs at capture steps (needs a display)
+```
+
+Output is one `STEP` line per action and per idle-stage change, then `SCENARIO_PASS` or `SCENARIO_FAILED <step> <reason>`; the exit code matches. Rendered PNGs go to `test-output/scenarios-<timestamp>/`. Headless runs skip captures and say so.
+
+Fixture fields: `id` (the file name), `version` (1), `description`, `groups`, `seeds` (`rng`, `idle_rng`), optional `viewport` and `renderer` (`authored` or `fallback`), and `steps`. Steps are an allowlist: `ticks`, `until` (with `max_ticks`), `poke` (`body_center`, `miss` or `[x, y]`, optional `offset` and `input`), `arm_idle` (forced setup through `tests/idle_fixture.gd`, labelled in the trace), `assert` (`[field, op, value]`), `viewport`, `capture` and `label`. Fields and operators are listed in the runner. A fixture with an unknown step, key, field or out-of-range value fails before any scene loads. To support a new gameplay feature, add a field to `value_of` or a step to the validator and `do_step`; fixtures cannot run arbitrary code or name files.
+
+The audio manager is unmuted under the silent Dummy driver so the `events` field records requested cue names.
 ### When to run what
 
 | When | Run |
@@ -43,7 +59,7 @@ Avoid running the full suite repeatedly during a task. It is the gate for merged
 
 Godot's Dummy driver is the default. Add `-AudioDriver WASAPI` on Windows for audio suites to use the real Windows driver. Tests still need physical listening checks. Pixel comparisons require a working graphical session with the Compatibility renderer. Always check reported skips and limitations. Full mode also needs Python and Git with the referenced aesthetic history available. To make that ref available, run `git fetch --no-tags origin aesthetic/typography-v1`. Set `DTM_ALPHA_WINDOWS_ZIP` to a known local frozen Alpha ZIP for the optional real-input MSIX regression. The Python suite reports any skipped cases, including unavailable local historical packages or Pillow.
 
-The runner creates a fresh temporary Godot profile for user data and logs. Godot import can regenerate local `.import` or `.uid` metadata, so use a dedicated topic worktree and keep unrelated generated changes out of commits. The typography workflow uses a disposable Git clone under ignored `test-output/`. The runner leaves these files available for diagnosis.
+The runner creates a fresh temporary Godot profile for user data and logs (APPDATA, LOCALAPPDATA and XDG_* everywhere, plus HOME on macOS, where `user://` lives under `~/Library/Application Support`). Before the import or any suite, `tests/profile_guard.gd` checks that `user://` resolves inside that profile and stops the whole run if it does not, so no test can read or write a player's real settings or saves. The scenario runner repeats the check before loading a scene. Godot import can regenerate local `.import` or `.uid` metadata, so use a dedicated topic worktree and keep unrelated generated changes out of commits. The typography workflow uses a disposable Git clone under ignored `test-output/`. The runner leaves these files available for diagnosis.
 
 ## Continuous integration
 

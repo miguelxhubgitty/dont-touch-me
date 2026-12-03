@@ -571,6 +571,16 @@ Verification:
 
 First fixed on `release/0.1.1` (commit `9c93cf5`); this entry and the fix are backported to `main` unchanged. When the project moves to Godot 4.8 or later, the swap can be removed.
 
+## Gameplay scenario runner (PR #81, 2026-12-03)
+
+Why: agents were checking gameplay either with one-off test files or by watching the game with computer control, which is slow, costs screenshots and cannot be replayed exactly. A scenario is now a small JSON file that puts the real game in a known state and asserts what happens: `pwsh -File tests/run.ps1 -Scenario <id>`.
+
+How it stays honest: both random generators are seeded after the scene is ready; time only moves in exact 1/60 s ticks through `advance()` (the manual test subclass stops real-time processing, so window focus can't advance it); pokes are real Godot touch or mouse events pushed into the viewport, so they go through the same hit rules as a player's finger. Forced setups (`arm_idle`) are labelled in the trace. Each fixture can be repeated in one process and the traces must match exactly.
+
+Safety: Godot keeps settings and future saves in `user://`. Tests already ran in a temporary profile, but on macOS `user://` follows HOME rather than the variables the runner changed. `run.ps1` now moves HOME on macOS as well, and `tests/profile_guard.gd` stops the whole test run unless `user://` is inside the temporary profile.
+
+Lesson: the first run "failed" on two of my own expectations, not the game. Stage AWAKE arrives one tick after 3.0 s because repeated float additions land just under 3.0, and annoyance decays more slowly than I had guessed. The fixtures now assert the real values, which also pins the decay formula.
+
 ## Local save foundation (PR #82, 2026-12-03)
 
 What: `SaveStore`, the game's first autoload, owns `user://save.json`. Features register named, versioned sections; the store reads, validates, migrates and writes them, and knows nothing about gameplay. No feature registers anything yet, so the current game never creates the file. Audio and orientation settings stay in their own `.cfg` files, untouched.
