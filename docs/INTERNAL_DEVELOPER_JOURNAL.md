@@ -580,3 +580,13 @@ How it stays honest: both random generators are seeded after the scene is ready;
 Safety: Godot keeps settings and future saves in `user://`. Tests already ran in a temporary profile, but on macOS `user://` follows HOME rather than the variables the runner changed. `run.ps1` now moves HOME on macOS as well, and `tests/profile_guard.gd` stops the whole test run unless `user://` is inside the temporary profile.
 
 Lesson: the first run "failed" on two of my own expectations, not the game. Stage AWAKE arrives one tick after 3.0 s because repeated float additions land just under 3.0, and annoyance decays more slowly than I had guessed. The fixtures now assert the real values, which also pins the decay formula.
+
+## Local save foundation (PR #82, 2026-12-03)
+
+What: `SaveStore`, the game's first autoload, owns `user://save.json`. Features register named, versioned sections; the store reads, validates, migrates and writes them, and knows nothing about gameplay. No feature registers anything yet, so the current game never creates the file. Audio and orientation settings stay in their own `.cfg` files, untouched.
+
+Why JSON: `JSON.parse` never builds engine objects from a file, the file is readable, and validation is explicit per section.
+
+Safety model: nothing the store cannot read or does not understand is ever overwritten or deleted. Damaged files are renamed to `.unreadable`; a save from a newer game turns saving off for the session; newer and unknown sections are written back as read; a section that fails validation is kept beside the fresh one as `<name>.unreadable`. Writes go to `.tmp`, are re-read and checked, then the old file becomes `.previous` and the temp file takes its place.
+
+Lesson: a mutation check showed my planned rule ("only trust the temp file when save.json is gone") was never exercised. Thinking it through, a complete temp file can only exist after an unfinished write, so it is always the newest save; loading it first is both simpler and safer. Also, `JSON.parse_string` logs an engine error on bad input; `JSON.new().parse()` reports quietly, which matters because damaged saves are expected input.
