@@ -1,6 +1,6 @@
 # Deterministic gameplay scenario runner (proposal)
 
-Status: **Proposal awaiting owner design approval. No implementation.**
+Status: **Approved by the owner 2026-12-03 (runner, three pilot scenarios, 60 Hz; full isolation on macOS and Windows; reusable for future features). Implemented on `claude/scenario-runner-plan` (PR #81), awaiting review.**
 Base: `origin/main` at `f487c84`. Workstream 1 of 3 (with `plans/save-system.md` and
 `plans/customization.md`). Player-visible behavior: none; test-only.
 
@@ -153,3 +153,10 @@ for what scripts cannot show: real touch feel, device audio, focus behavior and 
 2. Approve the three pilot fixtures.
 3. Fixture tick rate 60 Hz (recommended), or 90 Hz to match the multiples-of-nine preference. 60 Hz
    matches the existing manual-step tests, so it is the default unless you prefer otherwise.
+
+## Implementation record (2026-12-03)
+
+- `tests/scenario_runner.gd`, `tests/profile_guard.gd`, `tests/scenarios/{sleep_wake,annoyance_streak,yawn_interrupt}.json`, `tests/run.ps1` (`-Scenario`, `-Render`, `-Repeat`, scenario groups, profile guard, HOME on macOS) and `TESTING.md`.
+- **Deviations from the pseudocode (minor, recorded for review):** the `hud` step is not implemented yet (HUD isolation stays covered by the existing `manual_landscape` and privacy-policy suites; add the step when a scenario needs it). `restart` and `save_fixture` wait for the save system, as planned. The profile check also runs once for every `run.ps1` invocation (`tests/profile_guard.gd`), not only for scenarios.
+- **Findings recorded by the fixtures:** the AWAKE stage starts at tick 181, not 180, because 180 additions of 1/60 s land just under 3.0 s (existing behavior, now asserted as within one tick). Annoyance holds through the 3 s grace period and then follows 0.45 × (idle − 3)², matching `CURRENT_STATE.md`.
+- **Evidence (Windows, Godot 4.7.2):** `-Scenario pilot -Repeat 3` passes with identical traces; headless and rendered traces match line for line (90 lines); all three pass on the fallback renderer and with different seeds (which change the chosen idles); wrong expectations failed before being corrected; an invalid fixture and a mismatched or missing profile are refused before any scene loads, writing nothing; `fast` (8 suites + 3 scenarios) and `workflow` pass. macOS isolation (HOME) is implemented but not yet run on a Mac.
