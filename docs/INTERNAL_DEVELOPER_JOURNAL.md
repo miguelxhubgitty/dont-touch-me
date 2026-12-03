@@ -590,3 +590,13 @@ Why JSON: `JSON.parse` never builds engine objects from a file, the file is read
 Safety model: nothing the store cannot read or does not understand is ever overwritten or deleted. Damaged files are renamed to `.unreadable`; a save from a newer game turns saving off for the session; newer and unknown sections are written back as read; a section that fails validation is kept beside the fresh one as `<name>.unreadable`. Writes go to `.tmp`, are re-read and checked, then the old file becomes `.previous` and the temp file takes its place.
 
 Lesson: a mutation check showed my planned rule ("only trust the temp file when save.json is gone") was never exercised. Thinking it through, a complete temp file can only exist after an unfinished write, so it is always the newest save; loading it first is both simpler and safer. Also, `JSON.parse_string` logs an engine error on bad input; `JSON.new().parse()` reports quietly, which matters because damaged saves are expected input.
+
+## Customization C1: attachment prototype (PR #83, 2026-12-03)
+
+What: a cosmetic attachment system with one placeholder hat, equipped only by tests and scenarios. Gameplay names an `asset_id`; `assets/customization/asset_map.json` resolves it to a texture and pivot, so approved art can replace the placeholder by editing the map and the file only.
+
+How both renderers agree: anchors are body-local points (the same space both renderers use; the eyes sit at y = -113). In the authored renderer the hat is a child of the AnimationPlayer's `Breathing` node, so it inherits every reaction transform for free. In the fallback it is drawn inside the blob's own `_draw` while the body transform is set. That placement also solves layering: a child node would draw after the parent's `_draw`, in front of the sign and box; drawing inside `_draw` puts it between the face and the props.
+
+Why placeholders can't ship: the PNG lives under `tests/`, already excluded from every export preset, and the catalog refuses non-shippable entries in release builds. The release asset gate also fails on placeholder entries.
+
+Lesson: `queue_free()` leaves a node in the tree until the frame ends, so an "unequip removes everything" check failed until the sprite was also detached immediately.

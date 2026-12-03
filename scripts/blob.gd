@@ -1,6 +1,7 @@
 extends Node2D
 ## One clock owns every pose. No asynchronous reactions or overlapping tweens.
 const AudioManager = preload("res://scripts/audio_manager.gd")
+const Attachments = preload("res://scripts/customization/attachments.gd")
 
 enum Reaction { NONE, BLINK, SIDE_EYE, SQUISH, IRRITATED, DONT, SERIOUSLY,
 	SLIDE, JUMP, SHAKE, FLATTEN, TURN, STOP, SIGN, BOX, RUN, WAKE, RECOIL, PUFFER_HUFF }
@@ -113,6 +114,8 @@ var intro_alpha := 1.0
 var last_size := Vector2.ZERO
 var font: Font
 var audio_manager: Node
+## Cosmetic attachments (plans/customization.md); null until something is equipped.
+var attachments = null
 
 func _ready() -> void:
 	free_jump_enabled = free_jump_enabled or "--free-jump" in OS.get_cmdline_user_args()
@@ -687,6 +690,22 @@ func _update_pose() -> void:
 			body_scale += Vector2(-0.12, 0.24) * envelope
 			eye_open = 1.35 if t < 0.55 else 0.4
 
+## Equips a cosmetic item by asset_id (see assets/customization/asset_map.json). Test fixtures and
+## scenarios only, for now; there is no player-facing wardrobe yet.
+func equip_attachment(slot: String, asset_id: String) -> bool:
+	if attachments == null:
+		attachments = Attachments.new(self)
+	var ok: bool = attachments.equip(slot, asset_id)
+	if attachments.equipped.is_empty():
+		attachments = null
+	return ok
+
+func unequip_attachment(slot: String) -> void:
+	if attachments != null:
+		attachments.unequip(slot)
+		if attachments.equipped.is_empty():
+			attachments = null
+
 func _puffer_spike(outline: PackedVector2Array, index: int) -> PackedVector2Array:
 	var count := outline.size()
 	var root_point := outline[index]
@@ -756,6 +775,8 @@ func _draw() -> void:
 	var height := maxf(0.0, anchor.y - body_position.y)
 	_ellipse(Vector2(body_position.x, anchor.y + 5), Vector2(111.0 - minf(height * 0.2, 45), 13), Color(0.35, 0.31, 0.24, 0.075))
 	draw_set_transform(body_position, body_angle, _fallback_body_scale())
+	if attachments != null:
+		attachments.draw_fallback(self, true)
 	var outline := _silhouette()
 	if spike_extension > 0.0:
 		_draw_puffer_spikes(outline)
@@ -783,6 +804,8 @@ func _draw() -> void:
 	if touch_flash > 0.0:
 		for side in [-1.0, 1.0]:
 			draw_line(Vector2(side * 136, -143), Vector2(side * (136 + 13 * touch_flash), -151), Color(MUTED, touch_flash), 3.0, true)
+	if attachments != null:
+		attachments.draw_fallback(self, false)
 	draw_set_transform(Vector2.ZERO)
 	if sign_amount > 0.0:
 		_draw_sign()
