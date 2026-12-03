@@ -52,6 +52,9 @@ const IDLE_WEIGHTS := [
 ]
 const IDLE_HANDOFF_SECONDS := 0.27
 const YAWN_PINK := Color("D98E9A")
+const YAWN_SHADOW := Color("7D3B49")
+const YAWN_CAVITY_MID := Color("924A59", 0.45)
+const YAWN_TONGUE_HI := Color("E6A6B1", 0.72)
 const STARTLED_OPEN := 0.036
 const STARTLED_SHUT := 0.072
 const STARTLED_END := 0.18
@@ -482,6 +485,60 @@ func _set_yawn_mouth(opening: float) -> void:
 	for i in range(24): yawn_mouth.append(-quarter[i] + Vector2(0, -66))
 	for i in range(24, 0, -1): yawn_mouth.append(quarter[i] * Vector2(1, -1) + Vector2(0, -66))
 
+func _yawn_opening_ratio(mouth_poly: PackedVector2Array) -> float:
+	if mouth_poly.size() != 96:
+		return 0.0
+	return clampf((mouth_poly[24].y - mouth_poly[72].y) * 0.5 / (36.5 * 0.85 * 0.9), 0.0, 1.0)
+
+func _yawn_cavity_mid_polygon(mouth_poly: PackedVector2Array, opening: float) -> PackedVector2Array:
+	var center := Vector2(0.0, -66.0)
+	var offset := Vector2(0.0, 1.5 * opening)
+	var out := PackedVector2Array()
+	for point in mouth_poly:
+		out.append(center + (point - center) * 0.84 + offset)
+	return out
+
+func _yawn_tongue_polygon(mouth_poly: PackedVector2Array) -> PackedVector2Array:
+	var opening := _yawn_opening_ratio(mouth_poly)
+	if opening <= 0.02:
+		return PackedVector2Array()
+	var center := Vector2(0.0, -66.0)
+	var inset := 0.985
+	var left_edge := center + (mouth_poly[45] - center) * inset
+	var right_edge := center + (mouth_poly[3] - center) * inset
+	var half_height := (mouth_poly[24].y - mouth_poly[72].y) * 0.5 * inset
+	var pts := PackedVector2Array()
+	for j in range(25):
+		var u := float(j) / 24.0
+		var pos := left_edge.lerp(right_edge, u)
+		pos.y -= sin(PI * u) * (half_height * 0.34)
+		pts.append(pos)
+	for k in range(4, 45):
+		pts.append(center + (mouth_poly[k] - center) * inset)
+	return pts
+
+func _yawn_highlight_polygon(opening: float) -> PackedVector2Array:
+	if opening <= 0.35:
+		return PackedVector2Array()
+	var center := Vector2(0.0, -66.0 + 3.0 * opening)
+	var radius := Vector2(8.5 * opening, 2.8 * opening)
+	var pts := PackedVector2Array()
+	for i in range(24):
+		var a := TAU * float(i) / 24.0
+		pts.append(center + Vector2(cos(a) * radius.x, sin(a) * radius.y))
+	return pts
+
+func _draw_yawn_mouth(canvas: CanvasItem) -> void:
+	var opening := _yawn_opening_ratio(yawn_mouth)
+	canvas.draw_colored_polygon(yawn_mouth, YAWN_SHADOW)
+	canvas.draw_colored_polygon(_yawn_cavity_mid_polygon(yawn_mouth, opening), YAWN_CAVITY_MID)
+	var tongue := _yawn_tongue_polygon(yawn_mouth)
+	if not tongue.is_empty():
+		canvas.draw_colored_polygon(tongue, YAWN_PINK)
+	var hi := _yawn_highlight_polygon(opening)
+	if not hi.is_empty():
+		canvas.draw_colored_polygon(hi, YAWN_TONGUE_HI)
+
 func _apply_stage_idle_pose() -> void:
 	if asleep:
 		gaze = Vector2.ZERO
@@ -761,7 +818,7 @@ func _draw() -> void:
 		_draw_puffer_spikes(outline)
 	draw_colored_polygon(outline, INK)
 	if not yawn_mouth.is_empty():
-		draw_colored_polygon(yawn_mouth, YAWN_PINK)
+		_draw_yawn_mouth(self)
 	var startled := _startled_active()
 	if turn_amount < 0.97 and (eye_open > 0.0 or startled):
 		var face_alpha := 1.0 - turn_amount

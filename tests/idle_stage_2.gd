@@ -117,8 +117,10 @@ func check_motion(actor, authored: bool) -> void:
 			check(actor.yawn_mouth.size() == 96 and actor.body_angle != 0.0, "Yawn has a filled mouth and peak shudder")
 			check(is_equal_approx(actor.yawn_mouth[0].x, 29.0 * 0.85 * 0.9), "approved Yawn mouth width")
 			check(is_equal_approx(actor.yawn_mouth[24].y - actor.yawn_mouth[72].y, 2.0 * 36.5 * 0.85 * 0.9), "approved Yawn mouth height at peak")
+			check(actor._yawn_opening_ratio(actor.yawn_mouth) > 0.9 and not actor._yawn_tongue_polygon(actor.yawn_mouth).is_empty(), "Yawn derives tongue shading inside contour")
 			if authored:
 				check(actor.mouth.visible and actor.mouth.get_parent() == actor.breathing, "authored mouth shares body transform")
+				check(actor.mouth.color == actor.YAWN_SHADOW and actor.mouth_tongue.visible and actor.mouth_tongue.color == actor.YAWN_PINK and not actor.mouth_tongue.polygon.is_empty(), "authored mouth renders shaded cavity and pink tongue")
 		if clip == actor.SpecialIdle.SLEEP_TWITCH:
 			check(actor.asleep and is_equal_approx(actor.eye_open, 0.07), "Twitch keeps its closed eyes")
 		var was_asleep: bool = actor.asleep
@@ -130,6 +132,8 @@ func check_motion(actor, authored: bool) -> void:
 		check((actor.reaction == actor.Reaction.WAKE) == was_asleep, "only true sleep enters WAKE")
 		actor.advance(0.037)
 		check(actor.yawn_mouth.is_empty(), "Yawn mouth is absent after the interruption closure")
+		if authored:
+			check(not actor.mouth.visible, "authored shaded mouth hides on interruption closure")
 	reset(actor)
 	IdleFixture.arm(actor, actor.SpecialIdle.FIGHTING_SLEEP, 16.2)
 	actor.advance(16.2)
