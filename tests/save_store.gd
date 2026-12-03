@@ -164,7 +164,24 @@ func temp_never_overrides_newer() -> void:
 		check(store.flush(), "%s: saving continues" % label)
 		var saved = JSON.parse_string(read_text(path)).sections
 		check(saved.later.version == 4.0 and saved.later.data.x == 1.0, "%s: the newer section survives the write" % label)
-	# A write refuses to replace files that became newer after loading.
+	# A complete temp file beside a damaged save.json: the damaged file is kept, and the good
+	# .previous is not overwritten by the next write.
+	path = new_case()
+	write_text(path, "damaged")
+	write_text(path + ".tmp", counter_file(5))
+	write_text(path + ".previous", counter_file(4))
+	store = store_at(path)
+	check(counter(store) == 5 and read_text(path + ".unreadable") == "damaged", "damaged save.json kept aside even when the temp file loads")
+	store.set_section("counter", {"count": 6})
+	check(store.flush() and read_text(path + ".unreadable") == "damaged", "the damaged copy survives the next write")
+	# A damaged .previous beside a good save.json is kept, not overwritten by the rolling rename.
+	path = new_case()
+	write_text(path, counter_file(3))
+	write_text(path + ".previous", "old damage")
+	store = store_at(path)
+	check(counter(store) == 3 and read_text(path + ".previous.unreadable") == "old damage", "damaged .previous kept aside")
+	store.set_section("counter", {"count": 4})
+	check(store.flush() and read_text(path + ".previous.unreadable") == "old damage", "the damaged .previous survives the next write")	# A write refuses to replace files that became newer after loading.
 	path = new_case()
 	store = store_at(path)
 	counter(store)
@@ -246,6 +263,12 @@ func sections_migrate_and_quarantine() -> void:
 	check(store.flush(), "migration is written")
 	var saved = JSON.parse_string(read_text(path)).sections.counter
 	check(saved.version == 2 and saved.data.count == 4, "saved as version 2")
+	var backup := path + ".pre-counter-v1"
+	check(JSON.parse_string(read_text(backup)).sections.counter.data.total == 4, "original version 1 kept as .pre-counter-v1")
+	for value in [5, 6]:
+		store.set_section("counter", {"count": value})
+		store.flush()
+	check(JSON.parse_string(read_text(backup)).sections.counter.data.total == 4, "the pre-migration copy survives later writes")
 	# Data that fails validation is kept aside and the feature starts fresh.
 	path = new_case()
 	var bad := {"version": 1, "data": {"count": "lots"}}

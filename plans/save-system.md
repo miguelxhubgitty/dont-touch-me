@@ -160,3 +160,9 @@ The owner approved the three revisions above and asked to verify that temporary-
 - A complete temporary file is used only if it holds every section of `save.json` at the same or a later version. Otherwise `save.json` loads and the temporary file is kept, renamed to `save.json.tmp.unused`, rather than being overwritten by the next write.
 - Before renaming anything, a write re-checks `save.json` and `.previous` and refuses to replace a file that became newer after loading (for example, written by another copy of the game).
 - Tests: 13 new checks (87 in total), including a mutation check: disabling the section-coverage rule fails the suite.
+
+## Review fixes (2026-12-03)
+
+- **Damaged files beside a loadable one:** the store used to stop at the first readable file. A damaged `save.json` beside a complete temporary file, or a damaged `.previous` beside a good `save.json`, stayed in place, so the next write's rename overwrote the good `.previous` or discarded the damaged copy. Every unreadable `save.json` and `.previous` is now kept aside as `.unreadable` before a file is chosen. Four new checks; they fail on the previous code.
+- **Section migration backup:** an upgraded section's original survived only in the rolling `.previous`, lost two writes later. The first write after a section migrates now keeps `save.json.pre-<section>-v<old>` once, never overwritten, as the schema-level `.pre-schema<N>` copy already did. Two new checks.
+- **Known limits, not changed:** a failed write disables saving for the rest of the session (simple and safe; the next launch retries). Web (IndexedDB) and mobile persistence remain manual release checks.

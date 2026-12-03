@@ -36,6 +36,8 @@ var _raw: Dictionary = {}
 ## Registered sections: name -> {"version", "default", "validate", "migrate", "data", "locked"}.
 var _sections: Dictionary = {}
 var _loaded_schema := 0
+## Sections upgraded since loading: name -> stored version. The first write keeps a copy first.
+var _migrated: Dictionary = {}
 var _dirty := false
 var _write_timer := -1.0
 var _notice_timer := 0.0
@@ -52,6 +54,7 @@ func load_save() -> void:
 	_dirty = false
 	_write_timer = -1.0
 	_loaded_schema = 0
+	_migrated.clear()
 	saving_enabled = true
 	var set_aside := false
 	# A temporary file only survives a write that did not finish, so when it is complete it is
@@ -74,16 +77,18 @@ func load_save() -> void:
 		if not _set_aside(candidates[0], ".unused"):
 			return
 		parsed.erase(candidates[0])
+	# Keep every unreadable save.json or .previous aside first, whichever file loads, so a later
+	# write can never rename or replace it. Half-written temporary files hold nothing new.
+	for path in candidates.slice(1):
+		if parsed.has(path) and parsed[path] == null:
+			set_aside = true
+			parsed.erase(path)
+			if not _set_aside(path):
+				return
 	for index in candidates.size():
 		var path: String = candidates[index]
-		if not parsed.has(path):
-			continue
-		var envelope = parsed[path]
-		if envelope == null:
-			if index != 0: # Never keep half-written temporary files; they hold nothing new.
-				set_aside = true
-				if not _set_aside(path):
-					return
+		var envelope = parsed.get(path)
+		if not envelope is Dictionary:
 			continue
 		_raw = envelope.sections
 		_loaded_schema = int(envelope.schema)
@@ -144,7 +149,9 @@ func register(name: String, version: int, default_data, validate: Callable, migr
 		data = migrate.call(stored_version, data) if migrate.is_valid() else null
 	if data != null and validate.call(data):
 		section.data = data
-		_dirty = _dirty or stored_version < version # Upgrade on the next write.
+		if stored_version < version:
+			_migrated[name] = stored_version
+			_dirty = true # Upgrade on the next write.
 	else:
 		# Keep what could not be used, untouched, beside the section; the feature starts fresh.
 		var kept := name + ".unreadable"
@@ -192,6 +199,7 @@ func flush() -> bool:
 		return false
 	_raw = sections
 	_loaded_schema = SCHEMA
+	_migrated.clear()
 	_dirty = false
 	_write_timer = -1.0
 	return true
@@ -215,9 +223,14 @@ func _write(text: String) -> bool:
 		if FileAccess.file_exists(existing) and parse_file(existing) is int:
 			DirAccess.remove_absolute(temporary)
 			return false
-	if _loaded_schema > 0 and _loaded_schema < SCHEMA and FileAccess.file_exists(save_path):
-		var backup := save_path + ".pre-schema%d" % SCHEMA
-		if not FileAccess.file_exists(backup):
+	# Before the first write after an upgrade, keep the original once (never overwritten).
+	var backups: Array[String] = []
+	if _loaded_schema > 0 and _loaded_schema < SCHEMA:
+		backups.append(save_path + ".pre-schema%d" % SCHEMA)
+	for name in _migrated:
+		backups.append(save_path + ".pre-%s-v%d" % [name, _migrated[name]])
+	for backup in backups:
+		if FileAccess.file_exists(save_path) and not FileAccess.file_exists(backup):
 			if DirAccess.copy_absolute(save_path, backup + ".tmp") != OK or DirAccess.rename_absolute(backup + ".tmp", backup) != OK:
 				return false
 	if FileAccess.file_exists(save_path) and DirAccess.rename_absolute(save_path, save_path + ".previous") != OK:
