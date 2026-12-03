@@ -1,6 +1,6 @@
 # Customization: inventory, wearables and furniture (proposal)
 
-Status: **Planning only. Proposal awaiting owner design approval. No implementation.**
+Status: **Approved by the owner 2026-12-03: head, face, neck and back slots; the existing vault placeholder hat; the proposed reaction rules for the prototype, subject to visual review; deformation, layering and both renderers; C1 first, with the wardrobe UI and final furniture placement deferred until reviewed; no waiting for original art. C1 implemented on `claude/customization-plan` (PR #83, stacked on #81), awaiting visual review.**
 Base: `origin/main` at `f487c84`. Workstream 3 of 3; roadmap tasks T12, T14 and T15 (features
 F12, F14, F15). Object-dependent activities (T13, F13) and modular anatomy beyond one prototype
 part are out of scope here.
@@ -127,3 +127,12 @@ movement in this workstream; behavior with objects is T13.
 2. The reaction rules table, especially TURN, BOX and PUFFER_HUFF.
 3. Furniture slot positions and whether furniture comes before or after the wardrobe UI.
 4. Placeholder style: plain palette shapes drawn in Godot, or the existing vault placeholders.
+
+## C1 implementation record (2026-12-03)
+
+- **Data and assets:** `assets/customization/asset_map.json` (one entry, `wear-hat-demo`: prototype track, `license_type: placeholder`, `shippable: false`, SHA-256 `109709af…`, pivot `(80, 96)`). The placeholder PNG is copied byte-for-byte from `WANDIEL-Vault/01-LIBRARY/art-2d/placeholders/` into `tests/assets/customization/`, which every export preset already excludes; `scripts/customization/asset_catalog.gd` also refuses non-shippable assets outside debug builds. The skill's `validate_asset_gate.py` passes in prototype mode and fails in release mode, as intended.
+- **Runtime:** `scripts/customization/attachments.gd`, created only when something is equipped. Authored renderer: one `Sprite2D` per slot under `Breathing`, so it inherits every AnimationPlayer squash, stretch, tilt and reaction transform; "back" items go behind the body. Fallback renderer: drawn inside the blob's `_draw` with the body transform, behind the body for "back" and in front of the face but behind the sign and box for the others. Hooks: `blob.gd` gains `attachments`, `equip_attachment`/`unequip_attachment` and two draw calls; `blob_animationplayer.gd` refreshes attachments at the end of each pose. No change to timing, hit tests or audio.
+- **Rules as implemented:** hidden while the box is up and while Puffer-huff spikes are out; fades with TURN like the eyes and is hidden when fully turned; follows every other reaction and idle. Speech bubbles and the sign stay in front.
+- **Equipping:** test fixtures and the scenario runner only (new `equip`/`unequip` steps and an `attachments` field; `tests/scenarios/hat_wake.json`). No player UI.
+- **Evidence (Windows, Godot 4.7.2):** `customization_attachments` passes 1,822 checks across all 18 reactions (12 samples each), five special idles, sleep and Sleep Twitch, in both renderers: the hat's anchor stays on the deformed body outline (worst 0.0 px), the rules hold, and hit tests are identical with and without the hat at 17 × 18 points per state. Hat-less renders are byte-identical to the same scenario without the hooks. `animation` (23 suites), `fast` (8 suites + 3 scenarios) and `release` pass. Review board: `test-output/customization-c1/review-board.png` (authored rows first, fallback rows below, 52 states).
+- **For visual review:** (1) the hat currently deforms with the body, so it flattens with FLATTEN and stretches tall in the Stretch idle; a per-item "rigid" option (follow position and tilt, not squash) is a small follow-up if preferred. (2) The placeholder art carries a "STOCK HAT" label by design. (3) The face, neck and back anchors are provisional until their first items exist.

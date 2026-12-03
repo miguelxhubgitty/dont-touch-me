@@ -15,7 +15,7 @@ const MAX_STEPS := 400
 const OPS := ["==", "!=", "<", "<=", ">", ">=", "in", "has", "lacks"]
 const FIELDS := ["tick", "idle_time", "stage", "special_idle", "asleep", "annoyance", "tier", "streak",
 	"reaction", "reaction_active", "elapsed", "body_x", "body_y", "scale_x", "scale_y", "angle",
-	"jump_returning", "events"]
+	"jump_returning", "events", "attachments"]
 
 var audio_cleanup = preload("res://tests/audio_test_cleanup.gd").new()
 var render := false
@@ -133,11 +133,11 @@ func is_count(value, low: int, high: int) -> bool:
 
 func validate_step(step) -> String:
 	if typeof(step) != TYPE_DICTIONARY: return "not an object"
-	var kinds: Array = step.keys().filter(func(key): return key in ["ticks", "until", "poke", "arm_idle", "assert", "capture", "viewport", "label"])
-	if kinds.size() != 1: return "needs exactly one action (ticks, until, poke, arm_idle, assert, capture, viewport, label)"
+	var kinds: Array = step.keys().filter(func(key): return key in ["ticks", "until", "poke", "arm_idle", "assert", "capture", "viewport", "label", "equip", "unequip"])
+	if kinds.size() != 1: return "needs exactly one action (ticks, until, poke, arm_idle, assert, capture, viewport, label, equip, unequip)"
 	var kind: String = kinds[0]
 	for key in step:
-		if key != kind and key not in {"until": ["max_ticks"], "poke": ["offset", "input"], "arm_idle": ["at"]}.get(kind, []):
+		if key != kind and key not in {"until": ["max_ticks"], "poke": ["offset", "input"], "arm_idle": ["at"], "equip": ["slot"]}.get(kind, []):
 			return "unknown key '%s' for %s" % [key, kind]
 	match kind:
 		"ticks": return "" if is_count(step.ticks, 1, MAX_TICKS) else "ticks must be 1..%d" % MAX_TICKS
@@ -156,6 +156,8 @@ func validate_step(step) -> String:
 		"capture": return "" if typeof(step.capture) == TYPE_STRING and step.capture.is_valid_identifier() else "capture name must be an identifier"
 		"viewport": return "" if typeof(step.viewport) == TYPE_ARRAY and step.viewport.size() == 2 and is_count(step.viewport[0], 160, 4096) and is_count(step.viewport[1], 160, 4096) else "viewport must be [width, height]"
 		"label": return "" if typeof(step.label) == TYPE_STRING else "label must be text"
+		"equip": return "" if typeof(step.equip) == TYPE_STRING and step.get("slot") in Blob.Attachments.SLOTS else "equip needs an asset_id and a slot (head, face, neck, back)"
+		"unequip": return "" if step.unequip in Blob.Attachments.SLOTS else "unequip needs a slot"
 	return ""
 
 func validate_conditions(conditions) -> String:
@@ -247,6 +249,13 @@ func do_step(fixture: Dictionary, step: Dictionary) -> String:
 		events.clear()
 		if reason != "":
 			return "assert failed: " + reason
+	elif step.has("equip"):
+		if not actor.equip_attachment(step.slot, step.equip):
+			return "could not equip %s on %s" % [step.equip, step.slot]
+		record("equip %s on %s (fixture setup)" % [step.equip, step.slot])
+	elif step.has("unequip"):
+		actor.unequip_attachment(step.unequip)
+		record("unequip %s" % step.unequip)
 	elif step.has("viewport"):
 		view.size = Vector2i(int(step.viewport[0]), int(step.viewport[1]))
 		actor._resize() # The manual actor does not run _process, which normally calls this.
@@ -306,6 +315,7 @@ func value_of(field: String):
 		"angle": return snappedf(actor.body_angle, 0.0001)
 		"jump_returning": return actor.jump_returning
 		"events": return events.duplicate()
+		"attachments": return [] if actor.attachments == null else actor.attachments.equipped.keys()
 	return null
 
 ## JSON numbers are floats; recorded values are rounded to 4 decimals, so numbers match within that.

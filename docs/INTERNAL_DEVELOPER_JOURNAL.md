@@ -580,3 +580,13 @@ How it stays honest: both random generators are seeded after the scene is ready;
 Safety: Godot keeps settings and future saves in `user://`. Tests already ran in a temporary profile, but on macOS `user://` follows HOME rather than the variables the runner changed. `run.ps1` now moves HOME on macOS as well, and `tests/profile_guard.gd` stops the whole test run unless `user://` is inside the temporary profile.
 
 Lesson: the first run "failed" on two of my own expectations, not the game. Stage AWAKE arrives one tick after 3.0 s because repeated float additions land just under 3.0, and annoyance decays more slowly than I had guessed. The fixtures now assert the real values, which also pins the decay formula.
+
+## Customization C1: attachment prototype (PR #83, 2026-12-03)
+
+What: a cosmetic attachment system with one placeholder hat, equipped only by tests and scenarios. Gameplay names an `asset_id`; `assets/customization/asset_map.json` resolves it to a texture and pivot, so approved art can replace the placeholder by editing the map and the file only.
+
+How both renderers agree: anchors are body-local points (the same space both renderers use; the eyes sit at y = -113). In the authored renderer the hat is a child of the AnimationPlayer's `Breathing` node, so it inherits every reaction transform for free. In the fallback it is drawn inside the blob's own `_draw` while the body transform is set. That placement also solves layering: a child node would draw after the parent's `_draw`, in front of the sign and box; drawing inside `_draw` puts it between the face and the props.
+
+Why placeholders can't ship: the PNG lives under `tests/`, already excluded from every export preset, and the catalog refuses non-shippable entries in release builds. The release asset gate also fails on placeholder entries.
+
+Lesson: `queue_free()` leaves a node in the tree until the frame ends, so an "unequip removes everything" check failed until the sprite was also detached immediately.
