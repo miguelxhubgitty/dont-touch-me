@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "notes": "Runtime asset catalog (adobe-production two-track contract). Gameplay refers to asset_id only. Placeholders (shippable: false) live under tests/, which every export preset excludes, and the game refuses them outside debug builds. Swap to approved originals by changing an entry and its file only.",
+  "notes": "Runtime asset catalog (adobe-production two-track contract). Gameplay refers to asset_id only. Placeholders (shippable: false) live under tests/, which every export preset excludes, and the game refuses them outside debug builds. Swap to approved originals by changing an entry and its file only. Each wearable has a fit: slot, mode (rigid follows position and tilt only; deform also follows squash and stretch; default rigid), offset (px), scale and rotation_degrees, applied around its pivot.",
   "assets": {
     "wear-hat-demo": {
       "active_path": "tests/assets/customization/wear-hat-demo-placeholder.png",
@@ -9,11 +9,30 @@
       "shippable": false,
       "status": "prototype",
       "family": "clothing",
-      "dimensions": [160, 120],
-      "pivot": [80, 96],
+      "dimensions": [
+        160,
+        120
+      ],
+      "pivot": [
+        80,
+        96
+      ],
       "sha256": "109709af882830b8685ccae0032a27ea571cba1d0d06fe161516019b84c8c885",
       "source_origin": "WANDIEL-Vault 01-LIBRARY/art-2d/placeholders/wear-hat-demo-placeholder.png",
-      "original_master": "WANDIEL-Vault 02-SOURCES/dont-touch-me/wear-hat-demo (status: review, not approved)"
+      "original_master": "WANDIEL-Vault 02-SOURCES/dont-touch-me/wear-hat-demo (status: review, not approved)",
+      "fit": {
+        "slot": "head",
+        "mode": "rigid",
+        "offset": [
+          0,
+          0
+        ],
+        "scale": [
+          1,
+          1
+        ],
+        "rotation_degrees": 0
+      }
     }
   }
 }

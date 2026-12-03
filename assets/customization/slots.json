@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "notes": "Attachment slots. anchor is a body-local point shared by both renderers (the eyes sit at y = -113), or \"outline_top\" for the top of the current body outline. behind_body draws the item behind the body. Positions are data, not code; face, neck and back are provisional until their first items are reviewed.",
+  "slots": {
+    "head": {"anchor": "outline_top", "behind_body": false},
+    "face": {"anchor": [0, -113], "behind_body": false},
+    "neck": {"anchor": [0, -36], "behind_body": false},
+    "back": {"anchor": [0, -90], "behind_body": true}
+  }
+}

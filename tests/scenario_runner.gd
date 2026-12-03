@@ -156,8 +156,8 @@ func validate_step(step) -> String:
 		"capture": return "" if typeof(step.capture) == TYPE_STRING and step.capture.is_valid_identifier() else "capture name must be an identifier"
 		"viewport": return "" if typeof(step.viewport) == TYPE_ARRAY and step.viewport.size() == 2 and is_count(step.viewport[0], 160, 4096) and is_count(step.viewport[1], 160, 4096) else "viewport must be [width, height]"
 		"label": return "" if typeof(step.label) == TYPE_STRING else "label must be text"
-		"equip": return "" if typeof(step.equip) == TYPE_STRING and step.get("slot") in Blob.Attachments.SLOTS else "equip needs an asset_id and a slot (head, face, neck, back)"
-		"unequip": return "" if step.unequip in Blob.Attachments.SLOTS else "unequip needs a slot"
+		"equip": return "" if typeof(step.equip) == TYPE_STRING and step.get("slot") in Blob.Attachments.AssetCatalog.slots() else "equip needs an asset_id and a slot (head, face, neck, back)"
+		"unequip": return "" if step.unequip in Blob.Attachments.AssetCatalog.slots() else "unequip needs a slot"
 	return ""
 
 func validate_conditions(conditions) -> String:

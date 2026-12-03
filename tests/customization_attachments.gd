@@ -81,7 +81,11 @@ func inspect(actor, label: String) -> void:
 		check(alpha == 0.0, label + ": hidden when fully turned")
 	if sprite != null:
 		check(sprite.visible == (alpha > 0.0) and is_equal_approx(sprite.modulate.a, alpha), label + ": authored sprite follows the rules")
-		check(sprite.get_parent() == actor.breathing, label + ": authored hat inherits the Breathing transform")
+		check(sprite.get_parent() == actor.visual and sprite.get_index() > actor.breathing.get_index(), label + ": rigid hat sits beside Breathing, in front of the body")
+		check(sprite.scale.is_equal_approx(actor.attachments.equipped.head.fit.scale), label + ": rigid hat keeps its own scale")
+	if actor.attachments.equipped.head.fit.mode == "rigid":
+		var placed: Transform2D = actor.attachments.placement("head", actor.attachments.fallback_body())
+		check(placed.get_scale().is_equal_approx(actor.attachments.equipped.head.fit.scale), label + ": rigid placement ignores squash and stretch")
 	if alpha > 0.0 and actor.reaction != Blob.Reaction.RUN:
 		var error := seat_error(actor)
 		worst_seat = maxf(worst_seat, error if is_finite(error) else 999.0)
@@ -125,7 +129,8 @@ func run() -> void:
 		check(not actor.equip_attachment("tail", HAT), label + ": unknown slot refused")
 		check(actor.attachments == null, label + ": refused equips leave nothing behind")
 		check(actor.equip_attachment("head", HAT), label + ": placeholder hat equips")
-		check(actor.attachments.equipped.head.sprite.get_parent() == actor.breathing, label + ": hat node sits under Breathing")
+		check(actor.attachments.equipped.head.fit.mode == "rigid", label + ": hats default to rigid")
+		check(actor.attachments.equipped.head.sprite.get_parent() == actor.visual, label + ": rigid hat node sits beside Breathing")
 		check(actor.visual.visible == authored, label + ": " + ("authored visual shows the node" if authored else "authored visual hidden; the hat is drawn by the fallback"))
 		actor._update_pose()
 		inspect(actor, label + " rest")
@@ -182,6 +187,7 @@ func run() -> void:
 		actor.unequip_attachment("head")
 		check(actor.attachments == null and actor.find_children("Attachment_*", "", true, false).is_empty(), label + ": unequip removes everything")
 		view.free()
+	await fit_settings()
 	print("Attachment checks: %d, failures: %d, worst seat error: %.1f px" % [checks, failures, worst_seat])
 	if rendered and not board_cells.is_empty():
 		save_board()
@@ -200,3 +206,44 @@ func save_board() -> void:
 	var path := "res://test-output/customization-c1/review-board.png"
 	board.save_png(path)
 	print("REVIEW_BOARD %s %dx%d cells=%d" % [ProjectSettings.globalize_path(path), board.get_width(), board.get_height(), board_cells.size()])
+
+## Per-accessory fit and data-driven slots: offset, scale, rotation and pivot are applied around
+## the pivot, deform follows the body's squash, and moving a slot anchor in data moves the item.
+func fit_settings() -> void:
+	var Catalog = Blob.Attachments.AssetCatalog
+	var hat: Dictionary = Catalog._assets["wear-hat-demo"].duplicate(true)
+	hat.fit = {"slot": "head", "mode": "deform", "offset": [6, -9], "scale": [0.9, 0.81], "rotation_degrees": 9}
+	Catalog._assets["test-hat-deform"] = hat
+	var bad: Dictionary = hat.duplicate(true)
+	bad.fit.mode = "floppy"
+	Catalog._assets["test-hat-bad-mode"] = bad
+	var wrong_slot: Dictionary = hat.duplicate(true)
+	wrong_slot.fit.slot = "face"
+	Catalog._assets["test-hat-wrong-slot"] = wrong_slot
+	for authored in [true, false]:
+		var label := "authored" if authored else "fallback"
+		var pair := make_actor(authored)
+		var actor = pair[1]
+		check(not actor.equip_attachment("head", "test-hat-bad-mode"), label + ": unknown fit mode refused")
+		check(not actor.equip_attachment("head", "test-hat-wrong-slot"), label + ": item for another slot refused")
+		check(actor.equip_attachment("head", "test-hat-deform"), label + ": deform hat equips")
+		var item: Dictionary = actor.attachments.equipped.head
+		if authored:
+			check(item.sprite.get_parent() == actor.breathing, label + ": deform hat inherits the Breathing transform")
+		actor.begin_reaction(Blob.Reaction.FLATTEN, actor.body_position)
+		actor.advance(Blob.DURATIONS[Blob.Reaction.FLATTEN] * 0.5)
+		var body: Transform2D = actor.attachments.fallback_body()
+		var placed: Transform2D = actor.attachments.placement("head", body)
+		var expected_pivot: Vector2 = body * (actor.attachments.anchor("head") + Vector2(6, -9))
+		check(placed.origin.distance_to(expected_pivot) < 0.01, label + ": offset applied in body space around the pivot")
+		var local := Transform2D(deg_to_rad(9), Vector2(0.9, 0.81), 0.0, actor.attachments.anchor("head") + Vector2(6, -9))
+		check(placed.is_equal_approx(body * local), label + ": deform = body transform x fit (rotation, scale, offset)")
+		check(not placed.get_scale().is_equal_approx(Vector2(0.9, 0.81)), label + ": deform follows the body's squash")
+		if authored:
+			check(item.sprite.transform.is_equal_approx(actor.attachments.placement("head", Transform2D.IDENTITY)), label + ": sprite uses the same placement")
+		# Slot anchors come from data.
+		var before: Vector2 = Catalog.slot("neck").anchor
+		Catalog._slots["neck"] = {"anchor": [0, -50], "behind_body": false}
+		check(Catalog.slot("neck").anchor == Vector2(0, -50) and before != Vector2(0, -50), label + ": slot anchor read from data")
+		Catalog._slots["neck"] = {"anchor": [before.x, before.y], "behind_body": false}
+		pair[0].free()
