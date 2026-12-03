@@ -99,7 +99,11 @@ func load_fixture(id: String):
 	if not FileAccess.file_exists(path):
 		fail("unknown scenario '%s'" % id)
 		return null
-	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK:
+		fail("%s: invalid JSON at line %d: %s" % [id, json.get_error_line(), json.get_error_message()])
+		return null
+	var data = json.data
 	var problem := validate_fixture(data, id)
 	if problem != "":
 		fail("%s: invalid fixture: %s" % [id, problem])

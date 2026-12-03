@@ -43,7 +43,10 @@ $otherNames = @('python', 'workflow')
 # Scenario fixtures: each has an id (its file name) and optional groups such as 'pilot' or 'fast'.
 $scenarioDir = Join-Path $PSScriptRoot 'scenarios'
 $fixtures = @(Get-ChildItem -LiteralPath $scenarioDir -Filter '*.json' -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
-    $data = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+    # A malformed fixture must not break unrelated runs. It joins the 'fast' group so fast and
+    # full runs hand it to the runner, which reports the exact problem and fails.
+    try { $data = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json -ErrorAction Stop }
+    catch { $data = [pscustomobject]@{ groups = @('fast'); description = '(invalid JSON: the runner will report it)' } }
     [pscustomobject]@{ Id = $_.BaseName; Groups = @($data.groups); Description = $data.description }
 })
 $scenarioIds = @()
@@ -119,6 +122,8 @@ function Invoke-Check([string]$Label, [string]$Executable, [string[]]$Arguments,
     foreach ($arg in $Arguments) {
         $start.ArgumentList.Add($arg)
     }
+    # On macOS user:// follows HOME. Move it for Godot only, so Git and Python keep the user's config.
+    if ($GodotCheck -and $IsMacOS) { $start.Environment['HOME'] = $testProfile }
 
     $process = [Diagnostics.Process]::Start($start)
     try {
@@ -166,15 +171,13 @@ function Invoke-GodotCheck([string]$Label, [string[]]$Arguments) {
 }
 
 # Godot keeps logs and user:// data in these per-process locations. Give each run its own profile.
-# On macOS user:// follows HOME (~/Library/Application Support), so HOME moves too there.
+# On macOS user:// follows HOME (~/Library/Application Support); Invoke-Check moves HOME for Godot.
 $environment = @{}
 $testProfile = Join-Path ([IO.Path]::GetTempPath()) ('dtm-tests-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testProfile | Out-Null
 Push-Location -LiteralPath $root
 try {
-    $profileVariables = @('APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'DTM_TEST_PROFILE')
-    if ($IsMacOS) { $profileVariables += 'HOME' }
-    foreach ($name in $profileVariables) {
+    foreach ($name in @('APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'DTM_TEST_PROFILE')) {
         $environment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
         [Environment]::SetEnvironmentVariable($name, $testProfile, 'Process')
     }
