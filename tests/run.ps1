@@ -7,6 +7,12 @@ param(
     # Run only these suites instead of a mode: Godot suite names (tests/<name>.gd),
     # 'python' or 'workflow'. Accepts an array or a comma-separated string.
     [string[]]$Suite = @(),
+    # Deterministic gameplay scenarios (tests/scenarios/*.json): ids or group names, or 'list'.
+    [string[]]$Scenario = @(),
+    # Scenarios only: render captures (needs a display) and repeat each run to prove determinism.
+    [switch]$Render,
+    [ValidateRange(1, 9)]
+    [int]$Repeat = 1,
     # Print one PASS line per check; print full output only for a failing check.
     [switch]$Quiet,
     [string]$Godot = 'godot',
@@ -34,9 +40,31 @@ $releaseChecks = @('release', 'fingerprints')
 $godotNames = $fast + $audio + $animation + $releaseChecks
 $otherNames = @('python', 'workflow')
 
+# Scenario fixtures: each has an id (its file name) and optional groups such as 'pilot' or 'fast'.
+$scenarioDir = Join-Path $PSScriptRoot 'scenarios'
+$fixtures = @(Get-ChildItem -LiteralPath $scenarioDir -Filter '*.json' -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object {
+    $data = Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+    [pscustomobject]@{ Id = $_.BaseName; Groups = @($data.groups); Description = $data.description }
+})
+$scenarioIds = @()
+$requestedScenarios = @($Scenario | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($requestedScenarios -contains 'list') {
+    $fixtures | ForEach-Object { Write-Host ('{0,-20} [{1}] {2}' -f $_.Id, ($_.Groups -join ','), $_.Description) }
+    return
+}
+foreach ($name in $requestedScenarios) {
+    $matched = @($fixtures | Where-Object { $_.Id -eq $name -or $_.Groups -contains $name } | ForEach-Object Id)
+    if ($matched.Count -eq 0) { throw "Unknown scenario or group '$name'. Known: $(($fixtures.Id + ($fixtures.Groups | Sort-Object -Unique)) -join ', ')." }
+    $scenarioIds += $matched
+}
+
 # PowerShell variable names are case-insensitive: $Suite is the parameter, so loops
 # below use $testName and the selection is $godotSuites, never $suite.
-if ($Suite.Count -gt 0) {
+if ($scenarioIds.Count -gt 0 -and $Suite.Count -eq 0 -and -not $PSBoundParameters.ContainsKey('Mode')) {
+    $godotSuites = @()
+    $runPython = $runWorkflow = $false
+    $runLabel = 'scenarios'
+} elseif ($Suite.Count -gt 0) {
     if ($PSBoundParameters.ContainsKey('Mode')) { throw 'Use either a mode or -Suite, not both.' }
     $requested = @($Suite | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     if ($requested.Count -eq 0) { throw '-Suite needs at least one suite name.' }
@@ -62,9 +90,14 @@ if ($Suite.Count -gt 0) {
     }
     $runPython = $runWorkflow = $Mode -eq 'full'
     $runLabel = $Mode
+    if ($Mode -in @('fast', 'full')) {
+        $scenarioIds += @($fixtures | Where-Object { $_.Groups -contains 'fast' } | ForEach-Object Id)
+    }
 }
+$scenarioIds = @($scenarioIds | Select-Object -Unique)
+if (($Render -or $PSBoundParameters.ContainsKey('Repeat')) -and $scenarioIds.Count -eq 0) { throw '-Render and -Repeat apply to -Scenario runs.' }
 
-if ($godotSuites.Count -gt 0) {
+if ($godotSuites.Count -gt 0 -or $scenarioIds.Count -gt 0) {
     # Get-Command lists every PATH match; use the first, as the shell would.
     $engine = (Get-Command $Godot -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
     $version = & $engine --version
@@ -133,12 +166,15 @@ function Invoke-GodotCheck([string]$Label, [string[]]$Arguments) {
 }
 
 # Godot keeps logs and user:// data in these per-process locations. Give each run its own profile.
+# On macOS user:// follows HOME (~/Library/Application Support), so HOME moves too there.
 $environment = @{}
 $testProfile = Join-Path ([IO.Path]::GetTempPath()) ('dtm-tests-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testProfile | Out-Null
 Push-Location -LiteralPath $root
 try {
-    foreach ($name in @('APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME')) {
+    $profileVariables = @('APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'DTM_TEST_PROFILE')
+    if ($IsMacOS) { $profileVariables += 'HOME' }
+    foreach ($name in $profileVariables) {
         $environment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
         [Environment]::SetEnvironmentVariable($name, $testProfile, 'Process')
     }
@@ -148,7 +184,9 @@ try {
     if (-not (Test-Path -LiteralPath $ignore)) {
         New-Item -ItemType File -Path $ignore | Out-Null
     }
-    if ($godotSuites.Count -gt 0) {
+    if ($godotSuites.Count -gt 0 -or $scenarioIds.Count -gt 0) {
+        # Before anything else touches user://: prove it resolves inside this run's profile.
+        Invoke-GodotCheck 'Profile guard' @('--headless', '--script', 'tests/profile_guard.gd')
         Invoke-GodotCheck 'Import' @('--headless', '--editor', '--import', '--quit')
     }
     foreach ($testName in $godotSuites) {
@@ -158,6 +196,16 @@ try {
         Invoke-GodotCheck $testName ($display + @('--audio-driver', $driver, '--script', "tests/$testName.gd"))
     }
     $extras = @()
+    if ($scenarioIds.Count -gt 0) {
+        $captures = Join-Path $reports ('scenarios-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+        if ($Render) { New-Item -ItemType Directory -Path $captures -Force | Out-Null }
+        $commit = (git -C $root rev-parse --short HEAD 2>$null)
+        if (git -C $root status --porcelain 2>$null) { $commit += '-dirty' }
+        [string[]]$display = if ($Render) { @() } else { @('--headless') }
+        Invoke-GodotCheck ('scenarios: ' + ($scenarioIds -join ',')) ($display + @('--audio-driver', 'Dummy', '--script', 'tests/scenario_runner.gd', '--',
+            ('--scenarios=' + ($scenarioIds -join ',')), ('--repeat=' + $Repeat), ('--commit=' + $commit), ('--out=' + $captures)) + $(if ($Render) { @('--render') } else { @() }))
+        $extras += "$($scenarioIds.Count) scenarios"
+    }
     if ($runPython) {
         $interpreter = (Get-Command $Python -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
         Invoke-Check 'python' $interpreter @('-B', '-m', 'unittest', 'discover', '-s', 'tests')
