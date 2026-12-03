@@ -152,3 +152,11 @@ restart (IndexedDB and app sandbox), recorded in `TESTING.md`.
   4. Values are compared and written back by value. JSON stores numbers as decimals, so preserved sections keep their values exactly, but whole numbers may be rewritten as `9.0`, and integers above 2^53 would lose precision (none exist today).
   5. The `restart` step for the scenario runner (PR #81) follows once both PRs are merged.
 - **Evidence (Windows, Godot 4.7.2):** `save_store` 74/74, covering every interruption point of the write (half-written temp file; complete temp file before renames; stop between the two renames, with a valid or damaged temp file), eight kinds of damaged file, repeated damage, newer schema and newer section, unknown sections, migration, invalid sections, write failure and untouched settings files. Mutation checks: removing the newer-save guard fails 3 checks; reverting the load order fails 19. `fast` (9 suites), `audio` (11) and `animation` (22) pass. A throwaway `.pck` export contains `SaveStore` and no tests, runs with no errors, and creates no save file. The notice was rendered once over the real game for a visual check (bottom of the screen, HUD colors, does not block touches). Web and mobile persistence remain manual release checks.
+
+## Review follow-up (2026-12-03)
+
+The owner approved the three revisions above and asked to verify that temporary-file recovery cannot overwrite newer or unsupported-version data. Added:
+- If any of `save.json.tmp`, `save.json` or `.previous` was written by a newer game, nothing is loaded and saving stays off for the session, so none of them can be replaced.
+- A complete temporary file is used only if it holds every section of `save.json` at the same or a later version. Otherwise `save.json` loads and the temporary file is kept, renamed to `save.json.tmp.unused`, rather than being overwritten by the next write.
+- Before renaming anything, a write re-checks `save.json` and `.previous` and refuses to replace a file that became newer after loading (for example, written by another copy of the game).
+- Tests: 13 new checks (87 in total), including a mutation check: disabling the section-coverage rule fails the suite.

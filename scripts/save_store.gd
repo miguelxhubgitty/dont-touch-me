@@ -54,18 +54,31 @@ func load_save() -> void:
 	_loaded_schema = 0
 	saving_enabled = true
 	var set_aside := false
-	# A temporary file only survives a write that did not finish, so when it is complete it is the
-	# newest save there is. A half-written one is ignored (the next write replaces it).
+	# A temporary file only survives a write that did not finish, so when it is complete it is
+	# normally the newest save. A half-written one is ignored (the next write replaces it).
 	var candidates := [save_path + ".tmp", save_path, save_path + ".previous"]
+	var parsed := {}
+	for path in candidates:
+		if FileAccess.file_exists(path):
+			parsed[path] = parse_file(path)
+			# Anything written by a newer game anywhere: read nothing and never write over it.
+			if parsed[path] is int and parsed[path] == SCHEMA + 1:
+				saving_enabled = false
+				_show(NEWER_NOTICE)
+				return
+	# The temporary file must not hide data that only save.json has (a section it lacks, or a
+	# newer version of one); then save.json is the safer choice.
+	if parsed.get(candidates[0]) is Dictionary and parsed.get(candidates[1]) is Dictionary \
+			and not _covers(parsed[candidates[0]].sections, parsed[candidates[1]].sections):
+		# Keep it (it may hold changes save.json lacks) instead of letting the next write replace it.
+		if not _set_aside(candidates[0], ".unused"):
+			return
+		parsed.erase(candidates[0])
 	for index in candidates.size():
 		var path: String = candidates[index]
-		if not FileAccess.file_exists(path):
+		if not parsed.has(path):
 			continue
-		var envelope = parse_file(path)
-		if envelope is int and envelope == SCHEMA + 1:
-			saving_enabled = false
-			_show(NEWER_NOTICE)
-			return
+		var envelope = parsed[path]
 		if envelope == null:
 			if index != 0: # Never keep half-written temporary files; they hold nothing new.
 				set_aside = true
@@ -79,6 +92,13 @@ func load_save() -> void:
 		return
 	if set_aside:
 		_show(SET_ASIDE_NOTICE)
+
+## True if `newer` holds every section of `older` at the same or a later version.
+func _covers(newer: Dictionary, older: Dictionary) -> bool:
+	for name in older:
+		if not newer.has(name) or newer[name].version < older[name].version:
+			return false
+	return true
 
 ## Returns the envelope, null if unreadable, or SCHEMA + 1 if written by a newer game.
 func parse_file(path: String):
@@ -189,6 +209,12 @@ func _write(text: String) -> bool:
 	if parse_file(temporary) == null:
 		DirAccess.remove_absolute(temporary)
 		return false
+	# Last line of defense if files changed after loading (for example another copy of the game):
+	# never rename or replace a file written by a newer game.
+	for existing in [save_path, save_path + ".previous"]:
+		if FileAccess.file_exists(existing) and parse_file(existing) is int:
+			DirAccess.remove_absolute(temporary)
+			return false
 	if _loaded_schema > 0 and _loaded_schema < SCHEMA and FileAccess.file_exists(save_path):
 		var backup := save_path + ".pre-schema%d" % SCHEMA
 		if not FileAccess.file_exists(backup):
@@ -198,12 +224,12 @@ func _write(text: String) -> bool:
 		return false
 	return DirAccess.rename_absolute(temporary, save_path) == OK
 
-func _set_aside(path: String) -> bool:
-	var target := path + ".unreadable"
+func _set_aside(path: String, suffix := ".unreadable") -> bool:
+	var target := path + suffix
 	var n := 1
 	while FileAccess.file_exists(target):
 		n += 1
-		target = path + ".unreadable-%d" % n
+		target = path + suffix + "-%d" % n
 	if DirAccess.rename_absolute(path, target) == OK:
 		return true
 	saving_enabled = false
