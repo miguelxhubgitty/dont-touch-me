@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "notes": "Item definitions (plans/customization.md, C2). Gameplay and saves refer to item ids, which never change once shipped. Each wearable names a slot and an asset_id; the look and fit of that asset live in asset_map.json and slots.json, so art can change without touching items or saves. kind: wearable only until C4 adds furniture.",
+  "items": {
+    "hat-stock-demo": {
+      "kind": "wearable",
+      "slot": "head",
+      "asset_id": "wear-hat-demo",
+      "tags": ["hat", "placeholder"]
+    }
+  }
+}

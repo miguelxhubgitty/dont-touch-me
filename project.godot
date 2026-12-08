@@ -14,6 +14,7 @@ boot_splash/bg_color=Color(0.965, 0.949, 0.914, 1)
 [autoload]
 
 SaveStore="*res://scripts/save_store.gd"
+Customization="*res://scripts/customization/customization.gd"
 
 [display]
 window/size/viewport_width=720

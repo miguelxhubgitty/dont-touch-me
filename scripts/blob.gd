@@ -126,6 +126,7 @@ func _ready() -> void:
 	audio_manager.name = "BlobAudio"
 	add_child(audio_manager)
 	_reset_special_idle()
+	_connect_customization()
 	var sound_button := get_node_or_null("SoundHUD/SoundButton")
 	if sound_button != null:
 		sound_button.initialize(audio_manager)
@@ -699,6 +700,27 @@ func equip_attachment(slot: String, asset_id: String) -> bool:
 	if attachments.equipped.is_empty():
 		attachments = null
 	return ok
+
+## Wears what the player has equipped (plans/customization.md, C2), now and whenever it changes.
+## Reached by path: autoload names are not identifiers when a test preloads this scene.
+func _connect_customization() -> void:
+	var customization := get_node_or_null("/root/Customization")
+	if customization == null:
+		return
+	customization.equipment_changed.connect(_apply_equipment)
+	_apply_equipment(customization.visible())
+
+## visible: slot -> asset_id. Leaves slots alone that already show the right asset.
+func _apply_equipment(visible: Dictionary) -> void:
+	for slot in Attachments.AssetCatalog.slots():
+		var current = attachments.equipped[slot].asset_id if attachments != null and attachments.equipped.has(slot) else ""
+		var wanted: String = visible.get(slot, "")
+		if wanted == current:
+			continue
+		if wanted == "":
+			unequip_attachment(slot)
+		else:
+			equip_attachment(slot, wanted)
 
 func unequip_attachment(slot: String) -> void:
 	if attachments != null:

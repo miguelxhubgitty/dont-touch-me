@@ -612,3 +612,15 @@ Why a new process: `SaveStore` reads the file once, in `_ready()`. Calling `load
 Decisions: the parent process plays nothing for such a fixture, so its own `SaveStore` stays idle and cannot write into the profile. `save_fixture` turns saving off in the current process before installing files, otherwise the exit flush would overwrite them. Saves use a runner-only `scenario_probe` section because no game feature registers one yet; C2's `customization` section will be the first real one.
 
 Lessons: autoload names are not identifiers in a `--script` SceneTree, so the runner reaches the store as `root.get_node("SaveStore")`. A normal quit flushes twice over (close request and exit-tree), so the quit case alone cannot prove the close request; the mutation check removes both, and the `background` case (pause, then killed) is the one that isolates a single notification.
+
+## Customization C2: inventory, equipment and persistence (PR #87, 2026-12-08)
+
+What: the player's items now have a home. `items.json` defines items by stable id; `inventory.gd` holds the rules as pure functions; the `Customization` autoload joins them to the asset catalog and saves a `customization` section through `SaveStore`; the blob wears whatever is equipped and visible on launch and on every change ([plan](../plans/customization.md#c2-implementation-record-2026-12-08)). Nothing grants items yet except tests.
+
+Why three parts: item ids are what saves remember, so they must outlive any art; fit and look belong to the asset map; ownership rules should be testable without files. `inventory.gd` takes `lookup` and `available` callables, so its tests use a five-item fake catalog.
+
+Data loss: I first planned a validator that checked every entry. Then one odd count from a newer game would set the whole section aside and the player would see an empty wardrobe. The validator now checks only the containers; entries are judged when used, kept when not understood, and `grant` refuses to overwrite a count it cannot read.
+
+Export: Godot 4.7.2 already ships `.json` under `all_resources`, so this was about making it explicit and checked. The real release inspector now fails a pack whose customization JSON is missing or differs from source.
+
+Lesson: the blob reaches the autoload by path (`/root/Customization`), because the scenario runner preloads `main.tscn` before autoloads exist and a bare autoload name would stop every test script from compiling.

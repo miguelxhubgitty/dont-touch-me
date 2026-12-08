@@ -38,6 +38,9 @@ FORMATS = {'windows': ['windows-zip','windows-directory'], 'web': ['web-zip','we
 MACOS_RECIPE = 'sealed-adhoc-v1'
 AUDIO_MANIFEST = 'release/audio-manifest.json'
 AUDIO_MAP = 'audio/blob_events.json'
+# Game data read at runtime with FileAccess. Godot 4.7.2 already exports .json under all_resources;
+# listing it keeps every preset explicit, like the audio map, and the pack check proves it shipped.
+RUNTIME_DATA = ['assets/customization/*.json']
 NOTICES = 'THIRD_PARTY_NOTICES.txt'
 AUDIO_SOURCE_EXTENSIONS = {'.wav', '.ogg', '.mp3', '.flac', '.aif', '.aiff', '.opus', '.m4a'}
 AUDIO_IMPORT_EXTENSIONS = {'.sample', '.oggvorbisstr', '.mp3str', '.wavstr'}
@@ -151,10 +154,13 @@ def audio_export_filters(text):
             if not any(relative.startswith(folder[:-1]) for folder in excludes if folder.endswith('*')):
                 excludes.update((relative, relative + '.import'))
     def update(match):
-        existing = [path for path in match[2].split(',') if path and not path.startswith('audio/')]
-        audio = [AUDIO_MAP] if match[1] == 'include' else sorted(excludes)
-        return f'{match[1]}_filter="{",".join(existing + audio)}"'
+        existing = [path for path in match[2].split(',') if path and not path.startswith('audio/') and path not in RUNTIME_DATA]
+        added = RUNTIME_DATA + [AUDIO_MAP] if match[1] == 'include' else sorted(excludes)
+        return f'{match[1]}_filter="{",".join(existing + added)}"'
     return re.sub(r'(?m)^(include|exclude)_filter="([^"]*)"$', update, text)
+
+def runtime_data_files():
+    return sorted(path.relative_to(ROOT).as_posix() for pattern in RUNTIME_DATA for path in ROOT.glob(pattern) if path.is_file())
 
 def inspect_audio_pack(path):
     streams = approved_audio()
@@ -162,7 +168,7 @@ def inspect_audio_pack(path):
         names = set(pack.namelist())
         if len(names) != len(pack.namelist()):
             raise RuntimeError('Duplicate entries in resource pack.')
-        for name in (AUDIO_MAP, NOTICES):
+        for name in (AUDIO_MAP, NOTICES, *runtime_data_files()):
             if name not in names or pack.read(name).replace(b'\r\n', b'\n') != (ROOT / name).read_bytes().replace(b'\r\n', b'\n'):
                 raise RuntimeError('Missing or stale packaged file: ' + name)
         expected = {AUDIO_MAP}
@@ -181,7 +187,8 @@ def inspect_audio_pack(path):
         actual = {name for name in names if name.startswith('audio/') or Path(name).suffix.lower() in AUDIO_SOURCE_EXTENSIONS | AUDIO_IMPORT_EXTENSIONS}
         if actual - expected:
             raise RuntimeError('Unexpected packaged audio: ' + ', '.join(sorted(actual - expected)))
-        return {'pack_sha256': sha(path), 'stream_payload_sha256': payloads, 'notices_sha256': sha(ROOT / NOTICES, normalized=True)}
+        return {'pack_sha256': sha(path), 'stream_payload_sha256': payloads, 'notices_sha256': sha(ROOT / NOTICES, normalized=True),
+                'runtime_data_sha256': {name: sha(ROOT / name, normalized=True) for name in runtime_data_files()}}
 
 def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()

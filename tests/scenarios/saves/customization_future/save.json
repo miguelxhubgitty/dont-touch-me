@@ -1,0 +1,14 @@
+{
+	"format": "dtm-save",
+	"schema": 1,
+	"written_at": "2026-12-08T00:00:00",
+	"game_version": "0.1.9",
+	"sections": {
+		"customization": {"version": 1, "data": {
+			"owned": {"hat-stock-demo": 1, "scarf-from-the-future": 2, "odd-count": "lots"},
+			"equipped": {"head": "hat-stock-demo", "neck": "scarf-from-the-future", "tail": "bow-from-the-future"},
+			"placed": {"floor_left": "lamp-from-the-future"},
+			"future_key": {"kept": true}
+		}}
+	}
+}
