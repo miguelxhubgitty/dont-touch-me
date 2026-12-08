@@ -166,3 +166,12 @@ The owner approved the three revisions above and asked to verify that temporary-
 - **Damaged files beside a loadable one:** the store used to stop at the first readable file. A damaged `save.json` beside a complete temporary file, or a damaged `.previous` beside a good `save.json`, stayed in place, so the next write's rename overwrote the good `.previous` or discarded the damaged copy. Every unreadable `save.json` and `.previous` is now kept aside as `.unreadable` before a file is chosen. Four new checks; they fail on the previous code.
 - **Section migration backup:** an upgraded section's original survived only in the rolling `.previous`, lost two writes later. The first write after a section migrates now keeps `save.json.pre-<section>-v<old>` once, never overwritten, as the schema-level `.pre-schema<N>` copy already did. Two new checks.
 - **Known limits, not changed:** a failed write disables saving for the rest of the session (simple and safe; the next launch retries). Web (IndexedDB) and mobile persistence remain manual release checks.
+
+## Independent review fixes (2026-12-08)
+
+- **Autoload isolation guard:** `SaveStore._ready()` runs before test scripts' `call_deferred("run")`. `tests/profile_guard.gd`, `tests/scenario_runner.gd`, and `tests/save_store.gd` now check `DTM_TEST_PROFILE` synchronously in `_initialize()` and free `root` children before `quit(1)` so autoloads cannot touch an unisolated `user://`.
+- **Temp-file promotion, coverage, and migration backups (`scripts/save_store.gd`):**
+  - When `load_save()` selects a complete `save.json.tmp`, it now completes the atomic promotion to `save.json` (moving any valid `save.json` to `.previous` first) immediately so a later truncated `.tmp` cannot leave the recovered save unprotected.
+  - `_covers()` now checks `save.json.tmp` against both `save.json` and `save.json.previous` (setting aside a stale `.tmp` as `.tmp.unused`).
+  - `_write()` backs up from `_loaded_from` when `save.json` was absent/damaged and `.previous` supplied the migrated save, and removes `.tmp` if backup copying or `save.json -> .previous` rename fails.
+  - `parse_file()` validates `is_finite(schema)` and requires finite positive integer section `version` values; `load_save()` resets `notice` and `_notice_timer`.
