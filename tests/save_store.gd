@@ -10,6 +10,14 @@ var case_number := 0
 var stores: Array[Node] = []
 
 func _initialize() -> void:
+	var profile := OS.get_environment("DTM_TEST_PROFILE").replace("\\", "/").trim_suffix("/")
+	var user_dir := OS.get_user_data_dir().replace("\\", "/")
+	if profile == "" or not user_dir.to_lower().begins_with(profile.to_lower() + "/"):
+		printerr("FAIL: user:// (%s) is not inside the test profile (%s); refusing to touch player data" % [user_dir, profile])
+		for child in root.get_children():
+			child.free()
+		quit(1)
+		return
 	run.call_deferred()
 
 func check(ok: bool, message: String) -> void:

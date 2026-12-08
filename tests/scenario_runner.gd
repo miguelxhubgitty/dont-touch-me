@@ -29,6 +29,11 @@ var trace: Array[String] = []
 var failed := false
 
 func _initialize() -> void:
+	if not profile_is_isolated():
+		for child in root.get_children():
+			child.free()
+		quit(1)
+		return
 	run.call_deferred()
 
 func fail(message: String) -> void:
