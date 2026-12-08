@@ -1,6 +1,8 @@
 # Sleep-and-wake scenario fixture (proposal)
 
-Status: Proposal awaiting owner design approval. No implementation.
+Status: Proposal awaiting owner design approval. No implementation. Folded into
+[gameplay-scenario-runner.md](gameplay-scenario-runner.md) as its first fixture (`sleep_wake`);
+if that plan is approved, this file is kept only as the fixture's specification.
 Base: origin/main at `f73e65d`.
 
 ## Purpose
