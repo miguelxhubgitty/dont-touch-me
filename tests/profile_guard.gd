@@ -5,6 +5,8 @@ extends SceneTree
 ## (~/Library/Application Support), which run.ps1 also points at the temp profile.
 
 func _initialize() -> void:
+	for child in root.get_children():
+		child.free()
 	var profile := OS.get_environment("DTM_TEST_PROFILE").replace("\\", "/").trim_suffix("/")
 	var user_dir := OS.get_user_data_dir().replace("\\", "/")
 	if profile == "" or not user_dir.to_lower().begins_with(profile.to_lower() + "/"):
