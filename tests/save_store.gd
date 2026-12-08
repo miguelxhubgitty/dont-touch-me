@@ -121,6 +121,11 @@ func interrupted_writes() -> void:
 	write_text(path + ".tmp", counter_file(5))
 	store = store_at(path)
 	check(counter(store) == 5 and store.notice == "", "stop between renames recovers the finished new save")
+	check(FileAccess.file_exists(path) and not FileAccess.file_exists(path + ".tmp"), "recovered .tmp is promoted to save.json immediately")
+	write_text(path + ".tmp", "{\"format\":")
+	check(counter(store_at(path)) == 5, "a subsequent truncated .tmp still loads the promoted save")
+	store = store_at(path)
+	counter(store)
 	store.set_section("counter", {"count": 8})
 	check(store.flush() and counter(store_at(path)) == 8, "saving continues normally after that recovery")
 	# Step 4 with a damaged temp file: fall back to the previous save.
@@ -155,31 +160,35 @@ func temp_never_overrides_newer() -> void:
 	write_text(path + ".previous", newer)
 	store = store_at(path)
 	check(not store.saving_enabled and read_text(path + ".previous") == newer, "newer .previous kept, saving disabled")
-	# Temp file that lacks a section, or has an older section version, than save.json.
-	for label in ["missing section", "older section version"]:
-		path = new_case()
-		var current := envelope({"counter": {"version": 1, "data": {"count": 3}}, "later": {"version": 4, "data": {"x": 1}}})
-		var stale_sections := {"counter": {"version": 1, "data": {"count": 5}}}
-		if label == "older section version":
-			stale_sections["later"] = {"version": 2, "data": {"x": 0}}
-		var stale := envelope(stale_sections)
-		write_text(path, current)
-		write_text(path + ".tmp", stale)
-		store = store_at(path)
-		check(counter(store) == 3, "%s: save.json wins over the temp file" % label)
-		check(read_text(path + ".tmp.unused") == stale and not FileAccess.file_exists(path + ".tmp"), "%s: temp file kept as .tmp.unused" % label)
-		store.set_section("counter", {"count": 6})
-		check(store.flush(), "%s: saving continues" % label)
-		var saved = JSON.parse_string(read_text(path)).sections
-		check(saved.later.version == 4.0 and saved.later.data.x == 1.0, "%s: the newer section survives the write" % label)
-	# A complete temp file beside a damaged save.json: the damaged file is kept, and the good
-	# .previous is not overwritten by the next write.
+	# Temp file that lacks a section, or has an older section version, than save.json or .previous.
+	for base_kind in ["save.json", ".previous"]:
+		for label in ["missing section", "older section version"]:
+			path = new_case()
+			var current := envelope({"counter": {"version": 1, "data": {"count": 3}}, "later": {"version": 4, "data": {"x": 1}}})
+			var stale_sections := {"counter": {"version": 1, "data": {"count": 5}}}
+			if label == "older section version":
+				stale_sections["later"] = {"version": 2, "data": {"x": 0}}
+			var stale := envelope(stale_sections)
+			write_text(path if base_kind == "save.json" else path + ".previous", current)
+			write_text(path + ".tmp", stale)
+			store = store_at(path)
+			check(counter(store) == 3, "%s (%s): surviving file wins over the temp file" % [base_kind, label])
+			if base_kind == ".previous":
+				check(store.notice == Store.RESTORED_NOTICE, "%s (%s): restoring .previous shows notice" % [base_kind, label])
+			check(read_text(path + ".tmp.unused") == stale and not FileAccess.file_exists(path + ".tmp"), "%s (%s): temp file kept as .tmp.unused" % [base_kind, label])
+			store.set_section("counter", {"count": 6})
+			check(store.flush(), "%s (%s): saving continues" % [base_kind, label])
+			var saved = JSON.parse_string(read_text(path)).sections
+			check(saved.later.version == 4.0 and saved.later.data.x == 1.0, "%s (%s): the newer section survives the write" % [base_kind, label])
+	# A complete temp file beside a damaged save.json: the damaged file is kept, the temp file is
+	# promoted immediately, and the good .previous is not overwritten by the next write.
 	path = new_case()
 	write_text(path, "damaged")
 	write_text(path + ".tmp", counter_file(5))
 	write_text(path + ".previous", counter_file(4))
 	store = store_at(path)
 	check(counter(store) == 5 and read_text(path + ".unreadable") == "damaged", "damaged save.json kept aside even when the temp file loads")
+	check(FileAccess.file_exists(path) and not FileAccess.file_exists(path + ".tmp"), "recovered .tmp promoted over damaged save.json")
 	store.set_section("counter", {"count": 6})
 	check(store.flush() and read_text(path + ".unreadable") == "damaged", "the damaged copy survives the next write")
 	# A damaged .previous beside a good save.json is kept, not overwritten by the rolling rename.
@@ -189,7 +198,8 @@ func temp_never_overrides_newer() -> void:
 	store = store_at(path)
 	check(counter(store) == 3 and read_text(path + ".previous.unreadable") == "old damage", "damaged .previous kept aside")
 	store.set_section("counter", {"count": 4})
-	check(store.flush() and read_text(path + ".previous.unreadable") == "old damage", "the damaged .previous survives the next write")	# A write refuses to replace files that became newer after loading.
+	check(store.flush() and read_text(path + ".previous.unreadable") == "old damage", "the damaged .previous survives the next write")
+	# A write refuses to replace files that became newer after loading.
 	path = new_case()
 	store = store_at(path)
 	counter(store)
@@ -205,6 +215,9 @@ func corruption() -> void:
 		"schema fraction": JSON.stringify({"format": "dtm-save", "schema": 1.5, "sections": {}}),
 		"sections list": JSON.stringify({"format": "dtm-save", "schema": 1, "sections": []}),
 		"section without data": envelope({"counter": {"version": 1}}),
+		"section version fraction": envelope({"counter": {"version": 1.5, "data": {"count": 1}}}),
+		"section version zero": envelope({"counter": {"version": 0, "data": {"count": 1}}}),
+		"section version negative": envelope({"counter": {"version": -1, "data": {"count": 1}}}),
 		"too large": " ".repeat(Store.MAX_BYTES + 1),
 	}
 	for label in damaged:
@@ -226,6 +239,10 @@ func corruption() -> void:
 	write_text(path, "garbage two")
 	store_at(path)
 	check(read_text(path + ".unreadable") == "garbage" and read_text(path + ".unreadable-2") == "garbage two", "each unreadable copy is kept")
+	# Repeated load_save() on a clean path clears an earlier notice.
+	store.save_path = new_case()
+	store.load_save()
+	check(store.notice == "", "load_save clears any earlier notice")
 
 func newer_versions() -> void:
 	# A save from a newer game is never overwritten.
@@ -277,6 +294,14 @@ func sections_migrate_and_quarantine() -> void:
 		store.set_section("counter", {"count": value})
 		store.flush()
 	check(JSON.parse_string(read_text(backup)).sections.counter.data.total == 4, "the pre-migration copy survives later writes")
+	# Migrating a section recovered from .previous still creates the pre-migration backup.
+	path = new_case()
+	write_text(path, "damaged")
+	write_text(path + ".previous", envelope({"counter": {"version": 1, "data": {"total": 9}}}))
+	store = store_at(path)
+	check(store.register("counter", 2, {"count": 0}, valid_counter, migrate).count == 9, "section recovered from .previous migrates")
+	check(store.flush(), "migrated .previous save writes cleanly")
+	check(JSON.parse_string(read_text(path + ".pre-counter-v1")).sections.counter.data.total == 9, "pre-migration backup keeps .previous original")
 	# Data that fails validation is kept aside and the feature starts fresh.
 	path = new_case()
 	var bad := {"version": 1, "data": {"count": "lots"}}

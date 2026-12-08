@@ -591,6 +591,8 @@ Safety model: nothing the store cannot read or does not understand is ever overw
 
 Lesson: a mutation check showed my planned rule ("only trust the temp file when save.json is gone") was never exercised. Thinking it through, a complete temp file can only exist after an unfinished write, so it is always the newest save; loading it first is both simpler and safer. Also, `JSON.parse_string` logs an engine error on bad input; `JSON.new().parse()` reports quietly, which matters because damaged saves are expected input.
 
+**Independent review addendum (2026-12-08, `antigravity/pr81-83-review`):** Because `SaveStore` is an autoload, Godot executes `SaveStore._ready()` after `SceneTree._initialize()` unless the autoload node is freed before quitting. `tests/profile_guard.gd`, `tests/scenario_runner.gd`, and `tests/save_store.gd` now enforce `DTM_TEST_PROFILE` synchronously in `_initialize()` and free `root` children on refusal. In `scripts/save_store.gd`, a recovered `save.json.tmp` is immediately promoted to `save.json` during `load_save()`, `_covers()` checks `.tmp` against both `save.json` and `.previous`, pre-migration backups copy from `_loaded_from` when recovering from `.previous`, failed pre-rename writes clean up `.tmp`, and `parse_file()` enforces finite positive integer section versions.
+
 ## Customization C1: attachment prototype (PR #83, 2026-12-03)
 
 What: a cosmetic attachment system with one placeholder hat, equipped only by tests and scenarios. Gameplay names an `asset_id`; `assets/customization/asset_map.json` resolves it to a texture and pivot, so approved art can replace the placeholder by editing the map and the file only.

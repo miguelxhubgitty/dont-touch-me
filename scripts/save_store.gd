@@ -36,6 +36,7 @@ var _raw: Dictionary = {}
 ## Registered sections: name -> {"version", "default", "validate", "migrate", "data", "locked"}.
 var _sections: Dictionary = {}
 var _loaded_schema := 0
+var _loaded_from := ""
 ## Sections upgraded since loading: name -> stored version. The first write keeps a copy first.
 var _migrated: Dictionary = {}
 var _dirty := false
@@ -54,7 +55,10 @@ func load_save() -> void:
 	_dirty = false
 	_write_timer = -1.0
 	_loaded_schema = 0
+	_loaded_from = ""
 	_migrated.clear()
+	notice = ""
+	_notice_timer = 0.0
 	saving_enabled = true
 	var set_aside := false
 	# A temporary file only survives a write that did not finish, so when it is complete it is
@@ -69,14 +73,16 @@ func load_save() -> void:
 				saving_enabled = false
 				_show(NEWER_NOTICE)
 				return
-	# The temporary file must not hide data that only save.json has (a section it lacks, or a
-	# newer version of one); then save.json is the safer choice.
-	if parsed.get(candidates[0]) is Dictionary and parsed.get(candidates[1]) is Dictionary \
-			and not _covers(parsed[candidates[0]].sections, parsed[candidates[1]].sections):
-		# Keep it (it may hold changes save.json lacks) instead of letting the next write replace it.
-		if not _set_aside(candidates[0], ".unused"):
-			return
-		parsed.erase(candidates[0])
+	# The temporary file must not hide data that save.json or .previous has (a section it lacks,
+	# or a newer version of one); then the surviving file is the safer choice.
+	if parsed.get(candidates[0]) is Dictionary:
+		for other in candidates.slice(1):
+			if parsed.get(other) is Dictionary and not _covers(parsed[candidates[0]].sections, parsed[other].sections):
+				# Keep it (it may hold changes the surviving file lacks) instead of letting the next write replace it.
+				if not _set_aside(candidates[0], ".unused"):
+					return
+				parsed.erase(candidates[0])
+				break
 	# Keep every unreadable save.json or .previous aside first, whichever file loads, so a later
 	# write can never rename or replace it. Half-written temporary files hold nothing new.
 	for path in candidates.slice(1):
@@ -92,7 +98,20 @@ func load_save() -> void:
 			continue
 		_raw = envelope.sections
 		_loaded_schema = int(envelope.schema)
-		if index == 2:
+		_loaded_from = path
+		if index == 0:
+			# Complete the interrupted atomic promotion immediately so a subsequent truncated .tmp
+			# cannot leave the recovered data exposed.
+			if FileAccess.file_exists(save_path) and DirAccess.rename_absolute(save_path, save_path + ".previous") != OK:
+				saving_enabled = false
+				_show(BLOCKED_NOTICE)
+				return
+			if DirAccess.rename_absolute(path, save_path) != OK:
+				saving_enabled = false
+				_show(BLOCKED_NOTICE)
+				return
+			_loaded_from = save_path
+		elif index == 2:
 			_show(RESTORED_NOTICE)
 		return
 	if set_aside:
@@ -119,7 +138,7 @@ func parse_file(path: String):
 	if typeof(envelope) != TYPE_DICTIONARY or envelope.get("format") != FORMAT:
 		return null
 	var schema = envelope.get("schema")
-	if typeof(schema) != TYPE_FLOAT or schema != floorf(schema) or schema < 1:
+	if typeof(schema) != TYPE_FLOAT or not is_finite(schema) or schema != floorf(schema) or schema < 1:
 		return null
 	if schema > SCHEMA:
 		return SCHEMA + 1
@@ -128,7 +147,10 @@ func parse_file(path: String):
 		return null
 	for name in sections:
 		var section = sections[name]
-		if typeof(section) != TYPE_DICTIONARY or not section.has("data") or typeof(section.get("version")) != TYPE_FLOAT:
+		if typeof(section) != TYPE_DICTIONARY or not section.has("data"):
+			return null
+		var version = section.get("version")
+		if typeof(version) != TYPE_FLOAT or not is_finite(version) or version != floorf(version) or version < 1:
 			return null
 	return envelope
 
@@ -199,6 +221,7 @@ func flush() -> bool:
 		return false
 	_raw = sections
 	_loaded_schema = SCHEMA
+	_loaded_from = save_path
 	_migrated.clear()
 	_dirty = false
 	_write_timer = -1.0
@@ -229,11 +252,16 @@ func _write(text: String) -> bool:
 		backups.append(save_path + ".pre-schema%d" % SCHEMA)
 	for name in _migrated:
 		backups.append(save_path + ".pre-%s-v%d" % [name, _migrated[name]])
+	var backup_source := _loaded_from if _loaded_from != "" and FileAccess.file_exists(_loaded_from) else save_path
 	for backup in backups:
-		if FileAccess.file_exists(save_path) and not FileAccess.file_exists(backup):
-			if DirAccess.copy_absolute(save_path, backup + ".tmp") != OK or DirAccess.rename_absolute(backup + ".tmp", backup) != OK:
+		if backup_source != "" and FileAccess.file_exists(backup_source) and not FileAccess.file_exists(backup):
+			if DirAccess.copy_absolute(backup_source, backup + ".tmp") != OK or DirAccess.rename_absolute(backup + ".tmp", backup) != OK:
+				if FileAccess.file_exists(backup + ".tmp"):
+					DirAccess.remove_absolute(backup + ".tmp")
+				DirAccess.remove_absolute(temporary)
 				return false
 	if FileAccess.file_exists(save_path) and DirAccess.rename_absolute(save_path, save_path + ".previous") != OK:
+		DirAccess.remove_absolute(temporary)
 		return false
 	return DirAccess.rename_absolute(temporary, save_path) == OK
 
