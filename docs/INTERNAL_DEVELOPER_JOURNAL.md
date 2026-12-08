@@ -602,3 +602,13 @@ How both renderers agree: anchors are body-local points (the same space both ren
 Why placeholders can't ship: the PNG lives under `tests/`, already excluded from every export preset, and the catalog refuses non-shippable entries in release builds. The release asset gate also fails on placeholder entries.
 
 Lesson: `queue_free()` leaves a node in the tree until the frame ends, so an "unequip removes everything" check failed until the sprite was also detached immediately.
+
+## Restart scenarios (2026-12-08)
+
+What: the scenario runner can now relaunch the game. A fixture with `restart` steps is split into segments and each segment is a separate Godot process in the same temporary profile ([plan](../plans/gameplay-scenario-runner.md#restart-scenarios-2026-12-08), `play_relaunched()` and `end_process()` in `tests/scenario_runner.gd`). Two fixtures, `save_restart` and `save_recovery`, check `SaveStore` across quit, mobile background, forced stop, an interrupted write, a damaged save and a save from a newer game.
+
+Why a new process: `SaveStore` reads the file once, in `_ready()`. Calling `load_save()` again in the same process would test the reader, not a relaunch, and would miss what really happens on exit (which notifications fire, whether the timed write ran).
+
+Decisions: the parent process plays nothing for such a fixture, so its own `SaveStore` stays idle and cannot write into the profile. `save_fixture` turns saving off in the current process before installing files, otherwise the exit flush would overwrite them. Saves use a runner-only `scenario_probe` section because no game feature registers one yet; C2's `customization` section will be the first real one.
+
+Lessons: autoload names are not identifiers in a `--script` SceneTree, so the runner reaches the store as `root.get_node("SaveStore")`. A normal quit flushes twice over (close request and exit-tree), so the quit case alone cannot prove the close request; the mutation check removes both, and the `background` case (pause, then killed) is the one that isolates a single notification.
