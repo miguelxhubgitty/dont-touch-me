@@ -592,3 +592,13 @@ Safety model: nothing the store cannot read or does not understand is ever overw
 Lesson: a mutation check showed my planned rule ("only trust the temp file when save.json is gone") was never exercised. Thinking it through, a complete temp file can only exist after an unfinished write, so it is always the newest save; loading it first is both simpler and safer. Also, `JSON.parse_string` logs an engine error on bad input; `JSON.new().parse()` reports quietly, which matters because damaged saves are expected input.
 
 **Independent review addendum (2026-12-08, independent review):** Because `SaveStore` is an autoload, Godot executes `SaveStore._ready()` after `SceneTree._initialize()` unless the autoload node is freed before quitting. `tests/profile_guard.gd`, `tests/scenario_runner.gd`, and `tests/save_store.gd` now enforce `DTM_TEST_PROFILE` synchronously in `_initialize()` and free `root` children on refusal. In `scripts/save_store.gd`, a recovered `save.json.tmp` is immediately promoted to `save.json` during `load_save()`, `_covers()` checks `.tmp` against both `save.json` and `.previous`, pre-migration backups copy from `_loaded_from` when recovering from `.previous`, failed pre-rename writes clean up `.tmp`, and `parse_file()` enforces finite positive integer section versions.
+
+## Customization C1: attachment prototype (PR #83, 2026-12-03)
+
+What: a cosmetic attachment system with one placeholder hat, equipped only by tests and scenarios. Gameplay names an `asset_id`; `assets/customization/asset_map.json` resolves it to a texture and pivot, so approved art can replace the placeholder by editing the map and the file only.
+
+How both renderers agree: anchors are body-local points (the same space both renderers use; the eyes sit at y = -113). In the authored renderer the hat is a child of the AnimationPlayer's `Breathing` node, so it inherits every reaction transform for free. In the fallback it is drawn inside the blob's own `_draw` while the body transform is set. That placement also solves layering: a child node would draw after the parent's `_draw`, in front of the sign and box; drawing inside `_draw` puts it between the face and the props.
+
+Why placeholders can't ship: the PNG lives under `tests/`, already excluded from every export preset, and the catalog refuses non-shippable entries in release builds. The release asset gate also fails on placeholder entries.
+
+Lesson: `queue_free()` leaves a node in the tree until the frame ends, so an "unequip removes everything" check failed until the sprite was also detached immediately.

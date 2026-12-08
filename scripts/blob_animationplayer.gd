@@ -278,6 +278,8 @@ func _update_pose() -> void:
 	if bubble_drawer != null:
 		bubble_drawer.visible = uses_authored_visual()
 		bubble_drawer.queue_redraw()
+	if attachments != null:
+		attachments.sync()
 
 func _update_humming_eyes() -> void:
 	if humming_squint > 0.0:
