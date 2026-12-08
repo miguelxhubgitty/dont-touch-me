@@ -3,6 +3,9 @@ extends SceneTree
 ## Started by tests/run.ps1 -Scenario; fixtures are JSON files in tests/scenarios/.
 ## Steps are an allowlist (STEPS below); fixtures cannot call arbitrary code or paths.
 ## Add a step for a new feature by adding a validator and a handler to STEPS.
+## Restarts (plans/gameplay-scenario-runner.md, "Restart scenarios"): a fixture with `restart`
+## steps is split into segments, and each segment runs as its own Godot process in the same
+## isolated profile, so persistence is checked across real relaunches, not a reload in memory.
 
 const Game := preload("res://main.tscn")
 const ManualBlob := preload("res://tests/manual_blob.gd")
@@ -15,7 +18,18 @@ const MAX_STEPS := 400
 const OPS := ["==", "!=", "<", "<=", ">", ">=", "in", "has", "lacks"]
 const FIELDS := ["tick", "idle_time", "stage", "special_idle", "asleep", "annoyance", "tier", "streak",
 	"reaction", "reaction_active", "elapsed", "body_x", "body_y", "scale_x", "scale_y", "angle",
-	"jump_returning", "events", "attachments"]
+	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled"]
+const ACTIONS := ["ticks", "until", "poke", "arm_idle", "assert", "capture", "viewport", "label", "equip", "unequip",
+	"save_probe", "save_wait", "save_fixture", "restart"]
+## How a segment ends before the next process starts:
+## quit: the window close request a player sends (every node is notified, then a normal exit);
+## background: the mobile app is paused, then the OS ends it without further notice;
+## kill: the process ends at once (crash or forced stop), nothing else runs.
+const RESTART_MODES := ["quit", "background", "kill"]
+## Runner-only save section. Real features register their own sections; fixtures cannot name others.
+const PROBE := "scenario_probe"
+const SAVE_DIR := "res://tests/scenarios/saves/"
+const SAVE_FILES := ["save.json", "save.json.tmp", "save.json.previous"]
 
 var audio_cleanup = preload("res://tests/audio_test_cleanup.gd").new()
 var render := false
@@ -27,6 +41,12 @@ var tick := 0
 var events: Array[String] = []
 var trace: Array[String] = []
 var failed := false
+## Restart scenarios: the segment this process plays (-1: the parent, which plays nothing itself
+## for restart fixtures and launches one process per segment).
+var segment := -1
+var restart_mode := ""
+## The game's SaveStore autoload (autoload names are not script identifiers in a --script run).
+var store: Node
 
 func _initialize() -> void:
 	if not profile_is_isolated():
@@ -42,6 +62,7 @@ func fail(message: String) -> void:
 
 func run() -> void:
 	audio_cleanup.attach(self)
+	store = root.get_node("SaveStore")
 	var ids: Array[String] = []
 	var repeat := 1
 	for arg in OS.get_cmdline_user_args():
@@ -56,6 +77,8 @@ func run() -> void:
 			commit = arg.trim_prefix("--commit=")
 		elif arg.begins_with("--out="):
 			out_dir = arg.trim_prefix("--out=")
+		elif arg.begins_with("--segment="):
+			segment = clampi(int(arg.trim_prefix("--segment=")), 0, MAX_STEPS)
 	if not profile_is_isolated():
 		await audio_cleanup.finish(self, 1)
 		return
@@ -63,6 +86,8 @@ func run() -> void:
 		fail("render mode needs a display; run without --headless")
 	if ids.is_empty():
 		fail("no scenarios requested")
+	if segment >= 0 and (ids.size() != 1 or repeat != 1):
+		fail("--segment plays one scenario once")
 	# Validate every fixture before any scene loads.
 	var fixtures := []
 	for id in ids:
@@ -75,7 +100,13 @@ func run() -> void:
 		for fixture in fixtures:
 			var traces := []
 			for attempt in range(repeat):
-				var ok: bool = await play(fixture, attempt)
+				var ok: bool
+				if segment >= 0:
+					ok = await play(fixture, attempt)
+				elif has_restart(fixture):
+					ok = play_relaunched(fixture, attempt)
+				else:
+					ok = await play(fixture, attempt)
 				traces.append("\n".join(trace))
 				if not ok:
 					break
@@ -85,7 +116,82 @@ func run() -> void:
 						fail("%s: run %d differs from run 1 (not deterministic)" % [fixture.id, attempt + 1])
 				if not failed:
 					print("SCENARIO_DETERMINISTIC %s runs=%d" % [fixture.id, repeat])
+	if restart_mode != "" and not failed:
+		end_process()
+		return
 	await audio_cleanup.finish(self, 1 if failed else 0)
+
+func has_restart(fixture: Dictionary) -> bool:
+	return fixture.steps.any(func(step): return step.has("restart"))
+
+## Ends this segment's process the way the fixture asked. The next segment's process starts
+## from whatever is on disk, exactly as a relaunched game would.
+func end_process() -> void:
+	match restart_mode:
+		"quit":
+			root.propagate_notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+			await audio_cleanup.finish(self, 0)
+		"background":
+			root.propagate_notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+			OS.kill(OS.get_process_id())
+		"kill":
+			OS.kill(OS.get_process_id())
+
+## Parent side of a restart fixture: starts from no save files, then runs every segment as a
+## separate Godot process (same engine, project, profile and display mode) and checks how each ended.
+func play_relaunched(fixture: Dictionary, attempt: int) -> bool:
+	trace.clear()
+	clear_save_files()
+	var segments: int = 1 + fixture.steps.filter(func(step): return step.has("restart")).size()
+	for index in segments:
+		var args := PackedStringArray(["--path", ProjectSettings.globalize_path("res://")])
+		if not render:
+			args.append("--headless")
+		args.append_array(["--audio-driver", "Dummy", "--script", "res://tests/scenario_runner.gd", "--",
+			"--scenarios=" + fixture.id, "--segment=%d" % index, "--commit=" + commit, "--out=" + out_dir])
+		if render:
+			args.append("--render")
+		var output := []
+		var code := OS.execute(OS.get_executable_path(), args, output, true)
+		var lines: PackedStringArray = "".join(output).replace("\r\n", "\n").split("\n", false)
+		var ended := ""
+		for line in lines:
+			print(line) # run.ps1 checks these too: FAIL, ERROR and leak lines fail the run.
+			if line.begins_with("STEP "):
+				trace.append(line)
+			elif line.begins_with("SCENARIO_RESTART %s " % fixture.id):
+				ended = line.get_slice("mode=", 1)
+			elif line.begins_with("SCENARIO_PASS %s " % fixture.id):
+				ended = "pass"
+		var last := index == segments - 1
+		var problem := ""
+		if last and (ended != "pass" or code != 0):
+			problem = "final segment did not pass (exit %d)" % code
+		elif not last and ended == "":
+			problem = "segment did not reach its restart step (exit %d)" % code
+		elif ended == "quit" and code != 0:
+			problem = "quit exited with code %d" % code
+		if problem != "":
+			print("SCENARIO_FAILED %s segment=%d %s" % [fixture.id, index + 1, problem])
+			fail("%s segment %d: %s" % [fixture.id, index + 1, problem])
+			return false
+	print("SCENARIO_PASS %s run=%d segments=%d (each a separate process)" % [fixture.id, attempt + 1, segments])
+	return true
+
+## Removes save files left by an earlier run in this isolated profile (never anywhere else:
+## the profile check has already passed), so every run starts as a first launch.
+func clear_save_files() -> void:
+	for file in save_files():
+		DirAccess.remove_absolute("user://" + file)
+
+## Save files in user:// (save.json and the store's backups, temporary and set-aside files), sorted.
+func save_files() -> Array:
+	var found := []
+	for file in DirAccess.get_files_at("user://"):
+		if file.begins_with("save.json"):
+			found.append(file)
+	found.sort()
+	return found
 
 ## Refuses to run unless user:// resolves inside the per-run profile created by tests/run.ps1.
 func profile_is_isolated() -> bool:
@@ -135,6 +241,10 @@ func validate_fixture(data, id: String) -> String:
 		var problem := validate_step(steps[index])
 		if problem != "":
 			return "step %d: %s" % [index + 1, problem]
+		if steps[index].has("save_fixture") and (index + 1 == steps.size() or not steps[index + 1].has("restart")):
+			return "step %d: save_fixture must be followed by restart (the files are what the next launch finds)" % [index + 1]
+		if steps[index].has("restart") and index + 1 == steps.size():
+			return "step %d: restart must be followed by the steps that check the relaunched game" % [index + 1]
 	return ""
 
 func is_count(value, low: int, high: int) -> bool:
@@ -142,8 +252,8 @@ func is_count(value, low: int, high: int) -> bool:
 
 func validate_step(step) -> String:
 	if typeof(step) != TYPE_DICTIONARY: return "not an object"
-	var kinds: Array = step.keys().filter(func(key): return key in ["ticks", "until", "poke", "arm_idle", "assert", "capture", "viewport", "label", "equip", "unequip"])
-	if kinds.size() != 1: return "needs exactly one action (ticks, until, poke, arm_idle, assert, capture, viewport, label, equip, unequip)"
+	var kinds: Array = step.keys().filter(func(key): return key in ACTIONS)
+	if kinds.size() != 1: return "needs exactly one action (%s)" % ", ".join(ACTIONS)
 	var kind: String = kinds[0]
 	for key in step:
 		if key != kind and key not in {"until": ["max_ticks"], "poke": ["offset", "input"], "arm_idle": ["at"], "equip": ["slot"]}.get(kind, []):
@@ -167,6 +277,13 @@ func validate_step(step) -> String:
 		"label": return "" if typeof(step.label) == TYPE_STRING else "label must be text"
 		"equip": return "" if typeof(step.equip) == TYPE_STRING and step.get("slot") in Blob.Attachments.AssetCatalog.slots() else "equip needs an asset_id and a slot (head, face, neck, back)"
 		"unequip": return "" if step.unequip in Blob.Attachments.AssetCatalog.slots() else "unequip needs a slot"
+		"save_probe": return "" if typeof(step.save_probe) == TYPE_DICTIONARY and step.save_probe.values().all(func(v): return typeof(v) == TYPE_STRING) else "save_probe must be an object of text values"
+		"save_wait": return "" if is_count(step.save_wait, 1, 9) else "save_wait must be 1..9 seconds"
+		"save_fixture":
+			if typeof(step.save_fixture) != TYPE_STRING or not step.save_fixture.is_valid_identifier(): return "save_fixture name must be an identifier"
+			if not SAVE_FILES.any(func(file): return FileAccess.file_exists(SAVE_DIR + step.save_fixture + "/" + file)):
+				return "save fixture '%s' has none of %s in %s" % [step.save_fixture, ", ".join(SAVE_FILES), SAVE_DIR + step.save_fixture]
+		"restart": return "" if step.restart in RESTART_MODES else "restart must be one of %s" % ", ".join(RESTART_MODES)
 	return ""
 
 func validate_conditions(conditions) -> String:
@@ -200,20 +317,37 @@ func play(fixture: Dictionary, attempt: int) -> bool:
 	actor.rng.seed = int(fixture.seeds.rng)
 	actor.idle_rng.seed = int(fixture.seeds.idle_rng)
 	events.clear() # Drop the launch cue emitted in _ready before unmuting is observable.
-	print("SCENARIO_START %s version=%d run=%d seeds=%d/%d viewport=%dx%d renderer=%s mode=%s godot=%s commit=%s profile=isolated" % [
-		fixture.id, int(fixture.version), attempt + 1, int(fixture.seeds.rng), int(fixture.seeds.idle_rng), view.size.x, view.size.y,
-		fixture.get("renderer", "authored"), "render" if render else "headless", Engine.get_version_info().string, commit])
+	# Restart fixtures: like a feature at startup, register the probe section on every launch.
+	if segment >= 0:
+		store.register(PROBE, 1, {}, func(data): return data is Dictionary)
+	print("SCENARIO_START %s version=%d run=%d%s seeds=%d/%d viewport=%dx%d renderer=%s mode=%s godot=%s commit=%s profile=isolated" % [
+		fixture.id, int(fixture.version), attempt + 1, "" if segment < 0 else " segment=%d" % (segment + 1), int(fixture.seeds.rng), int(fixture.seeds.idle_rng),
+		view.size.x, view.size.y, fixture.get("renderer", "authored"), "render" if render else "headless", Engine.get_version_info().string, commit])
 	record("start")
 	var ok := true
 	var steps: Array = fixture.steps
-	for index in steps.size():
+	# Step numbers stay those of the whole fixture; a segment plays from after the previous restart.
+	var first := 0
+	var restarts := 0
+	if segment > 0:
+		for index in steps.size():
+			if steps[index].has("restart"):
+				restarts += 1
+				if restarts == segment:
+					first = index + 1
+					break
+	for index in range(first, steps.size()):
 		var reason: String = await do_step(fixture, steps[index])
 		if reason != "":
 			print("SCENARIO_FAILED %s step=%d %s" % [fixture.id, index + 1, reason])
 			fail("%s step %d: %s" % [fixture.id, index + 1, reason])
 			ok = false
 			break
-	if ok:
+		if steps[index].has("restart"):
+			restart_mode = steps[index].restart
+			print("SCENARIO_RESTART %s segment=%d step=%d mode=%s" % [fixture.id, segment + 1, index + 1, restart_mode])
+			break
+	if ok and restart_mode == "":
 		print("SCENARIO_PASS %s run=%d ticks=%d" % [fixture.id, attempt + 1, tick])
 	view.free()
 	return ok
@@ -265,6 +399,34 @@ func do_step(fixture: Dictionary, step: Dictionary) -> String:
 	elif step.has("unequip"):
 		actor.unequip_attachment(step.unequip)
 		record("unequip %s" % step.unequip)
+	elif step.has("save_probe"):
+		if not store.set_section(PROBE, step.save_probe):
+			return "the save store refused the probe data"
+		record("save_probe %s" % JSON.stringify(step.save_probe))
+	elif step.has("save_wait"):
+		# Real time: the store writes about 0.9 s after a change, from its own _process. Game time does not move.
+		var deadline := Time.get_ticks_msec() + int(step.save_wait) * 1000
+		while store._dirty and Time.get_ticks_msec() < deadline:
+			await process_frame
+		if store._dirty:
+			return "the save store did not write within %d s" % int(step.save_wait)
+		record("save_wait written")
+	elif step.has("save_fixture"):
+		# The files the next launch finds. This process must not write over them as it ends.
+		store._dirty = false
+		store.saving_enabled = false
+		clear_save_files()
+		for file in SAVE_FILES:
+			var source: String = SAVE_DIR + step.save_fixture + "/" + file
+			if FileAccess.file_exists(source):
+				var target := FileAccess.open("user://" + file, FileAccess.WRITE)
+				if target == null:
+					return "could not install %s" % file
+				target.store_buffer(FileAccess.get_file_as_bytes(source))
+				target.close()
+		record("save_fixture %s (synthetic files)" % step.save_fixture)
+	elif step.has("restart"):
+		record("restart %s" % step.restart)
 	elif step.has("viewport"):
 		view.size = Vector2i(int(step.viewport[0]), int(step.viewport[1]))
 		actor._resize() # The manual actor does not run _process, which normally calls this.
@@ -325,6 +487,10 @@ func value_of(field: String):
 		"jump_returning": return actor.jump_returning
 		"events": return events.duplicate()
 		"attachments": return [] if actor.attachments == null else actor.attachments.equipped.keys()
+		"save_probe": return store.get_section(PROBE)
+		"save_notice": return store.notice
+		"save_files": return save_files()
+		"saving_enabled": return store.saving_enabled
 	return null
 
 ## JSON numbers are floats; recorded values are rounded to 4 decimals, so numbers match within that.

@@ -1,0 +1,9 @@
+{
+	"format": "dtm-save",
+	"schema": 1,
+	"written_at": "2026-12-08T00:00:00",
+	"game_version": "0.1.1",
+	"sections": {
+		"scenario_probe": {"version": 1, "data": {"note": "old"}}
+	}
+}

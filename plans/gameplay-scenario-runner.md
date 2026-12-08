@@ -160,3 +160,55 @@ for what scripts cannot show: real touch feel, device audio, focus behavior and 
 - **Deviations from the pseudocode (minor, recorded for review):** the `hud` step is not implemented yet (HUD isolation stays covered by the existing `manual_landscape` and privacy-policy suites; add the step when a scenario needs it). `restart` and `save_fixture` wait for the save system, as planned. The profile check also runs once for every `run.ps1` invocation (`tests/profile_guard.gd`), not only for scenarios.
 - **Findings recorded by the fixtures:** the AWAKE stage starts at tick 181, not 180, because 180 additions of 1/60 s land just under 3.0 s (existing behavior, now asserted as within one tick). Annoyance holds through the 3 s grace period and then follows 0.45 × (idle − 3)², matching `CURRENT_STATE.md`.
 - **Evidence (Windows, Godot 4.7.2):** `-Scenario pilot -Repeat 3` passes with identical traces; headless and rendered traces match line for line (90 lines); all three pass on the fallback renderer and with different seeds (which change the chosen idles); wrong expectations failed before being corrected; an invalid fixture and a mismatched or missing profile are refused before any scene loads, writing nothing; `fast` (8 suites + 3 scenarios) and `workflow` pass. **macOS verified 2026-12-03** (Intel Mac, Godot 4.7.2, by the Mac Claude session at `5d87c27`): pilot `-Repeat 3` passed twice with identical traces; the guard refused a mismatched HOME/profile with exit 1 and wrote nothing to the profile; the real `~/Library/Application Support/Godot/app_userdata/Don't Touch Me` (38 entries) was unchanged by path, size and modification time. Owner approved the runner and all three pilot scenarios the same day.
+
+## Restart scenarios (2026-12-08)
+
+Status: **implemented on `claude/restart-scenario`, in review.** Requested by the owner on 2026-12-08 after #81–#83 merged; it fulfils the `restart` and `save_fixture` steps this plan and `plans/save-system.md` (Tests: "Restart") already listed. Test-only; no game code changed.
+
+Player-visible behavior: none.
+
+### Design
+
+A relaunch is only honest if it is a new process: the autoload `SaveStore` loads `user://save.json` once, in its `_ready()`, at game start. So a fixture with `restart` steps is split into **segments**, and every segment runs as its own Godot process (same engine, project, display mode and isolated profile). The parent runner process plays nothing itself for such a fixture; it launches the segments in order and checks how each ended.
+
+| Step | Meaning |
+|---|---|
+| `restart: quit` | Every node gets the window close request, then the process exits normally (the desktop quit path) |
+| `restart: background` | Every node gets `NOTIFICATION_APPLICATION_PAUSED`, then the process is ended without further notice (a mobile OS ending a backgrounded app) |
+| `restart: kill` | The process is ended at once; nothing else runs (crash or forced stop) |
+| `save_probe: {..}` | Stores text values in a runner-only section, `scenario_probe` (v1, registered on every launch like a feature would) |
+| `save_wait: n` | Waits up to n real seconds for the store's own timed write (game time does not move) |
+| `save_fixture: name` | Replaces the profile's save files with synthetic files from `tests/scenarios/saves/<name>/` (`save.json`, `.tmp`, `.previous` only); the current process is stopped from writing over them, and the step must be followed directly by `restart` |
+
+New fields: `save_probe`, `save_notice`, `save_files` (sorted `save.json*` names in `user://`) and `saving_enabled`. Fixtures still cannot name other sections, paths or code.
+
+```text
+parent, fixture with restart steps, each repeat:
+    delete save.json* in user://   (profile already proven isolated)
+    for segment k in 0..restarts:
+        exit = run godot [--headless] --script scenario_runner.gd -- --scenarios=id --segment=k
+        reprint its output (run.ps1 still fails on FAIL, ERROR and leak lines); keep its STEP lines for -Repeat
+        last segment: needs SCENARIO_PASS and exit 0
+        other segments: need SCENARIO_RESTART; mode quit also needs exit 0
+child, segment k:
+    profile check (unchanged); load main.tscn as today; register scenario_probe
+    play the steps after restart k-1 up to and including restart k (step numbers stay the fixture's)
+    at restart: print SCENARIO_RESTART id segment step mode, free the scene, then
+        quit       -> propagate WM_CLOSE_REQUEST; normal finish (exit 0)
+        background -> propagate APPLICATION_PAUSED; OS.kill(self)
+        kill       -> OS.kill(self)
+```
+
+Fixtures (group `save`, also in `fast`):
+
+| ID | Proves |
+|---|---|
+| `save_restart` | A change survives quit before the timed write; the timed write happens; a change made just before backgrounding survives; a change made just before a forced stop is lost while the last written data is intact and loads with no notice; the relaunched game still responds to a poke |
+| `save_recovery` | A complete leftover `.tmp` loads and is promoted (`.previous` kept); a damaged `save.json` is kept as `.unreadable`, `.previous` restores with the restored notice, and the next write works; a save from a newer game is neither loaded nor written over across two relaunches |
+
+### Evidence (Windows, Godot 4.7.2, 2026-12-08)
+
+- `-Scenario save` passes (10 relaunches: 6 + 4 processes); `-Scenario save -Repeat 3` reports both deterministic; `-Scenario save_restart,hat_wake -Render` passes; `fast` passes (9 suites + 5 scenarios; restarts add about 3 s).
+- Mutation checks, each reverted: removing the pause flush from `SaveStore._notification` fails `save_restart` step 12; removing the close-request and exit flushes fails step 5; expecting a forced stop to keep unsaved data fails step 16.
+- Invalid fixtures (`save_fixture` not followed by `restart`; unknown restart mode) are refused before any scene loads.
+- Not covered: Web (IndexedDB) and Android/iOS persistence remain manual release checks; macOS has not run these two scenarios yet (the profile guard and HOME isolation they rely on were verified there on 2026-12-03).

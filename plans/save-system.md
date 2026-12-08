@@ -105,7 +105,7 @@ New suite `tests/save_store.gd` in the `fast` group:
 | Interrupted write | Leftover `.tmp` ignored and replaced; old save still loads |
 | Disk failure | Unwritable path: old file intact, saving disabled with a notice, no crash |
 | Settings preserved | `audio_settings.cfg` and `audio_volumes.cfg` byte-identical before and after load and save |
-| Restart | Quit and relaunch through the scenario runner (`restart` step) keeps registered data |
+| Restart | Quit and relaunch through the scenario runner (`restart` step) keeps registered data. **Implemented 2026-12-08** as scenarios `save_restart` and `save_recovery` ([runner plan](gameplay-scenario-runner.md#restart-scenarios-2026-12-08)) |
 
 Web and mobile: one manual check per platform at release time that data survives a reload or app
 restart (IndexedDB and app sandbox), recorded in `TESTING.md`.
