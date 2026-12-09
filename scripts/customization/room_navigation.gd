@@ -1,0 +1,104 @@
+extends RefCounted
+## X/Z routing for autonomous movement. Rendering and physical reactions stay separate.
+
+const CELL_SIZE := 18.0
+const CLEARANCE := 9.0
+
+var grid := AStarGrid2D.new()
+var area := Rect2()
+var footprints: Array[Rect2] = []
+var revision := 0
+var _placement := ""
+
+func refresh(bounds: Rect2, occupied: Array[Rect2], placement: String) -> void:
+	if revision > 0 and area == bounds and footprints == occupied and _placement == placement:
+		return
+	area = bounds
+	footprints = occupied
+	_placement = placement
+	revision += 1
+	var count := Vector2i(ceil(area.size.x / CELL_SIZE), ceil(area.size.y / CELL_SIZE))
+	grid.region = Rect2i(Vector2i.ZERO, count + Vector2i.ONE)
+	grid.offset = area.position
+	grid.cell_size = area.size / Vector2(count.max(Vector2i.ONE))
+	# A collapsed room axis still has one node.
+	grid.cell_size = grid.cell_size.max(Vector2.ONE)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for z in range(grid.region.size.y):
+		for x in range(grid.region.size.x):
+			var cell := Vector2i(x, z)
+			var point := grid.get_point_position(cell)
+			grid.set_point_solid(cell, not segment_clear(point, point))
+
+func segment_clear(start: Vector2, finish: Vector2) -> bool:
+	for footprint in footprints:
+		if _intersects(start, finish, footprint.grow(CLEARANCE)):
+			return false
+	return true
+
+static func _intersects(start: Vector2, finish: Vector2, rect: Rect2) -> bool:
+	var entry := 0.0
+	var exit := 1.0
+	var motion := finish - start
+	for axis in range(2):
+		if is_zero_approx(motion[axis]):
+			if start[axis] < rect.position[axis] or start[axis] > rect.end[axis]:
+				return false
+		else:
+			var first: float = (rect.position[axis] - start[axis]) / motion[axis]
+			var last: float = (rect.end[axis] - start[axis]) / motion[axis]
+			entry = maxf(entry, minf(first, last))
+			exit = minf(exit, maxf(first, last))
+			if entry > exit:
+				return false
+	return true
+
+func _nearest_node(point: Vector2) -> Vector2i:
+	var near := Vector2i(((point - grid.offset) / grid.cell_size).round())
+	var best := Vector2i(-1, -1)
+	var distance := INF
+	for z in range(-1, 2):
+		for x in range(-1, 2):
+			var id := near + Vector2i(x, z)
+			if not grid.region.has_point(id) or grid.is_point_solid(id):
+				continue
+			var candidate := grid.get_point_position(id)
+			var squared := point.distance_squared_to(candidate)
+			if squared < distance and segment_clear(point, candidate):
+				best = id
+				distance = squared
+	return best
+
+func route(start: Vector2, goal: Vector2) -> PackedVector2Array:
+	if not goal.is_equal_approx(goal.clamp(area.position, area.end)):
+		return PackedVector2Array()
+	if segment_clear(start, goal):
+		return PackedVector2Array([goal])
+	var first := _nearest_node(start)
+	var last := _nearest_node(goal)
+	if first.x < 0 or last.x < 0:
+		return PackedVector2Array()
+	var points := grid.get_point_path(first, last)
+	if points.is_empty():
+		return points
+	points.append(goal)
+	var path := PackedVector2Array()
+	var cursor := 0
+	while cursor < points.size():
+		var next := points.size() - 1
+		while next >= cursor and not segment_clear(start, points[next]):
+			next -= 1
+		if next < cursor:
+			return PackedVector2Array()
+		start = points[next]
+		path.append(start)
+		cursor = next + 1
+	return path
+
+static func length(start: Vector2, path: PackedVector2Array) -> float:
+	var total := 0.0
+	for point in path:
+		total += start.distance_to(point)
+		start = point
+	return total

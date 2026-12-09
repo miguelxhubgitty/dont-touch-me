@@ -2,6 +2,12 @@
 
 Owner approved the single-slot developer trial, the 3.6-second maximum sleep approach, and the elevated wake handoff. The implementation uses a temporary non-shippable bed in the existing isolated spatial playtest.
 
+## Room navigation revision
+
+Furniture declares a logical X/Z footprint and named pairs of approach and entry anchors. Use a small `AStarGrid2D` with solid footprint cells and diagonals that cannot cut corners. Keep straight travel where the segment is clear. Compare the lengths of completed routes to choose an approach, then use the paired entry hop. The 3.6-second sleep budget includes the routed walk and entry. Walking stops if no safe route exists.
+
+Wandering and explicit approaches share the same route planner and walker. Compare current bounds and placement geometry to invalidate routes on placement, removal, movement, or resize. Re-evaluate while approaching and retain the chosen entry once the hop begins. Footprints guide autonomous travel without changing draw order, developer repositioning, or existing reactions. Press N in the isolated spatial playtest for the footprint, route, and anchor overlay.
+
 ## Playtest
 
 Run `pwsh -File tests/playtest.ps1 -Feature combined -Spatial -Orientation portrait` from the checkout. Use `landscape` for the other orientation. Open Furniture, choose Test bed, close the menu, and wait for the normal sleep window. The blob walks to the bed and hops to the mattress. Poke it to see its usual wake reaction and return to the floor. Replace the bed with the stool or empty placement to see ordinary floor sleep.

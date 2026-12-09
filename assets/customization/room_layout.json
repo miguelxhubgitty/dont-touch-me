@@ -17,7 +17,13 @@
       "scale": 1.395,
       "max_viewport_width_fraction": 0.54,
       "ground_anchor": [128, 134],
-      "approach_anchor": [0, 81],
+      "footprint": [-126, -30, 252, 60],
+      "approaches": [
+        {"name": "front", "offset": [0, 81], "entry_offset": [0, 9]},
+        {"name": "back", "offset": [0, -81], "entry_offset": [0, -9]},
+        {"name": "left", "offset": [-180, 0], "entry_offset": [-54, 0]},
+        {"name": "right", "offset": [180, 0], "entry_offset": [54, 0]}
+      ],
       "art_bounds": [4, 34, 249, 103],
       "render_order": 1,
       "shadow_width_fraction": 0.45,
@@ -34,6 +40,7 @@
       "ground_anchor": [128, 236],
       "interaction_offset": [54, 0],
       "approach_anchor": [108, 0],
+      "footprint": [-45, -18, 90, 36],
       "art_bounds": [55, 121, 147, 115],
       "render_order": 1,
       "shadow_width_fraction": 0.41,

@@ -218,6 +218,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_P:
 				spatial.perspective = not spatial.perspective
 				get_viewport().set_input_as_handled()
+			KEY_N:
+				spatial.overlay.visible = not spatial.overlay.visible
+				get_viewport().set_input_as_handled()
 
 func _handle_player_touch(point: Vector2) -> void:
 	if touch_at(point):

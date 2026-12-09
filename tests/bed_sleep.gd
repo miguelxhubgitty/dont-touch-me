@@ -50,7 +50,89 @@ func run() -> void:
 		for authored in [false, true]:
 			for perspective in [false, true]:
 				await exercise(customization, dimensions, authored, perspective)
+	await navigation_cases(customization)
 	await audio_cleanup.finish(self, 1 if failures else 0)
+
+func navigation_cases(customization: Node) -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(1280, 720)
+	view.handle_input_locally = true
+	root.add_child(view)
+	var actor := Game.instantiate()
+	view.add_child(actor)
+	actor.set_process(false)
+	await process_frame
+	actor._enable_spatial_playtest()
+	var motion: Blob.SpatialMovement = actor.spatial
+	var room := actor.get_node("RoomFurniture")
+	customization.place_furniture(BED)
+	var placement_points := {
+		"front": Vector2(0, 276), "back": Vector2(0, 45),
+		"left": Vector2(-260, 179), "right": Vector2(260, 179)
+	}
+	for side: String in placement_points:
+		motion.reset()
+		actor.asleep = false
+		actor.idle_time = 0.0
+		actor._reset_special_idle()
+		set_ground(actor, placement_points[side])
+		var target := motion.shortest_approach(actor, true)
+		check(target.get("name", "") == side, "selects shortest approach on " + side)
+		arm_sleep(actor)
+		tick(actor)
+		check(wait_for_phase(actor, Activity.Phase.SLEEP, 216), "enters bed from " + side)
+		check(motion.activity.anchor_name == side, "keeps paired entry anchor on " + side)
+		var entry: Dictionary = room.sleep_target(motion, side)
+		var contact := Blob.SpatialMovement.project_ground(entry.mattress, actor.last_size)
+		contact.y -= entry.height * motion.room_scale(entry.mattress.y, actor.last_size)
+		check(screen_origin(actor).distance_to(contact) < 1.0, "hop lands at configured contact on " + side)
+
+	motion.reset()
+	actor.asleep = false
+	actor.idle_time = 0.0
+	actor._reset_special_idle()
+	var start := Vector2(0, 45)
+	set_ground(actor, start)
+	var front: Dictionary = room.sleep_target(motion, "front")
+	motion.refresh_navigation(actor.last_size)
+	var revision := motion.navigation.revision
+	check(not motion.navigation.segment_clear(start, front.point), "direct route crosses the occupied footprint")
+	var detour := motion.navigation.route(start, front.point)
+	check(detour.size() > 1, "AStarGrid2D finds a detour around the bed")
+	motion.use_route(detour)
+	motion.wander = Blob.SpatialMovement.Wander.WALK
+	motion.wander_target = front.point
+	for frame in range(300):
+		var previous := motion.ground_point(actor)
+		tick(actor)
+		check(motion.navigation.segment_clear(previous, motion.ground_point(actor)), "wander never crosses occupied cells")
+		if motion.wander == Blob.SpatialMovement.Wander.OBSERVE:
+			break
+	check(motion.ground_point(actor).is_equal_approx(front.point), "wandering reaches its destination via the detour")
+
+	set_ground(actor, start)
+	motion.use_route(detour)
+	motion.wander = Blob.SpatialMovement.Wander.WALK
+	room.sprite.position.x += 180.0
+	tick(actor)
+	check(motion.navigation.revision > revision and motion.route_revision == motion.navigation.revision, "repositioning invalidates and recalculates an active route")
+	check(motion.navigation.footprints[0].get_center().x > 170.0, "the moved footprint follows the furniture")
+	customization.place_furniture("")
+	tick(actor)
+	check(motion.navigation.footprints.is_empty(), "removal clears occupancy")
+	check(motion.navigation.route(start, front.point).size() == 1, "clear room uses a straight path")
+	var overlay_key := InputEventKey.new()
+	overlay_key.physical_keycode = KEY_N
+	overlay_key.pressed = true
+	view.push_input(overlay_key, true)
+	check(motion.overlay.visible, "N toggles the developer-only path overlay")
+	view.free()
+	await process_frame
+
+func set_ground(actor: Node2D, point: Vector2) -> void:
+	actor.spatial.depth = point.y
+	actor.set_spatial_ground(Blob.SpatialMovement.project_ground(point, actor.last_size))
+	actor._update_pose()
 
 func exercise(customization: Node, dimensions: Vector2i, authored: bool, perspective: bool) -> void:
 	var view := SubViewport.new()
@@ -138,7 +220,7 @@ func exercise(customization: Node, dimensions: Vector2i, authored: bool, perspec
 		tick(actor)
 	customization.place_furniture(BED)
 	room.item_layout = room.item_layout.duplicate(true)
-	room.item_layout.approach_anchor = [9000, 0]
+	room.item_layout.approaches = [{"name": "unreachable", "offset": [9000, 0]}]
 	arm_sleep(actor)
 	tick(actor)
 	check(actor.asleep and activity.phase == Activity.Phase.NONE, "unreachable bed falls back immediately")

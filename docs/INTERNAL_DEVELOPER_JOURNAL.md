@@ -673,3 +673,5 @@ The review revision uses ground distance to advance one hop cycle across all mov
 ## Bed sleep activity
 
 The developer bed uses the existing sleep decision and spatial walk. Mattress contact is projected from the furniture art, keeping it aligned under viewport and perspective changes. Entry and exit add a transient offset to the displayed actor. This preserves the existing reaction clock and hit path when a poke interrupts the activity. The stock-art catalog contained no cleared bed, so review uses a non-shippable geometry placeholder.
+
+The navigation revision rasterizes configured X/Z footprints into an AStarGrid2D and checks the continuous segments between waypoints against the same footprints plus clearance. A straight path skips the grid search when clear. Route length decides the bed's approach and paired entry; a footprint or room-bounds change invalidates paths. The overlay draws the floor data and projected entry contacts without handling input.

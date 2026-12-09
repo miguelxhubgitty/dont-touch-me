@@ -10,6 +10,8 @@ const ENTRY_HOP := 18.0
 
 var phase := Phase.NONE
 var id := ""
+var anchor_name := ""
+var landing := Vector2.ZERO
 var declined := false
 var elapsed := 0.0
 var trip_time := 0.0
@@ -21,6 +23,7 @@ var exit_support := 0.0
 func reset() -> void:
 	phase = Phase.NONE
 	id = ""
+	anchor_name = ""
 	declined = false
 	offset = Vector2.ZERO
 	support = 0.0
@@ -30,17 +33,22 @@ func defer_sleep(actor: Node2D, movement) -> bool:
 		return phase in [Phase.APPROACH, Phase.ENTRY]
 	if declined or movement.elevation > 0.0:
 		return false
-	var target: Dictionary = movement.furniture.sleep_target(movement)
-	if target.is_empty() or not movement.is_reachable(target.point, actor.last_size):
+	var target: Dictionary = movement.shortest_approach(actor, true)
+	if not _accept_route(movement, target, TRIP_LIMIT):
 		return false
-	var travel: float = movement.ground_point(actor).distance_to(target.point)
-	if travel / movement.WALK_SPEED + ENTRY_TIME > TRIP_LIMIT:
-		return false
-	id = target.id
 	phase = Phase.APPROACH
 	trip_time = 0.0
 	movement.target_id = ""
 	movement.status = "Walking to bed"
+	return true
+
+func _accept_route(movement, target: Dictionary, budget: float) -> bool:
+	if target.is_empty() or target.distance / movement.WALK_SPEED + ENTRY_TIME > budget:
+		return false
+	id = target.id
+	anchor_name = target.name
+	landing = target.point
+	movement.use_route(target.path)
 	return true
 
 func on_poke() -> void:
@@ -72,10 +80,19 @@ func advance(actor: Node2D, movement, delta: float, was_walking: bool) -> bool:
 			movement.status = ""
 		return true
 
-	var target: Dictionary = movement.furniture.sleep_target(movement)
-	if target.get("id", "") != id:
+	if phase == Phase.APPROACH and movement.route_revision != movement.navigation.revision:
+		var revised: Dictionary = movement.shortest_approach(actor, true)
+		if revised.get("id", "") != id or not _accept_route(movement, revised, TRIP_LIMIT - trip_time):
+			declined = true
+			_leave()
+			movement.route_path.clear()
+			movement.status = ""
+			return true
+	var target: Dictionary = movement.furniture.sleep_target(movement, anchor_name)
+	if target.get("id", "") != id or not landing.is_equal_approx(target.point):
 		declined = true
 		_leave()
+		movement.route_path.clear()
 		movement.status = ""
 		return true
 	if phase in [Phase.APPROACH, Phase.ENTRY]:
@@ -83,13 +100,14 @@ func advance(actor: Node2D, movement, delta: float, was_walking: bool) -> bool:
 		if trip_time > TRIP_LIMIT:
 			declined = true
 			_leave()
+			movement.route_path.clear()
 			movement.status = ""
 			return true
 	if phase == Phase.APPROACH:
 		var ground: Vector2 = movement.ground_point(actor)
-		var next := ground.move_toward(target.point, movement.WALK_SPEED * delta)
+		var next: Vector2 = movement.advance_route(ground, movement.WALK_SPEED * delta)
 		movement.apply_ground_travel(actor, ground, next, was_walking)
-		if next.is_equal_approx(target.point):
+		if movement.route_path.is_empty():
 			phase = Phase.ENTRY
 			elapsed = 0.0
 			movement.status = "Climbing onto bed"
