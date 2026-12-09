@@ -35,6 +35,8 @@ func run() -> void:
 	catalog_rules()
 	game_catalog()
 	inventory_rules()
+	furniture_rules()
+	furniture_save_gate()
 	visibility_rules()
 	validator_rules()
 	autoload_state()
@@ -57,8 +59,8 @@ func catalog_rules() -> void:
 		"no-asset": {"kind": "wearable", "slot": "head"},
 		"bad-tags": {"kind": "wearable", "slot": "head", "asset_id": "a", "tags": "hat"},
 		"not-object": 3}})
-	check(catalog.items.keys() == ["good-hat"], "only valid wearables are read (got %s)" % str(catalog.items.keys()))
-	check(catalog.problems.size() == 5, "each skipped entry is reported (%d)" % catalog.problems.size())
+	check(catalog.items.keys() == ["good-hat", "lamp"], "both supported item kinds are read")
+	check(catalog.problems.size() == 4, "each skipped entry is reported (%d)" % catalog.problems.size())
 	check(catalog.item("good-hat").slot == "head" and catalog.item("missing").is_empty(), "lookup by id")
 	var copy: Dictionary = catalog.item("good-hat")
 	copy.tags.append("changed")
@@ -85,6 +87,36 @@ var fake := {"hat": {"kind": "wearable", "slot": "head", "asset_id": "x"},
 	"ghost": {"kind": "wearable", "slot": "neck", "asset_id": "missing"}}
 var lookup := func(id: String) -> Dictionary: return fake.get(id, {})
 var available := func(id: String) -> bool: return id != "ghost"
+
+func furniture_save_gate() -> void:
+	var path := new_case()
+	var game := launch(path)
+	var store = game[0]
+	var custom = game[1]
+	var equipment_events := [0]
+	custom.equipment_changed.connect(func(_visible): equipment_events[0] += 1)
+	check(custom.grant("stool-stock-demo") == R.OK and store.flush(), "stock stool is owned in the isolated profile")
+	var before := FileAccess.get_file_as_string(path)
+	equipment_events[0] = 0
+	store.saving_enabled = false
+	check(custom.place_furniture("stool-stock-demo") == R.SAVE_REFUSED, "room uses the existing save gate")
+	check(custom.data.placed.is_empty() and FileAccess.get_file_as_string(path) == before, "refused room placement changes no state or file")
+	store.saving_enabled = true
+	check(custom.place_furniture("stool-stock-demo") == R.OK, "saved room placement succeeds")
+	check(equipment_events[0] == 0 and custom.data.equipped.is_empty(), "room placement does not notify or change equipment")
+
+func furniture_rules() -> void:
+	var data := Inventory.default_data()
+	check(Inventory.place(data, "wall", "lamp", lookup, available) == R.WRONG_SLOT, "reserved slots cannot be changed")
+	check(Inventory.place(data, "floor_left", "lamp", lookup, available) == R.NOT_OWNED, "cannot place unowned furniture")
+	Inventory.grant(data, "lamp", 1, lookup)
+	data.placed["future_slot"] = "lamp"
+	check(Inventory.place(data, "floor_left", "lamp", lookup, available) == R.BAD_COUNT, "placement cannot allocate the same unit twice")
+	data.placed["future_slot"] = "unknown"
+	data.placed["floor_left"] = "future-lamp"
+	check(Inventory.place(data, "floor_left", "", lookup, available) == R.OK and data.placed.floor_left == "future-lamp", "Empty preserves hidden placement")
+	check(Inventory.place(data, "floor_left", "lamp", lookup, available) == R.OK and Inventory.visible_placement(data, lookup, available) == "lamp", "owned item can replace a placement explicitly")
+	check(Inventory.place(data, "floor_left", "", lookup, available) == R.OK and data.placed == {"future_slot": "unknown"}, "removal preserves unrelated keys")
 
 func inventory_rules() -> void:
 	var data := Inventory.default_data()

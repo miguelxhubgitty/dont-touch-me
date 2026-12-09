@@ -2,6 +2,19 @@
   "version": 1,
   "notes": "Runtime asset catalog (adobe-production two-track contract). Gameplay refers to asset_id only. Placeholders (shippable: false) live under tests/, which every export preset excludes, and the game refuses them outside debug builds. Swap to approved originals by changing an entry and its file only. Each wearable has a fit: slot, mode (rigid follows position and tilt only; deform also follows squash and stretch; default rigid), offset (px), scale and rotation_degrees, applied around its pivot.",
   "assets": {
+    "prop-stool-demo": {
+      "active_path": "tests/assets/customization/prop-stool-demo-placeholder.png",
+      "track": "prototype",
+      "license_type": "placeholder",
+      "shippable": false,
+      "status": "prototype",
+      "family": "furniture",
+      "dimensions": [256, 256],
+      "pivot": [128, 222],
+      "sha256": "bdc774cdbcfcf7d6de84709c01fd24173922522c1a55e47658896567d1944bca",
+      "source_origin": "WANDIEL-Vault 01-LIBRARY/art-2d/placeholders/prop-stool-demo-placeholder.png",
+      "fit": {"slot": "floor_left"}
+    },
     "wear-hat-demo": {
       "active_path": "tests/assets/customization/wear-hat-demo-placeholder.png",
       "track": "prototype",

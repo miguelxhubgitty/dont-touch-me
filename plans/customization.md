@@ -415,3 +415,84 @@ Unlocks and how items are earned (T02), furniture (C4), original artwork and thu
 4. **Unavailable owned items:** hidden and kept (recommended), or shown disabled.
 5. **Tile size:** 90 px tiles with 72 px thumbnails (recommended), or a text list with small icons.
 6. **Reviewing before unlocks exist:** scenario captures and steps only (recommended), or also a debug-build-only launch flag that grants the placeholder items in the developer's own profile.
+
+## C4 implementation for manual review
+
+The approved first slice adds **Settings → Room** when the player owns available furniture.
+Floor Left is the single active slot. Floor Right and Wall remain reserved. The stock
+stool uses a viewport-relative floor anchor on a separate decorative layer. Nothing in
+the room node handles blob input, movement, animation, or future activity rules.
+
+An item tap validates ownership, type, slot, availability and count. Customization writes
+the replacement into a copy of the existing `placed` map and submits it through SaveStore.
+Once accepted, a placement notification refreshes the room. Empty only clears a visible
+placement. Unknown values are preserved, and refusal leaves the view and data unchanged.
+
+The combined launcher seeds the existing stock hat and stool in its isolated debug profile.
+The stool hash matches the stock vault placeholder. It remains a test asset.
+
+### C4 visual revision for manual review
+
+Wardrobe and Furniture have separate bottom controls and open upward. The gear and speaker
+remain at the top, with a crossed-out speaker when muted. The developer meter retains its
+own space below the customization controls. The game title stays clear when customization opens.
+
+The existing stool is sized against the blob's resting width and shares its orthographic
+ground and shadow color. Its size cap on narrow screens, lateral position, artwork bounds,
+foot anchor, and shadow dimensions are adjustable in `assets/customization/room_layout.json`.
+The floor projection reuses the existing blob baseline and leaves movement and hit testing intact.
+
+### C4 depth and prop fitting
+
+The floor slot supplies the horizontal anchor. Each item defines its measured art region,
+foot anchor in source pixels, size for its intended use, horizontal width cap, interaction offset
+in room coordinates, and visual render order in `assets/customization/room_layout.json`.
+The owner's annotated portrait reference defines a clear middle travel band between the red
+lines. Room anchors sit in the green zone above or below it. The upper zone draws behind the
+blob and reserves its center for a future window. The lower zone draws in front, including
+when silhouettes overlap. Each shadow follows its prop's foot on the same orthographic room
+projection. The smaller stock stool is sized as a seat in the lower zone. No window is drawn.
+Furniture remains decorative, with no collision shapes, input handlers, or movement axis.
+The interaction offset is reserved for the proposal below.
+
+### Autonomous furniture activities (proposal)
+
+**Visible behavior.** When the existing scheduler is ready for sleep, a suitable placed chair
+or bed can provide an optional sleep location. A stool does not imply a sleep capability.
+An activity depends on the furniture's purpose and the clips it supports. The blob approaches it on the current horizontal
+movement plane, enters a supported pose, sleeps, then exits. With an empty room or no suitable
+prop, the existing sleep behavior continues.
+
+**Data and ownership.** A future activity definition references a furniture item ID, a capability
+such as chair sleep or bed sleep, a local approach/pose offset, and optional clips for approach,
+entry, activity and exit. Room placement remains the source of the target's position and uses
+the existing saved map. Activity phase and target are transient. Do not add collision or save a
+mid-animation state. Use stock furniture while testing the contract.
+
+**Proposed control flow**
+
+```text
+at existing sleep eligibility:
+    select a visible compatible placement with a reachable horizontal approach
+    if no valid target: use the existing sleep path
+    else: reserve the target for this attempt and approach on X
+on horizontal arrival:
+    if target still valid: enter -> activity -> exit -> normal scheduler
+    else: clear activity and use existing sleep behavior
+on player input:
+    apply existing hit classification and reaction eligibility
+    if a reaction is accepted: cancel activity and hand off from the current pose
+on target removal, resize, timeout, or missing required pose:
+    cancel the attempt safely and return to the scheduler
+```
+
+Use a stable slot ordering for equally suitable targets. An accepted poke during any phase
+takes priority, cancels pending animation completion, and must not teleport, count twice,
+or apply an extra annoyance change. A miss or blocked hit retains its existing consequences.
+Revalidate the target before entry and at clip boundaries. Generation tokens can discard
+stale completion callbacks so a canceled attempt cannot start sleeping later.
+
+**Review gates.** Approve eligible furniture, the horizontal approach behavior, and the
+interruption handoff before implementation. Test the no-furniture path against current sleep,
+each phase with a real player poke, target removal or invalidation, and portrait and landscape
+on both renderers. Verify no new movement axis, blocked path, or changed hit geometry.

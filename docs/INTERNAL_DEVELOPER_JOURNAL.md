@@ -635,3 +635,31 @@ changes. The fixture also caught a GDScript runtime error from using a void refr
 expression. The menu now schedules that refresh explicitly and disabled controls ignore activation.
 The Windows checks exercised the stock hat, None, save refusals, actual process restarts, and the
 isolated launcher. No artwork or release changes were made. [PR #89](https://github.com/miguelxhubgitty/dont-touch-me/pull/89)
+
+## C4 room placement
+
+The room now reads the saved floor placement through Customization. It draws one test stool
+and keeps its viewport anchor independent of the blob. The existing save gate accepts or refuses
+the proposed placement before the room updates. Empty preserves an ID this build cannot show.
+The restart fixture also keeps the worn hat in place while removing furniture.
+
+The first rendered review showed the authored renderer still drew the title over the hat.
+It now uses the same title visibility check as the fallback renderer. Neither attachment
+coordinates nor movement rules changed.
+
+The visual follow-up separates the gear and speaker from the two bottom customization controls.
+The first upward Furniture panel obscured part of the blob in landscape, so its choices now sit
+side by side. The stock stool's measured artwork bounds exclude transparent padding when
+calculating its size and foot anchor. Both shadows share the original blob floor baseline.
+The developer meter remains below the controls. Review captures use the existing placeholders.
+
+C4 depth follow-up: the stool's visible artwork is about 214 px wide in the portrait
+capture and 218 px in landscape. Fit and visual draw order are item data. A test temporarily
+places the stool in front of the blob and overlaps its silhouette, then sends a real poke.
+Neither that case nor background placement introduces collision or a movement axis.
+Autonomous chair or bed activities remain in the design section for review.
+
+The annotated layout moves placement anchors out of the horizontal travel band. The upper
+zone draws behind the blob, the lower zone draws in front, and the upper center is reserved
+for a future window. The stock stool is smaller and placed in the lower zone. Tests switch
+to an upper anchor and also overlap a lower stool with the blob to exercise input through it.

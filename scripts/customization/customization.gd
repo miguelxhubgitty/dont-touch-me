@@ -6,10 +6,11 @@ extends Node
 ## It never touches files itself: all reading and writing goes through SaveStore, inside whatever
 ## user:// the game runs with (the test runner's isolated profile in tests).
 ##
-## No player UI or unlocks yet (C3, T02): only tests grant and equip. Registering the section
-## writes nothing, so the game still creates no save file until something is granted.
+## Development tools can seed the Wardrobe and Room menus. Registering the section writes
+## nothing, so a new profile produces no save file until something is granted.
 
 signal equipment_changed(visible: Dictionary) # slot -> asset_id
+signal placement_changed
 
 const SECTION := "customization"
 const VERSION := 1
@@ -32,10 +33,11 @@ func _ready() -> void:
 	_store = get_node_or_null("/root/SaveStore")
 	if _store != null:
 		data = _store.register(SECTION, VERSION, Inventory.default_data(), Inventory.validate)
-	if PLAYTEST_FLAG in OS.get_cmdline_user_args():
+	var combined := "--dtm-playtest=combined" in OS.get_cmdline_user_args()
+	if PLAYTEST_FLAG in OS.get_cmdline_user_args() or combined:
 		if playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
 			for id in catalog.items:
-				if count(id) == 0 and is_available(id):
+				if (combined or catalog.item(id).kind == "wearable") and count(id) == 0 and is_available(id):
 					grant(id)
 			print("Wardrobe playtest: placeholder items granted in the isolated profile ", OS.get_user_data_dir())
 		else:
@@ -72,10 +74,26 @@ func wardrobe() -> Array:
 ## (placeholders resolve only in debug builds).
 func is_available(id: String) -> bool:
 	var item: Dictionary = catalog.item(id)
-	if item.is_empty() or AssetCatalog.slot(item.slot).is_empty():
+	if item.is_empty():
 		return false
 	var asset := AssetCatalog.resolve(item.asset_id)
+	if item.kind == "furniture":
+		return item.slot == Inventory.FLOOR_LEFT and not asset.is_empty() and asset.fit.slot == item.slot and (
+			asset.shippable or playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()))
+	if AssetCatalog.slot(item.slot).is_empty():
+		return false
 	return not asset.is_empty() and asset.fit.slot in ["", item.slot]
+
+func furniture_options() -> Array:
+	return data.owned.keys().filter(func(id): return id is String and count(id) > 0 and catalog.item(id).get("kind") == "furniture" and is_available(id))
+
+func visible_placement() -> String:
+	return Inventory.visible_placement(data, _lookup, _available)
+
+func place_furniture(id: String) -> Inventory.Result:
+	if id == visible_placement():
+		return Inventory.Result.OK
+	return _change(func(draft): return Inventory.place(draft, Inventory.FLOOR_LEFT, id, _lookup, _available), true)
 
 func grant(id: String, amount := 1) -> Inventory.Result:
 	return _change(func(draft): return Inventory.grant(draft, id, amount, _lookup))
@@ -100,7 +118,7 @@ func visible() -> Dictionary:
 ## Applies a change to a copy and keeps it only if SaveStore accepts it for writing, so a change
 ## that would be lost on the next launch is refused (SAVE_REFUSED) rather than reported as done.
 ## A grant can make an equipped item visible again, so every kept change announces the equipment.
-func _change(operation: Callable) -> Inventory.Result:
+func _change(operation: Callable, room_only := false) -> Inventory.Result:
 	var draft := data.duplicate(true)
 	var result: Inventory.Result = operation.call(draft)
 	if result != Inventory.Result.OK:
@@ -108,5 +126,7 @@ func _change(operation: Callable) -> Inventory.Result:
 	if _store == null or not _store.saving_enabled or not _store.set_section(SECTION, draft):
 		return Inventory.Result.SAVE_REFUSED
 	data = draft
-	equipment_changed.emit(visible())
+	if not room_only:
+		equipment_changed.emit(visible())
+	placement_changed.emit()
 	return result

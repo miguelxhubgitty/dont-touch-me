@@ -4,7 +4,7 @@ extends RefCounted
 ## or fit (asset_catalog.gd and slots.json) or who owns what (inventory.gd).
 
 const DEFAULT_PATH := "res://assets/customization/items.json"
-const KINDS := ["wearable"] # "furniture" arrives with C4.
+const KINDS := ["wearable", "furniture"]
 
 var items: Dictionary = {} # id -> {kind, slot, asset_id, tags}
 var problems: Array[String] = [] # Entries that were skipped, for tests and diagnostics.

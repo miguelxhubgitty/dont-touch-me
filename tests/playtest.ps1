@@ -7,14 +7,15 @@ Runs the project from this checkout with user:// redirected to
 test-output/playtest/<Feature>/profile, like tests/run.ps1 does for tests, so a player's real saves
 and settings are never read or written. The profile is kept between launches so persistence can be
 tried by quitting and launching again; -Fresh starts a new profile folder instead (older ones stay).
-For -Feature wardrobe the game grants every available placeholder wearable on launch
-(Customization, debug builds only, ignored outside an isolated profile). Open Settings -> Wardrobe.
+Wardrobe mode grants available wearables. Combined mode also grants available furniture and
+enables the developer annoyance meter. Both require an isolated debug profile. Open Settings
+and choose Wardrobe or Room.
 
 .EXAMPLE
 pwsh -File tests/playtest.ps1 -Feature wardrobe
 #>
 param(
-    [ValidateSet('wardrobe')][string]$Feature = 'wardrobe',
+    [ValidateSet('wardrobe', 'combined')][string]$Feature = 'wardrobe',
     [switch]$Fresh,
     [ValidateSet('portrait', 'landscape')][string]$Orientation = 'portrait',
     [string]$Godot = 'godot',
@@ -37,7 +38,7 @@ $size = if ($Orientation -eq 'landscape') { '1280x720' } else { '432x768' }
 $arguments = @('--path', $root, '--resolution', $size)
 if ($QuitAfterFrames) { $arguments += @('--quit-after', "$QuitAfterFrames") }
 $arguments += @('--', "--dtm-playtest=$Feature")
-if ($AnnoyanceMeter) { $arguments += '--dtm-annoyance-meter' }
+if ($AnnoyanceMeter -or $Feature -eq 'combined') { $arguments += '--dtm-annoyance-meter' }
 
 Write-Host "Checkout: $root"
 Write-Host "Isolated profile: $profileDir"
