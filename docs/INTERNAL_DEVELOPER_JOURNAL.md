@@ -626,3 +626,12 @@ Export: Godot 4.7.2 already ships `.json` under `all_resources`, so this was abo
 Lesson: the blob reaches the autoload by path (`/root/Customization`), because the scenario runner preloads `main.tscn` before autoloads exist and a bare autoload name would stop every test script from compiling.
 
 Review fix (same PR): `Customization` called `SaveStore.set_section()` and ignored the answer. With a `customization` section from a newer game (read-only) or a save file from a newer schema (saving stopped), a grant or equip changed memory, showed on the blob and reported OK, then vanished on the next launch. Changes now happen on a copy and are kept only if the store will write them; otherwise `SAVE_REFUSED`. Note that `set_section()` alone was not enough: with a newer save file it still returns true, because that file is guarded by `saving_enabled`, so both are checked. A mutation that restored the old line failed the suite and `customization_newer_save` step 5; a partial fix checking only `set_section()` failed the newer-file cases.
+
+## C3 Wardrobe Windows continuation
+
+The first real-touch scenario found the tile center below the scroll clip. The flow container only
+reports its wrapped height after layout, so the scroll area now reacts to content minimum-size
+changes. The fixture also caught a GDScript runtime error from using a void refresh call as an
+expression. The menu now schedules that refresh explicitly and disabled controls ignore activation.
+The Windows checks exercised the stock hat, None, save refusals, actual process restarts, and the
+isolated launcher. No artwork or release changes were made. [PR #89](https://github.com/miguelxhubgitty/dont-touch-me/pull/89)

@@ -1,5 +1,10 @@
 # Testing Don't Touch Me
 
+The C3 Wardrobe developer playtest runs from its checkout with
+`pwsh -File tests/playtest.ps1 -Feature wardrobe -Orientation portrait`.
+Use `-Orientation landscape` for the other layout or `-Fresh` for a separate profile.
+The launcher prints the profile and save paths before starting Godot.
+
 ## Development test runner
 
 From the repository root, use PowerShell 7 and Godot 4.7.2 stable. On Windows, point `-Godot` to the console executable so diagnostics reach the terminal. Omit it if `godot` on PATH is the correct executable.

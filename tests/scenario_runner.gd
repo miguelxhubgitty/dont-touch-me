@@ -18,13 +18,14 @@ const MAX_STEPS := 400
 const OPS := ["==", "!=", "<", "<=", ">", ">=", "in", "has", "lacks"]
 const FIELDS := ["tick", "idle_time", "stage", "special_idle", "asleep", "annoyance", "tier", "streak",
 	"reaction", "reaction_active", "elapsed", "body_x", "body_y", "scale_x", "scale_y", "angle",
-	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled", "owned", "equipped"]
+	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled", "owned", "equipped", "menu", "wardrobe_entry", "wardrobe_rows", "wardrobe_locked", "intro_visible"]
 const ACTIONS := ["ticks", "until", "poke", "arm_idle", "assert", "capture", "viewport", "label", "equip", "unequip",
-	"save_probe", "save_wait", "save_fixture", "restart", "own", "wear", "take_off"]
+	"save_probe", "save_wait", "save_fixture", "restart", "own", "wear", "take_off", "settings", "wardrobe_tap"]
 ## Player inventory steps go through the Customization autoload and are saved, so they are allowed
 ## only in restart fixtures, whose segments run in their own processes and start from no save.
 const Inventory := preload("res://scripts/customization/inventory.gd")
-const INVENTORY_ACTIONS := ["own", "wear", "take_off"]
+const INVENTORY_ACTIONS := ["own", "wear", "take_off", "wardrobe_tap"]
+const SETTINGS_TAPS := ["open", "wardrobe", "back", "close"]
 ## How a segment ends before the next process starts:
 ## quit: the window close request a player sends (every node is notified, then a normal exit);
 ## background: the mobile app is paused, then the OS ends it without further notice;
@@ -292,6 +293,10 @@ func validate_step(step) -> String:
 			if not SAVE_FILES.any(func(file): return FileAccess.file_exists(SAVE_DIR + step.save_fixture + "/" + file)):
 				return "save fixture '%s' has none of %s in %s" % [step.save_fixture, ", ".join(SAVE_FILES), SAVE_DIR + step.save_fixture]
 		"restart": return "" if step.restart in RESTART_MODES else "restart must be one of %s" % ", ".join(RESTART_MODES)
+		"settings": return "" if step.settings in SETTINGS_TAPS else "settings needs open, wardrobe, back or close"
+		"wardrobe_tap":
+			var target = step.wardrobe_tap
+			return "" if target is Array and target.size() == 2 and target[0] in Blob.Attachments.AssetCatalog.slots() and target[1] is String else "wardrobe_tap needs [slot, item id or empty string]"
 		"own", "wear", "take_off":
 			if step.has("expect") and not Inventory.Result.has(str(step.expect)): return "expect must be one of " + ", ".join(Inventory.Result.keys())
 			if kind == "take_off": return "" if step.take_off in Blob.Attachments.AssetCatalog.slots() else "take_off needs a slot"
@@ -439,6 +444,11 @@ func do_step(fixture: Dictionary, step: Dictionary) -> String:
 		record("save_fixture %s (synthetic files)" % step.save_fixture)
 	elif step.has("restart"):
 		record("restart %s" % step.restart)
+	elif step.has("settings") or step.has("wardrobe_tap"):
+		var error := await tap_settings(step)
+		if error != "":
+			return error
+		record(JSON.stringify(step))
 	elif step.has("own") or step.has("wear") or step.has("take_off"):
 		var result: int
 		var action: String
@@ -474,6 +484,46 @@ func do_step(fixture: Dictionary, step: Dictionary) -> String:
 	return ""
 
 ## Inputs for a tick are pushed before its advance; one tick is exactly 1/60 s of game time.
+func settings_button():
+	return actor.get_node("SoundHUD/VolumeButton")
+
+func wardrobe_menu():
+	return settings_button().panel.get_node("WardrobeMenu")
+
+func wardrobe_entry() -> Button:
+	for child in settings_button().settings_menu.get_children():
+		if child is Button and child.text == "Wardrobe":
+			return child
+	return null
+
+func tap_settings(step: Dictionary) -> String:
+	await process_frame
+	await process_frame
+	var button: Button
+	if step.has("wardrobe_tap"):
+		var target: Array = step.wardrobe_tap
+		button = wardrobe_menu().tiles.get("%s/%s" % target)
+	else:
+		match step.settings:
+			"open", "close": button = settings_button()
+			"wardrobe": button = wardrobe_entry()
+			"back":
+				for child in wardrobe_menu().get_children():
+					if child is Button and child.text == "Back":
+						button = child
+	if button == null or not button.is_visible_in_tree():
+		return "settings action has no visible target: %s" % JSON.stringify(step)
+	var point := button.get_global_transform_with_canvas() * (button.size / 2)
+	if not Rect2(Vector2.ZERO, Vector2(view.size)).has_point(point):
+		return "settings target lies outside the viewport: %s" % button.text
+	for down in [true, false]:
+		var touch := InputEventScreenTouch.new()
+		touch.position = point
+		touch.pressed = down
+		view.push_input(touch, true)
+	await process_frame
+	return ""
+
 func advance_ticks(count: int) -> void:
 	for i in range(count):
 		var stage: int = actor.idle_stage
@@ -522,6 +572,19 @@ func value_of(field: String):
 		"saving_enabled": return store.saving_enabled
 		"owned": return as_json(customization.data.owned)
 		"equipped": return as_json(customization.data.equipped)
+		"menu":
+			if not settings_button().panel.visible: return "closed"
+			return "wardrobe" if wardrobe_menu().visible else "settings"
+		"wardrobe_entry":
+			var entry := wardrobe_entry()
+			return entry != null and entry.is_visible_in_tree()
+		"wardrobe_rows":
+			var rows := {}
+			for key in wardrobe_menu().tiles:
+				rows[key] = wardrobe_menu().tiles[key].button_pressed
+			return rows
+		"wardrobe_locked": return wardrobe_menu().message.text
+		"intro_visible": return actor._show_intro()
 	return null
 
 ## Saved data as fixture JSON would hold it (whole numbers are floats there), for == comparisons.

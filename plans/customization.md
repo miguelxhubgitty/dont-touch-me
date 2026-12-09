@@ -292,3 +292,126 @@ Checked on `3e8d797` (2026-12-08):
 - **Tests:** `customization_inventory` (90 checks, `fast`); scenarios `customization_restart` and `customization_newer_save` (newer section and newer schema through the autoload, across relaunches; steps take an optional `expect` result) (`fast`, 5 relaunches) with steps `own`, `wear`, `take_off` (restart fixtures only, since they are saved) and fields `owned`, `equipped`; synthetic save `tests/scenarios/saves/customization_future`.
 - **Evidence (Windows, Godot 4.7.2):** `fast` (10 suites + 6 scenarios), `animation` (23, both renderers, hat-less renders byte-identical), `audio` (11), `release`, `fingerprints`, `python` and `workflow` pass; `customization_restart -Repeat 3` deterministic. Mutations caught: a stricter per-entry validator (scenario step 18), no blob connection (step 4), no `set_section` (suite), no availability check (suite). Throwaway `--export-pack` for Windows and Android passed the real `inspect_audio_pack()`: the three JSON files ship unchanged and nothing from `tests/` ships. Isolation probe: with a mismatched profile, `customization_inventory`, `scenario_runner` and `profile_guard` exit 1 and a seeded `save.json`/`save.json.tmp` stay untouched (only Godot's own `logs` folder appears).
 - **Not verified:** a release (non-debug) build, where the placeholder hat must be unavailable and hidden (covered by the rule and a fake-catalog test, not by running a release template); macOS; Web and mobile persistence (manual release checks).
+
+## C3 design: wardrobe panel (2026-12-08)
+
+Implementation continued from Claude's WIP `29b9a9b` for PR #89. The developer launcher grants
+the existing stock hat only in an isolated debug profile. The scenarios select the tiles through
+real touch events and check equipped state across process restarts. Use
+`pwsh -File tests/playtest.ps1 -Feature wardrobe` from this checkout to review the panel.
+
+Status: **proposal awaiting owner UX approval. No code yet.** Base: `claude/customization-c2-design` at `b3ae769` (PR #87, C2 + review fix); this design needs C2 merged first. Direction from the owner: functionality and ease of use before original artwork, stock-first assets.
+
+### Player-visible behavior
+
+- A **Wardrobe** entry appears in the existing Settings panel (top-left `Settings` button, beside Volume and Orientation) **only when the player owns at least one wearable that is available in this build**. Today nothing grants items, so the shipped game looks exactly as it does now.
+- Wardrobe shows one row per slot that has something to wear, in slot order (Head, Face, Neck, Back). Each row has a **None** tile first, then one tile per owned, available item: the item's own image as a thumbnail with its name underneath.
+- **One tap wears.** The tile is marked as worn and the blob changes at once, visible behind the panel. Tapping **None** takes the slot's item off. Tapping the tile already worn does nothing. There is no Apply or Save button: every change is saved by `SaveStore` as now.
+- **Back** returns to the Settings menu; the Settings button closes the panel as now. Taps on the panel never poke the blob; taps outside it still do.
+- **Saves that can't change** (a `customization` section from a newer game, a save file from a newer version, a failed or blocked write): the tiles stay visible, but disabled, with one line: "Outfits can't be changed: this save is from a newer version." (or "...: saving is unavailable."). Nothing is changed or written.
+
+### Stock-first assets (no new artwork)
+
+| Element | Source |
+|---|---|
+| Panel, buttons, rows, scroll | Godot's built-in controls and the Settings panel's existing look: `PanelContainer`, `Button`, `ButtonGroup`, `HFlowContainer`, `ScrollContainer`; fallback font during development (AGENTS.md) |
+| Item thumbnail | The item's own image through `asset_map.json` (`AssetCatalog.resolve(asset_id)`), scaled to fit; no separate icon art |
+| "None" tile | Text only |
+| Slot names and messages | Plain text in code; one place to translate later |
+| Worn marker | Godot's pressed state of a toggle button in a `ButtonGroup` |
+
+When C5 replaces a placeholder, the thumbnail changes with it, with no UI work.
+
+### Data and code changes
+
+- `items.json`: optional `"name"` per item (display text, for example `"Stock hat"`). Missing → the id with hyphens as spaces, capitalized. Ids and saves are unaffected.
+- `save_store.gd`: one read-only query, `can_write(name) -> bool` (registered, not locked by a newer version, saving enabled). It does not change any state.
+- `customization.gd`: `can_change() -> bool` (store present and `can_write(SECTION)`), `wardrobe() -> Array` (rows for the panel, derived from the existing pure rules), and `display_name(id)`. Inventory rules are unchanged.
+- New `scripts/customization/wardrobe_menu.gd`: builds and refreshes the Wardrobe menu from `Customization`; calls only `equip` and `unequip`; knows nothing about files or saving.
+- `audio_volume_controls.gd` (the Settings panel): a small public hook, `add_menu(title, menu, visible_when: Callable)`, so the Wardrobe menu plugs in using the panel's existing touch handling (`_menu_input`, `_consume_touch`) and navigation (`_show_menu`). Volume and Orientation are unchanged. This is the only change to existing UI code. It is a small refactor inside the approved task; the alternative is a separate Wardrobe HUD button, which needs new layout rules for portrait, landscape and safe areas.
+
+### Pseudocode
+
+```text
+Customization.wardrobe():
+    rows = []
+    for slot in AssetCatalog.slots():                       # head, face, neck, back
+        items = [id for id in data.owned if count(id) > 0
+                 and catalog.item(id).kind == "wearable" and catalog.item(id).slot == slot
+                 and is_available(id)]                      # unknown/unavailable: kept in save, not listed
+        if items: rows.append({slot, items: sorted(items, by display_name), worn: visible_equipment()[slot] or ""})
+    return rows
+
+Settings panel: "Wardrobe" button visible iff Customization.wardrobe() is not empty (checked each time the panel opens)
+
+WardrobeMenu.refresh():
+    clear; locked = not Customization.can_change()
+    if locked: add message line
+    for row in Customization.wardrobe():
+        add slot label; group = ButtonGroup
+        add tile("None", pressed = row.worn == "", disabled = locked, on_tap = choose(row.slot, ""))
+        for id in row.items:
+            add tile(thumbnail(id), display_name(id), pressed = row.worn == id, disabled = locked, on_tap = choose(row.slot, id))
+    add "Back"
+
+WardrobeMenu.choose(slot, id):
+    current = Customization.visible().get(slot)             # what the player sees
+    if id == current_item(slot): return                     # same tile again, or None on an already empty slot
+    result = id == "" ? Customization.unequip(slot) : Customization.equip(id)
+    if result != OK: show message for result (SAVE_REFUSED → locked line)
+    refresh()                                               # pressed state always mirrors saved state
+```
+
+"None" on a slot that already looks empty changes nothing. An item saved there that this build can't show (for example a newer-catalog item) is therefore never erased by a tap the player did not mean as "take it off".
+
+```mermaid
+flowchart TD
+    S[Settings button] --> M{Owns an available wearable?}
+    M -- no --> V[Volume / Orientation as today]
+    M -- yes --> W[Wardrobe]
+    W --> T{Tap a tile}
+    T -- same as worn --> W
+    T -- item --> E[Customization.equip]
+    T -- None --> U[Customization.unequip]
+    E & U --> R{Result}
+    R -- OK --> B[Blob updates, SaveStore writes, tiles refresh]
+    R -- SAVE_REFUSED --> L[Tiles disabled, message, nothing changes]
+    B & L --> W
+```
+
+### Layout and ease of use
+
+- Tiles 90 × 90 px with a 72 px thumbnail (touch targets well above the Settings buttons' 45 px), wrapping with `HFlowContainer` inside a `ScrollContainer` whose height is capped to the safe area, so 18+ items per slot or landscape still fit. The panel keeps the Settings width.
+- The panel stays where `sound_hud_layout.gd` already places it (below the Settings button, or above it if there's no room), so the blob stays visible and every change is seen live.
+- Every tile, including None, has a text label; "worn" uses the pressed state plus the label, not colour alone.
+- Keyboard and mouse work through standard `Button` focus; touch uses the panel's existing release-inside activation, so a drag off a tile cancels.
+
+### Tests
+
+- New suite `wardrobe_menu` (`fast`): `wardrobe()` rows (unknown, unavailable, unowned and wrong-slot items left out; sort order; worn state), `can_write` and `can_change` for each refusal case and that the query changes nothing (no `_dirty`, no write), `display_name` fallback, the Wardrobe entry hidden when nothing is owned, and the menu's tiles mirroring state after OK and `SAVE_REFUSED`.
+- Scenario runner: steps `settings` (open/close), `wardrobe_tap` (slot and item or `""`, sent as a real touch press and release on the tile) and fields `wardrobe_rows`, `wardrobe_locked`, `menu`. Scenarios: `wardrobe_wear` (own the hat via `own`, open, tap it, the blob wears it, no reaction from the tap, relaunch, still worn and shown pressed, None takes it off); `wardrobe_newer_save` (newer section and newer file fixtures: tiles disabled, message shown, taps change nothing).
+- Rendered review board (`-Render`, both orientations, both renderers): Settings without Wardrobe (must match `main` captures), Wardrobe with the hat worn and not worn, and the locked state.
+- Regression: with nothing owned, Settings, `behavior`, `fingerprints` and the `animation` tier are unchanged; mutation checks for "None erases a hidden item", "tap passes through to the blob" and "locked tiles still change data".
+
+### Acceptance criteria
+
+1. With nothing owned, the game and its Settings panel are unchanged (captures and fingerprints).
+2. With the hat owned: Settings → Wardrobe → tap the hat; the blob wears it at once, the tile shows worn, and it is still worn after a relaunch. None takes it off, also across a relaunch.
+3. Taps on the panel never poke the blob.
+4. With a save the game can't change, nothing changes in memory, on screen or on disk, and the player sees why.
+5. Unknown and unavailable saved items are never listed and never erased by the panel.
+6. Works in portrait and landscape within the safe area on Windows; Android and iOS touch remain manual release checks.
+7. No new artwork, unlock source, furniture or release.
+
+### Out of scope
+
+Unlocks and how items are earned (T02), furniture (C4), original artwork and thumbnails (C5), item counts, sorting/filtering, previews of unowned items, shops.
+
+### Decisions for the owner (recommendation first)
+
+1. **Entry point:** inside Settings as "Wardrobe" (recommended), or a separate HUD button.
+2. **When it appears:** only once an available wearable is owned (recommended: the shipped game stays unchanged until unlocks exist), or always, with an empty-state message.
+3. **Names:** optional `name` in `items.json` with the id as fallback (recommended), or ids only.
+4. **Unavailable owned items:** hidden and kept (recommended), or shown disabled.
+5. **Tile size:** 90 px tiles with 72 px thumbnails (recommended), or a text list with small icons.
+6. **Reviewing before unlocks exist:** scenario captures and steps only (recommended), or also a debug-build-only launch flag that grants the placeholder items in the developer's own profile.

@@ -1,0 +1,17 @@
+{
+  "id": "wardrobe_newer_save",
+  "version": 1,
+  "description": "Newer customization and game saves stay inaccessible from Settings",
+  "groups": ["fast", "wardrobe"],
+  "seeds": {"rng": 9, "idle_rng": 9},
+  "steps": [
+    {"save_fixture": "customization_newer_section"},
+    {"restart": "quit"},
+    {"settings": "open"},
+    {"assert": [["menu", "==", "settings"], ["wardrobe_entry", "==", false], ["equipped", "==", {}]]},
+    {"save_fixture": "customization_newer_schema"},
+    {"restart": "quit"},
+    {"settings": "open"},
+    {"assert": [["menu", "==", "settings"], ["wardrobe_entry", "==", false], ["saving_enabled", "==", false], ["save_files", "==", ["save.json"]]]}
+  ]
+}

@@ -52,7 +52,7 @@ func read(data) -> void:
 			problems.append("%s: %s" % [id, problem])
 			continue
 		items[id] = {"kind": entry.kind, "slot": entry.slot, "asset_id": entry.asset_id,
-			"tags": entry.get("tags", []).duplicate()}
+			"tags": entry.get("tags", []).duplicate(), "name": entry.get("name", "")}
 
 func _check(id, entry) -> String:
 	if not is_valid_id(id): return "id must be lowercase letters, digits and hyphens"
@@ -62,7 +62,14 @@ func _check(id, entry) -> String:
 	if typeof(entry.get("asset_id")) != TYPE_STRING or entry.asset_id.is_empty(): return "asset_id must be text"
 	var tags = entry.get("tags", [])
 	if typeof(tags) != TYPE_ARRAY or not tags.all(func(tag): return typeof(tag) == TYPE_STRING): return "tags must be a list of text"
+	if typeof(entry.get("name", "")) != TYPE_STRING: return "name must be text"
 	return ""
+
+## Display text: the item's name, or its id with hyphens as spaces, capitalized ("" if unknown).
+func display_name(id: String) -> String:
+	if not items.has(id):
+		return ""
+	return items[id].name if items[id].name != "" else id.replace("-", " ").capitalize()
 
 ## The definition of an item, or an empty dictionary if this catalog does not know it.
 func item(id: String) -> Dictionary:

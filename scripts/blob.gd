@@ -1,6 +1,7 @@
 extends Node2D
 ## One clock owns every pose. No asynchronous reactions or overlapping tweens.
 const AudioManager = preload("res://scripts/audio_manager.gd")
+const WardrobeMenu = preload("res://scripts/customization/wardrobe_menu.gd")
 const Attachments = preload("res://scripts/customization/attachments.gd")
 
 enum Reaction { NONE, BLINK, SIDE_EYE, SQUISH, IRRITATED, DONT, SERIOUSLY,
@@ -111,6 +112,7 @@ var bubble := ""
 var bubble_alpha := 0.0
 var touch_flash := 0.0
 var intro_alpha := 1.0
+var wardrobe_panel: Control
 var last_size := Vector2.ZERO
 var font: Font
 var audio_manager: Node
@@ -133,6 +135,7 @@ func _ready() -> void:
 	var volume_button := get_node_or_null("SoundHUD/VolumeButton")
 	if volume_button != null:
 		volume_button.initialize()
+		_add_wardrobe(volume_button)
 	# On the initial launch only; respected by the saved mute preference.
 	audio_manager.play_event("user.game_start")
 
@@ -710,6 +713,20 @@ func _connect_customization() -> void:
 	customization.equipment_changed.connect(_apply_equipment)
 	_apply_equipment(customization.visible())
 
+## The Wardrobe entry of the Settings panel (plans/customization.md, C3).
+func _add_wardrobe(settings_button) -> void:
+	var customization := get_node_or_null("/root/Customization")
+	if customization == null or not settings_button.has_method("add_menu"):
+		return
+	var menu := WardrobeMenu.new()
+	menu.setup(customization, settings_button)
+	settings_button.add_menu("Wardrobe", menu, menu.has_items)
+	wardrobe_panel = menu
+	menu.visibility_changed.connect(queue_redraw)
+
+func _show_intro() -> bool:
+	return intro_alpha > 0.0 and attachments == null and (wardrobe_panel == null or not wardrobe_panel.is_visible_in_tree())
+
 ## visible: slot -> asset_id. Leaves slots alone that already show the right asset.
 func _apply_equipment(visible: Dictionary) -> void:
 	for slot in Attachments.AssetCatalog.slots():
@@ -790,7 +807,7 @@ func _draw() -> void:
 	if font == null:
 		return
 	# Restrained editorial title fades away after the first interaction.
-	if intro_alpha > 0.0:
+	if _show_intro():
 		_text_center("a little personal space, please.", Vector2(last_size.x * 0.5, last_size.y * 0.25), 23, Color(MUTED, intro_alpha))
 		_text_center("Don't Touch Me", Vector2(last_size.x * 0.5, last_size.y * 0.25 - 42), 40, Color(INK, intro_alpha))
 		_text_center("(especially the little one)", Vector2(last_size.x * 0.5, last_size.y * 0.84), 19, Color(MUTED, intro_alpha * 0.8))

@@ -23,10 +23,50 @@ var _store: Node
 var _lookup := func(id: String) -> Dictionary: return catalog.item(id)
 var _available := func(id: String) -> bool: return is_available(id)
 
+## Developer playtest (plans/customization.md, C3 decision 6): `-- --dtm-playtest=wardrobe` grants
+## every available wearable, only in a debug build whose user:// is inside DTM_TEST_PROFILE
+## (tests/playtest.ps1). Anywhere else the flag is ignored, so a player's save is never touched.
+const PLAYTEST_FLAG := "--dtm-playtest=wardrobe"
+
 func _ready() -> void:
 	_store = get_node_or_null("/root/SaveStore")
 	if _store != null:
 		data = _store.register(SECTION, VERSION, Inventory.default_data(), Inventory.validate)
+	if PLAYTEST_FLAG in OS.get_cmdline_user_args():
+		if playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
+			for id in catalog.items:
+				if count(id) == 0 and is_available(id):
+					grant(id)
+			print("Wardrobe playtest: placeholder items granted in the isolated profile ", OS.get_user_data_dir())
+		else:
+			push_warning("Ignoring %s: it needs a debug build and an isolated profile (tests/playtest.ps1)" % PLAYTEST_FLAG)
+
+static func playtest_allowed(debug_build: bool, profile: String, user_dir: String) -> bool:
+	profile = profile.replace("\\", "/").trim_suffix("/")
+	return debug_build and profile != "" and user_dir.replace("\\", "/").to_lower().begins_with(profile.to_lower() + "/")
+
+## True when changes can be kept (see _change). Read-only.
+func can_change() -> bool:
+	return _store != null and _store.can_write(SECTION)
+
+func display_name(id: String) -> String:
+	return catalog.display_name(id)
+
+## Rows for the wardrobe panel: [{slot, items: [ids sorted by name], worn: id or ""}], in slot order,
+## only slots with an owned, available wearable. Unknown and unavailable items stay in the save, unlisted.
+func wardrobe() -> Array:
+	var worn := Inventory.visible_equipment(data, _lookup, _available)
+	var rows := []
+	for slot in AssetCatalog.slots():
+		var ids := []
+		for id in data.owned:
+			var item: Dictionary = catalog.item(id) if typeof(id) == TYPE_STRING else {}
+			if not item.is_empty() and item.kind == "wearable" and item.slot == slot and count(id) > 0 and is_available(id):
+				ids.append(id)
+		if not ids.is_empty():
+			ids.sort_custom(func(a, b): return display_name(a).naturalnocasecmp_to(display_name(b)) < 0)
+			rows.append({"slot": slot, "items": ids, "worn": worn.get(slot, "")})
+	return rows
 
 ## An item is usable in this build when its slot exists and its asset resolves for that slot
 ## (placeholders resolve only in debug builds).

@@ -15,6 +15,10 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 ## Recent integrations and review queue
 
+- C3 Wardrobe is in review on [PR #89](https://github.com/miguelxhubgitty/dont-touch-me/pull/89).
+  The isolated Windows developer launcher grants the stock hat for review. Normal play still has
+  no wardrobe unlock source.
+
 Verified from GitHub on November 28, 2026; `main` last changed November 24. Check live PR status again before taking action.
 
 - [#51–52](https://github.com/miguelxhubgitty/dont-touch-me/pull/52) integrated desktop/mobile orientation and the Settings layout, including saved orientation selections and volume controls. [#56](https://github.com/miguelxhubgitty/dont-touch-me/pull/56) integrated the iOS production preset, iOS Privacy Policy button and transparent launch screen.

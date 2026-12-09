@@ -30,6 +30,7 @@ const WRITE_FAILED_NOTICE := "Progress could not be saved."
 var save_path := "user://save.json"
 var notice := ""
 var saving_enabled := true
+var newer_save := false # The save file was written by a newer game (nothing read or written).
 ## Raw sections as read from disk: name -> {"version": int, "data": Variant}. Kept verbatim
 ## for anything not registered, newer than supported, or invalid.
 var _raw: Dictionary = {}
@@ -60,6 +61,7 @@ func load_save() -> void:
 	notice = ""
 	_notice_timer = 0.0
 	saving_enabled = true
+	newer_save = false
 	var set_aside := false
 	# A temporary file only survives a write that did not finish, so when it is complete it is
 	# normally the newest save. A half-written one is ignored (the next write replaces it).
@@ -71,6 +73,7 @@ func load_save() -> void:
 			# Anything written by a newer game anywhere: read nothing and never write over it.
 			if parsed[path] is int and parsed[path] == SCHEMA + 1:
 				saving_enabled = false
+				newer_save = true
 				_show(NEWER_NOTICE)
 				return
 	# The temporary file must not hide data that save.json or .previous has (a section it lacks,
@@ -187,6 +190,11 @@ func register(name: String, version: int, default_data, validate: Callable, migr
 
 func get_section(name: String):
 	return _copy(_sections[name].data) if _sections.has(name) else null
+
+## True when set_section(name, ...) would be accepted and written: registered, not locked by a
+## newer game version, and saving enabled. Read-only: changes nothing.
+func can_write(name: String) -> bool:
+	return saving_enabled and _sections.has(name) and not _sections[name].locked
 
 ## Stores new data for a registered section. Returns false if it was refused.
 func set_section(name: String, data) -> bool:
