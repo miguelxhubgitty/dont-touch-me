@@ -65,6 +65,9 @@ func navigation_cases(customization: Node) -> void:
 	actor._enable_spatial_playtest()
 	var motion: Blob.SpatialMovement = actor.spatial
 	var room := actor.get_node("RoomFurniture")
+	for item: String in [BED, STOOL]:
+		customization.place_furniture(item)
+		check_manual_collision(actor, item)
 	customization.place_furniture(BED)
 	var placement_points := {
 		"front": Vector2(0, 276), "back": Vector2(0, 45),
@@ -117,10 +120,14 @@ func navigation_cases(customization: Node) -> void:
 	tick(actor)
 	check(motion.navigation.revision > revision and motion.route_revision == motion.navigation.revision, "repositioning invalidates and recalculates an active route")
 	check(motion.navigation.footprints[0].get_center().x > 170.0, "the moved footprint follows the furniture")
+	check_manual_collision(actor, "repositioned bed")
 	customization.place_furniture("")
 	tick(actor)
 	check(motion.navigation.footprints.is_empty(), "removal clears occupancy")
 	check(motion.navigation.route(start, front.point).size() == 1, "clear room uses a straight path")
+	set_ground(actor, start)
+	motion.move(actor, 0.5, Vector2.DOWN, 0.0)
+	check(motion.ground_point(actor).y > 180.0, "manual travel crosses the old footprint after removal")
 	var overlay_key := InputEventKey.new()
 	overlay_key.physical_keycode = KEY_N
 	overlay_key.pressed = true
@@ -128,6 +135,35 @@ func navigation_cases(customization: Node) -> void:
 	check(motion.overlay.visible, "N toggles the developer-only path overlay")
 	view.free()
 	await process_frame
+
+func check_manual_collision(actor: Node2D, label: String) -> void:
+	var motion: Blob.SpatialMovement = actor.spatial
+	motion.refresh_navigation(actor.last_size)
+	var solid := motion.navigation.footprints[0].grow(motion.navigation.CLEARANCE)
+	var center := solid.get_center()
+	for side: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		var edge := center + side * solid.size * 0.5
+		set_ground(actor, edge + side * 18.0)
+		motion.move(actor, 0.5, -side, 0.0)
+		var contact := motion.ground_point(actor)
+		check(contact.distance_to(edge) < 0.2 and not solid.has_point(contact), label + " blocks manual walking at " + str(side))
+		motion.move(actor, STEP, side, 0.0)
+		var area := motion.bounds(actor.last_size)
+		var expected := (contact + side * motion.WALK_SPEED * STEP).clamp(area.position, area.end)
+		check(motion.ground_point(actor).is_equal_approx(expected), label + " allows retreat up to the room boundary")
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		var vertex := center + corner * solid.size * 0.5
+		var start := vertex + corner * 12.0
+		set_ground(actor, start)
+		for frame in range(6):
+			var previous := motion.ground_point(actor)
+			motion.move(actor, STEP, -corner, 0.0)
+			check(motion.navigation.segment_clear(previous, motion.ground_point(actor)), label + " blocks the diagonal corner " + str(corner))
+	set_ground(actor, solid.position + Vector2(3.0, solid.size.y * 0.5))
+	motion.move(actor, STEP, Vector2.RIGHT, 0.0)
+	check(is_equal_approx(motion.ground_point(actor).x, solid.position.x + 3.0), label + " cannot walk deeper after an overlap")
+	motion.move(actor, STEP, Vector2.LEFT, 0.0)
+	check(motion.ground_point(actor).x < solid.position.x, label + " can retreat after an overlap")
 
 func set_ground(actor: Node2D, point: Vector2) -> void:
 	actor.spatial.depth = point.y

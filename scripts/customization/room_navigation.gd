@@ -3,6 +3,7 @@ extends RefCounted
 
 const CELL_SIZE := 18.0
 const CLEARANCE := 9.0
+const CONTACT_GAP := 0.05
 
 var grid := AStarGrid2D.new()
 var area := Rect2()
@@ -33,26 +34,58 @@ func refresh(bounds: Rect2, occupied: Array[Rect2], placement: String) -> void:
 
 func segment_clear(start: Vector2, finish: Vector2) -> bool:
 	for footprint in footprints:
-		if _intersects(start, finish, footprint.grow(CLEARANCE)):
+		if _entry_fraction(start, finish, footprint.grow(CLEARANCE)) != INF:
 			return false
 	return true
 
-static func _intersects(start: Vector2, finish: Vector2, rect: Rect2) -> bool:
+static func _entry_fraction(start: Vector2, finish: Vector2, rect: Rect2) -> float:
 	var entry := 0.0
 	var exit := 1.0
 	var motion := finish - start
 	for axis in range(2):
 		if is_zero_approx(motion[axis]):
 			if start[axis] < rect.position[axis] or start[axis] > rect.end[axis]:
-				return false
+				return INF
 		else:
 			var first: float = (rect.position[axis] - start[axis]) / motion[axis]
 			var last: float = (rect.end[axis] - start[axis]) / motion[axis]
 			entry = maxf(entry, minf(first, last))
 			exit = minf(exit, maxf(first, last))
 			if entry > exit:
-				return false
-	return true
+				return INF
+	return entry
+
+func _sweep(start: Vector2, finish: Vector2) -> Vector2:
+	var motion := finish - start
+	var length := motion.length()
+	if is_zero_approx(length):
+		return start
+	var first_hit := INF
+	for footprint in footprints:
+		var solid := footprint.grow(CLEARANCE)
+		# A placement change or legacy reaction may leave the actor inside a footprint.
+		# In that case walking may retreat through the nearest edge.
+		if _entry_fraction(start, start, solid) == 0.0 and _moves_out(start, motion, solid):
+			continue
+		first_hit = minf(first_hit, _entry_fraction(start, finish, solid))
+	return finish if first_hit == INF else start.lerp(finish, maxf(0.0, first_hit - CONTACT_GAP / length))
+
+static func _moves_out(point: Vector2, motion: Vector2, rect: Rect2) -> bool:
+	var left := point.x - rect.position.x
+	var right := rect.end.x - point.x
+	var back := point.y - rect.position.y
+	var front := rect.end.y - point.y
+	var nearest := minf(minf(left, right), minf(back, front))
+	return (left == nearest and motion.x < 0.0 or right == nearest and motion.x > 0.0
+		or back == nearest and motion.y < 0.0 or front == nearest and motion.y > 0.0)
+
+func walk_step(start: Vector2, finish: Vector2) -> Vector2:
+	var next := _sweep(start, finish)
+	if not next.is_equal_approx(start) or is_equal_approx(start.x, finish.x) or is_equal_approx(start.y, finish.y):
+		return next
+	var across := _sweep(start, Vector2(finish.x, start.y))
+	var depth := _sweep(start, Vector2(start.x, finish.y))
+	return across if start.distance_squared_to(across) >= start.distance_squared_to(depth) else depth
 
 func _nearest_node(point: Vector2) -> Vector2i:
 	var near := Vector2i(((point - grid.offset) / grid.cell_size).round())

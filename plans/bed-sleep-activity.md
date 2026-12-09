@@ -6,7 +6,7 @@ Owner approved the single-slot developer trial, the 3.6-second maximum sleep app
 
 Furniture declares a logical X/Z footprint and named pairs of approach and entry anchors. Use a small `AStarGrid2D` with solid footprint cells and diagonals that cannot cut corners. Keep straight travel where the segment is clear. Compare the lengths of completed routes to choose an approach, then use the paired entry hop. The 3.6-second sleep budget includes the routed walk and entry. Walking stops if no safe route exists.
 
-Wandering and explicit approaches share the same route planner and walker. Compare current bounds and placement geometry to invalidate routes on placement, removal, movement, or resize. Re-evaluate while approaching and retain the chosen entry once the hop begins. Footprints guide autonomous travel without changing draw order, developer repositioning, or existing reactions. Press N in the isolated spatial playtest for the footprint, route, and anchor overlay.
+Wandering and explicit approaches share the same route planner and walker. All ordinary walking, including developer WASD, sweeps against the same footprints and clearance. A blocked diagonal can slide along one safe axis. If a placement change or existing reaction leaves the blob overlapping a footprint, walking can retreat through the nearest edge. Compare bounds and placement geometry to invalidate routes on placement, removal, movement, or resize. The designated entry hop, existing reactions, hit testing, and draw order stay independent of walking collision. Press N in the isolated spatial playtest for the footprint, route, and anchor overlay.
 
 ## Playtest
 

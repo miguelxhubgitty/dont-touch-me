@@ -269,6 +269,7 @@ func ground_point(actor: Node2D) -> Vector2:
 	return Vector2(actor.anchor.x - actor.last_size.x * 0.5, depth)
 
 func apply_ground_travel(actor: Node2D, ground: Vector2, next: Vector2, was_walking: bool) -> void:
+	next = navigation.walk_step(ground, next)
 	var travel := next - ground
 	if not travel.is_zero_approx():
 		walking = true
