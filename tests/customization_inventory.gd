@@ -41,6 +41,7 @@ func run() -> void:
 	persistence_round_trip()
 	unknown_data_survives_writes()
 	invalid_section_is_kept()
+	refused_saves_are_not_reported()
 	for node in nodes:
 		node.free()
 	print("Customization inventory checks: %d; failures: %d" % [checks, failures])
@@ -210,6 +211,56 @@ func invalid_section_is_kept() -> void:
 	game[0].flush()
 	var sections = JSON.parse_string(FileAccess.get_file_as_string(path)).sections
 	check(sections.has("customization.unreadable") and sections["customization.unreadable"].data == {"owned": []}, "the unreadable section is kept beside the new one, untouched")
+
+func write_file(path: String, envelope: Dictionary) -> String:
+	var text := JSON.stringify(envelope)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	return text
+
+## Every refused change leaves memory, signal and file as they were (the C2 review fix).
+func expect_refused(game: Array, path: String, text: String, label: String) -> void:
+	var custom = game[1]
+	var before: Dictionary = custom.data.duplicate(true)
+	var signals := [0]
+	custom.equipment_changed.connect(func(_visible): signals[0] += 1)
+	check(custom.grant("hat-stock-demo") == R.SAVE_REFUSED, label + ": grant refused")
+	check(custom.unequip("head") == R.SAVE_REFUSED, label + ": unequip refused")
+	check(custom.equip("hat-stock-demo") == R.NOT_OWNED, label + ": nothing owned to wear")
+	check(custom.data == before and custom.count("hat-stock-demo") == 0, label + ": data unchanged")
+	check(signals[0] == 0, label + ": no equipment_changed for a refused change")
+	game[0].flush()
+	check(FileAccess.get_file_as_string(path) == text, label + ": save file untouched")
+
+func refused_saves_are_not_reported() -> void:
+	var newer_data := {"wardrobe": {"hat-stock-demo": {"count": 1, "worn": true}}}
+	var path := new_case()
+	var text := write_file(path, {"format": "dtm-save", "schema": 1, "sections": {"customization": {"version": 2, "data": newer_data}}})
+	var game := launch(path)
+	check(game[1].data == Inventory.default_data() and game[1].visible().is_empty(), "newer section: nothing read or shown")
+	expect_refused(game, path, text, "newer section")
+	game[0].register("other", 1, {}, func(d): return d is Dictionary)
+	game[0].set_section("other", {"x": 1})
+	check(game[0].flush(), "newer section: other sections still save")
+	var written = JSON.parse_string(FileAccess.get_file_as_string(path)).sections
+	check(written.customization == as_json({"version": 2, "data": newer_data}) and written.other.data == {"x": 1.0}, "newer section: written back unchanged beside other data")
+
+	path = new_case()
+	text = write_file(path, {"format": "dtm-save", "schema": 2, "sections": {"customization": {"version": 1, "data": {"owned": {"hat-stock-demo": 1}, "equipped": {}, "placed": {}}}}})
+	game = launch(path)
+	check(not game[0].saving_enabled and game[1].data == Inventory.default_data(), "newer save file: nothing read, saving stopped")
+	expect_refused(game, path, text, "newer save file")
+
+	path = new_case()
+	game = launch(path)
+	game[0].saving_enabled = false # As after a failed or blocked write.
+	expect_refused(game, path, "", "saving stopped")
+	check(not FileAccess.file_exists(path), "saving stopped: no file created")
+
+	var detached = Customization.new()
+	nodes.append(detached)
+	check(detached.grant("hat-stock-demo") == R.SAVE_REFUSED and detached.data == Inventory.default_data(), "no SaveStore: changes refused")
 
 func as_json(value):
 	return JSON.parse_string(JSON.stringify(value))

@@ -7,7 +7,8 @@ extends RefCounted
 ## and the reserved "placed" data are kept and written back as they were. Only unequip(slot)
 ## removes one key, on request.
 
-enum Result { OK, UNKNOWN_ITEM, NOT_OWNED, WRONG_KIND, UNAVAILABLE, BAD_COUNT, BAD_DATA }
+## SAVE_REFUSED is never returned here: Customization uses it when a change could not be saved.
+enum Result { OK, UNKNOWN_ITEM, NOT_OWNED, WRONG_KIND, UNAVAILABLE, BAD_COUNT, BAD_DATA, SAVE_REFUSED }
 
 const MAX_COUNT := 99
 const KEYS := ["owned", "equipped", "placed"]

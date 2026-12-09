@@ -23,6 +23,7 @@ const ACTIONS := ["ticks", "until", "poke", "arm_idle", "assert", "capture", "vi
 	"save_probe", "save_wait", "save_fixture", "restart", "own", "wear", "take_off"]
 ## Player inventory steps go through the Customization autoload and are saved, so they are allowed
 ## only in restart fixtures, whose segments run in their own processes and start from no save.
+const Inventory := preload("res://scripts/customization/inventory.gd")
 const INVENTORY_ACTIONS := ["own", "wear", "take_off"]
 ## How a segment ends before the next process starts:
 ## quit: the window close request a player sends (every node is notified, then a normal exit);
@@ -263,7 +264,7 @@ func validate_step(step) -> String:
 	if kinds.size() != 1: return "needs exactly one action (%s)" % ", ".join(ACTIONS)
 	var kind: String = kinds[0]
 	for key in step:
-		if key != kind and key not in {"until": ["max_ticks"], "poke": ["offset", "input"], "arm_idle": ["at"], "equip": ["slot"]}.get(kind, []):
+		if key != kind and key not in {"until": ["max_ticks"], "poke": ["offset", "input"], "arm_idle": ["at"], "equip": ["slot"], "own": ["expect"], "wear": ["expect"], "take_off": ["expect"]}.get(kind, []):
 			return "unknown key '%s' for %s" % [key, kind]
 	match kind:
 		"ticks": return "" if is_count(step.ticks, 1, MAX_TICKS) else "ticks must be 1..%d" % MAX_TICKS
@@ -291,8 +292,10 @@ func validate_step(step) -> String:
 			if not SAVE_FILES.any(func(file): return FileAccess.file_exists(SAVE_DIR + step.save_fixture + "/" + file)):
 				return "save fixture '%s' has none of %s in %s" % [step.save_fixture, ", ".join(SAVE_FILES), SAVE_DIR + step.save_fixture]
 		"restart": return "" if step.restart in RESTART_MODES else "restart must be one of %s" % ", ".join(RESTART_MODES)
-		"own", "wear": return "" if typeof(step[kind]) == TYPE_STRING and step[kind] != "" else "%s needs an item id" % kind
-		"take_off": return "" if step.take_off in Blob.Attachments.AssetCatalog.slots() else "take_off needs a slot"
+		"own", "wear", "take_off":
+			if step.has("expect") and not Inventory.Result.has(str(step.expect)): return "expect must be one of " + ", ".join(Inventory.Result.keys())
+			if kind == "take_off": return "" if step.take_off in Blob.Attachments.AssetCatalog.slots() else "take_off needs a slot"
+			return "" if typeof(step[kind]) == TYPE_STRING and step[kind] != "" else "%s needs an item id" % kind
 	return ""
 
 func validate_conditions(conditions) -> String:
@@ -448,9 +451,11 @@ func do_step(fixture: Dictionary, step: Dictionary) -> String:
 		else:
 			result = customization.unequip(step.take_off)
 			action = "take_off " + step.take_off
-		if result != 0:
-			return "%s refused: %s" % [action, customization.Inventory.Result.keys()[result]]
-		record(action)
+		var expected: String = step.get("expect", "OK")
+		var got: String = Inventory.Result.keys()[result]
+		if got != expected:
+			return "%s: expected %s, got %s" % [action, expected, got]
+		record(action if got == "OK" else "%s -> %s" % [action, got])
 	elif step.has("viewport"):
 		view.size = Vector2i(int(step.viewport[0]), int(step.viewport[1]))
 		actor._resize() # The manual actor does not run _process, which normally calls this.

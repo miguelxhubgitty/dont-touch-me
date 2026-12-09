@@ -38,13 +38,13 @@ func is_available(id: String) -> bool:
 	return not asset.is_empty() and asset.fit.slot in ["", item.slot]
 
 func grant(id: String, amount := 1) -> Inventory.Result:
-	return _apply(Inventory.grant(data, id, amount, _lookup))
+	return _change(func(draft): return Inventory.grant(draft, id, amount, _lookup))
 
 func equip(id: String) -> Inventory.Result:
-	return _apply(Inventory.equip(data, id, _lookup, _available))
+	return _change(func(draft): return Inventory.equip(draft, id, _lookup, _available))
 
 func unequip(slot: String) -> Inventory.Result:
-	return _apply(Inventory.unequip(data, slot))
+	return _change(func(draft): return Inventory.unequip(draft, slot))
 
 func count(id: String) -> int:
 	return Inventory.count(data, id)
@@ -57,10 +57,16 @@ func visible() -> Dictionary:
 		shown[slot] = catalog.item(ids[slot]).asset_id
 	return shown
 
-## Saves and announces a successful change (a grant can make an equipped item visible again).
-func _apply(result: Inventory.Result) -> Inventory.Result:
-	if result == Inventory.Result.OK:
-		if _store != null:
-			_store.set_section(SECTION, data)
-		equipment_changed.emit(visible())
+## Applies a change to a copy and keeps it only if SaveStore accepts it for writing, so a change
+## that would be lost on the next launch is refused (SAVE_REFUSED) rather than reported as done.
+## A grant can make an equipped item visible again, so every kept change announces the equipment.
+func _change(operation: Callable) -> Inventory.Result:
+	var draft := data.duplicate(true)
+	var result: Inventory.Result = operation.call(draft)
+	if result != Inventory.Result.OK:
+		return result
+	if _store == null or not _store.saving_enabled or not _store.set_section(SECTION, draft):
+		return Inventory.Result.SAVE_REFUSED
+	data = draft
+	equipment_changed.emit(visible())
 	return result

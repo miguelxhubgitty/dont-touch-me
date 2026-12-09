@@ -1,0 +1,9 @@
+{
+	"format": "dtm-save",
+	"schema": 2,
+	"written_at": "2026-12-08T00:00:00",
+	"game_version": "0.3.0",
+	"sections": {
+		"customization": {"version": 1, "data": {"owned": {"hat-stock-demo": 1}, "equipped": {"head": "hat-stock-demo"}, "placed": {}}}
+	}
+}
