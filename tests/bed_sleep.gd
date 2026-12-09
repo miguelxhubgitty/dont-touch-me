@@ -44,6 +44,8 @@ func run() -> void:
 		return
 	audio_cleanup.attach(self)
 	var customization := root.get_node("Customization")
+	for key: String in customization.visible_room():
+		customization.remove_room_placement(key)
 	check(customization.grant(BED) == 0, "test bed granted")
 	check(customization.grant(STOOL) == 0, "stock stool granted")
 	for dimensions in [Vector2i(432, 768), Vector2i(1280, 720)]:
@@ -89,6 +91,9 @@ func navigation_cases(customization: Node) -> void:
 		var contact := Blob.SpatialMovement.project_ground(entry.mattress, actor.last_size)
 		contact.y -= entry.height * motion.room_scale(entry.mattress.y, actor.last_size)
 		check(screen_origin(actor).distance_to(contact) < 1.0, "hop lands at configured contact on " + side)
+		var displayed_offset: float = contact.x - room.sprite.position.x
+		check(is_equal_approx(displayed_offset, float(entry.entry_offset.x) * room.sprite.scale.x / 1.35),
+			"lateral mattress contact scales with furniture on " + side)
 
 	motion.reset()
 	actor.asleep = false
@@ -278,13 +283,9 @@ func exercise(customization: Node, dimensions: Vector2i, authored: bool, perspec
 	check(wait_for_phase(actor, Activity.Phase.SLEEP, 216), "replaced bed can be used in the next idle period")
 	var count: int = actor.audio_manager.trace.count("sleep.enter")
 	customization.place_furniture("")
-	tick(actor)
-	check(actor.asleep and activity.phase == Activity.Phase.EXIT, "removed bed settles its sleeper to the floor")
-	check(wait_for_phase(actor, Activity.Phase.NONE, 60) and actor.asleep, "sleeper remains asleep after settling")
+	check(not actor.asleep and activity.startled and activity.phase == Activity.Phase.EXIT, "removed bed immediately startles its sleeper")
+	check(wait_for_phase(actor, Activity.Phase.NONE, 60) and not actor.asleep, "sleeper remains awake after settling")
 	check(actor.audio_manager.trace.count("sleep.enter") == count, "removal during sleep plays no extra sleep or wake transition")
-	check(actor.touch_at(screen_origin(actor) + Vector2(0, -70) * actor.scale), "wake for approach interruption")
-	for frame in range(120):
-		tick(actor)
 	customization.place_furniture(BED)
 	motion.depth = -90.0
 	actor.set_spatial_ground(Blob.SpatialMovement.project_ground(Vector2(0, motion.depth), actor.last_size))

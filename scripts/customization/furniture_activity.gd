@@ -7,9 +7,11 @@ const TRIP_LIMIT := 3.6
 const ENTRY_TIME := 0.45
 const EXIT_TIME := 0.72
 const ENTRY_HOP := 18.0
+const STARTLE_TIME := 0.54
 
 var phase := Phase.NONE
 var id := ""
+var item := ""
 var anchor_name := ""
 var landing := Vector2.ZERO
 var declined := false
@@ -19,6 +21,7 @@ var offset := Vector2.ZERO
 var support := 0.0
 var exit_offset := Vector2.ZERO
 var exit_support := 0.0
+var startled := false
 
 func reset() -> void:
 	phase = Phase.NONE
@@ -27,6 +30,7 @@ func reset() -> void:
 	declined = false
 	offset = Vector2.ZERO
 	support = 0.0
+	startled = false
 
 func defer_sleep(actor: Node2D, movement) -> bool:
 	if phase != Phase.NONE:
@@ -46,6 +50,7 @@ func _accept_route(movement, target: Dictionary, budget: float) -> bool:
 	if target.is_empty() or target.distance / movement.WALK_SPEED + ENTRY_TIME > budget:
 		return false
 	id = target.id
+	item = target.item
 	anchor_name = target.name
 	landing = target.point
 	movement.use_route(target.path)
@@ -66,34 +71,54 @@ func _leave() -> void:
 	elapsed = 0.0
 	phase = Phase.EXIT
 
+func placement_changed(actor: Node2D, movement) -> void:
+	if phase not in [Phase.ENTRY, Phase.SLEEP]:
+		return
+	var target: Dictionary = movement.furniture.sleep_target(movement, anchor_name, id)
+	if target.get("item", "") != item or not landing.is_equal_approx(target.point):
+		_abandon(actor, movement)
+
+func _abandon(actor: Node2D, movement) -> void:
+	var was_asleep: bool = actor.asleep and phase == Phase.SLEEP
+	declined = true
+	_leave()
+	movement.route_path.clear()
+	movement.status = ""
+	if was_asleep:
+		startled = true
+		actor.wake_from_furniture_edit()
+
 func advance(actor: Node2D, movement, delta: float, was_walking: bool) -> bool:
 	if phase == Phase.NONE:
 		return false
 	if phase == Phase.EXIT:
-		elapsed = minf(EXIT_TIME, elapsed + delta)
-		var remaining := 1.0 - smoothstep(0.0, EXIT_TIME, elapsed)
+		var duration := STARTLE_TIME if startled else EXIT_TIME
+		elapsed = minf(duration, elapsed + delta)
+		var remaining := 1.0 - smoothstep(0.0, duration, elapsed)
 		offset = exit_offset * remaining
-		support = exit_support * remaining
-		if elapsed >= EXIT_TIME:
+		var hop := ENTRY_HOP * sin(PI * elapsed / duration) if startled else 0.0
+		support = exit_support * remaining + hop
+		if elapsed >= duration:
 			phase = Phase.NONE
 			id = ""
+			if startled:
+				declined = false # The startled wake began a new idle window.
+			startled = false
+			support = 0.0
 			movement.status = ""
 		return true
 
 	if phase == Phase.APPROACH and movement.route_revision != movement.navigation.revision:
-		var revised: Dictionary = movement.shortest_approach(actor, true)
-		if revised.get("id", "") != id or not _accept_route(movement, revised, TRIP_LIMIT - trip_time):
+		var revised: Dictionary = movement.shortest_approach(actor, true, id)
+		if revised.get("item", "") != item or not _accept_route(movement, revised, TRIP_LIMIT - trip_time):
 			declined = true
 			_leave()
 			movement.route_path.clear()
 			movement.status = ""
 			return true
-	var target: Dictionary = movement.furniture.sleep_target(movement, anchor_name)
-	if target.get("id", "") != id or not landing.is_equal_approx(target.point):
-		declined = true
-		_leave()
-		movement.route_path.clear()
-		movement.status = ""
+	var target: Dictionary = movement.furniture.sleep_target(movement, anchor_name, id)
+	if target.get("item", "") != item or not landing.is_equal_approx(target.point):
+		_abandon(actor, movement)
 		return true
 	if phase in [Phase.APPROACH, Phase.ENTRY]:
 		trip_time += delta
@@ -122,4 +147,4 @@ func advance(actor: Node2D, movement, delta: float, was_walking: bool) -> bool:
 	return true
 
 func docked_id() -> String:
-	return id if phase in [Phase.ENTRY, Phase.SLEEP, Phase.EXIT] and support > 0.0 else ""
+	return id if not startled and phase in [Phase.ENTRY, Phase.SLEEP, Phase.EXIT] and support > 0.0 else ""

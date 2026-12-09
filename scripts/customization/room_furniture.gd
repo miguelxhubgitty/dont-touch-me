@@ -6,32 +6,86 @@ const WardrobeMenu := preload("res://scripts/customization/wardrobe_menu.gd")
 const RoomFloor := preload("res://scripts/room_floor.gd")
 const SpatialMovement := preload("res://scripts/spatial_movement.gd")
 const LAYOUT_PATH := "res://assets/customization/room_layout.json"
+const REVIEW_SIZES := [Vector2(720, 1280), Vector2(2276, 1280)]
+const HUD_TOP := 162.0
+const HUD_BOTTOM := 99.0
+
+class GroundShadow extends Node2D:
+	var radii := Vector2.ZERO
+
+	func _draw() -> void:
+		draw_set_transform(Vector2.ZERO, 0.0, radii)
+		draw_circle(Vector2.ZERO, 1.0, RoomFloor.SHADOW_COLOR)
+
+class RoomGeometry extends Node2D:
+	var room: Node2D
+
+	func _draw() -> void:
+		var size := get_viewport_rect().size
+		var geometry: Dictionary = room.room_layout.room
+		var floor: Rect2 = room.placement_area(size)
+		var back := Color(geometry.floor_back_color)
+		var front := Color(geometry.floor_front_color)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(geometry.wall_color))
+		draw_polygon(PackedVector2Array([floor.position, Vector2(floor.end.x, floor.position.y),
+			floor.end, Vector2(floor.position.x, floor.end.y)]), PackedColorArray([back, back, front, front]))
+		draw_line(floor.position, Vector2(floor.end.x, floor.position.y), Color(geometry.seam_color), 2.0)
+		if room.arranging:
+			if floor.has_area():
+				draw_rect(floor, Color(0.27, 0.50, 0.36, 0.10))
+				draw_rect(floor, Color(0.27, 0.50, 0.36, 0.44), false, 2.0)
+
+class Piece extends Sprite2D:
+	var key := ""
+	var record: Dictionary
+	var layout: Dictionary
+	var shadow: GroundShadow
+	var valid := true
 
 var customization: Node
 var settings: Button
-var sprite := Sprite2D.new()
+var pieces: Dictionary = {}
+var sprite: Piece:
+	get:
+		return pieces.get("floor_left")
+var item_layout: Dictionary:
+	get:
+		return sprite.layout if sprite != null else {}
+	set(value):
+		if sprite != null:
+			sprite.layout = value
 var menu := VBoxContainer.new()
 var row := HFlowContainer.new()
 var notice := Label.new()
 var tiles: Dictionary = {}
 var room_layout: Dictionary
-var item_layout: Dictionary
-var shadow_radii := Vector2.ZERO
-var spatial_scale := 1.0
-var spatial_max_scale := 1.0
+var movement: SpatialMovement
+var room_geometry: RoomGeometry
+var arranging := false
+var arrange_panel: PanelContainer
+var arrange_actions: HBoxContainer
+var add_actions: HBoxContainer
+var arrange_note: Label
+var remove_button: Button
+var selected := ""
+var pending_item := ""
+var preview: Piece
+var drag_index := -2 # -1 is mouse; a touch uses its finger index.
+var grab_offset := Vector2.ZERO
+var grab_start := Vector2.ZERO
+var candidate := Vector2.ZERO
+var candidate_valid := false
+var candidate_relocation := Vector2.INF
+var add_buttons: Dictionary = {}
 
 func _ready() -> void:
-	sprite.centered = false
-	sprite.region_enabled = true
-	sprite.z_as_relative = false
 	room_layout = JSON.parse_string(FileAccess.get_file_as_string(LAYOUT_PATH))
-	add_child(sprite)
 	menu.hide()
 	add_child(menu)
 	menu.add_child(notice)
 	row.custom_minimum_size.x = 225.0
 	menu.add_child(row)
-	get_viewport().size_changed.connect(_position_sprite)
+	get_viewport().size_changed.connect(_layout_changed)
 	_setup.call_deferred()
 
 func _setup() -> void:
@@ -50,126 +104,224 @@ func _setup() -> void:
 	settings.add_menu("Furniture", menu, func(): return not customization.furniture_options().is_empty())
 	menu.visibility_changed.connect(func(): if menu.visible: _refresh_menu())
 	customization.placement_changed.connect(_sync_sprite)
+	if movement != null:
+		_setup_arrange()
 	_sync_sprite()
 
-func _position_sprite() -> void:
-	if sprite.texture == null:
-		queue_redraw()
-		return
-	var size := get_viewport_rect().size
-	var placement: Dictionary = item_layout.placement
+func _layout_changed() -> void:
+	cancel_drag()
+	_position_pieces()
+
+func _position_pieces() -> void:
+	for piece: Piece in pieces.values():
+		_project_piece(piece, get_viewport_rect().size)
+	if movement != null:
+		movement.refresh_navigation(get_viewport_rect().size)
+	if room_geometry != null:
+		room_geometry.queue_redraw()
+
+func _project_piece(piece: Piece, size: Vector2) -> void:
+	var layout: Dictionary = piece.layout
+	var placement: Dictionary = layout.placement
 	var zone: Dictionary = room_layout.zones[placement.zone]
-	var width_cap := size.x * float(item_layout.max_viewport_width_fraction) / sprite.region_rect.size.x
-	var fitted_scale := minf(float(item_layout.scale), width_cap / spatial_max_scale)
-	var x := maxf(size.x * float(placement.lateral_fraction), -sprite.offset.x * fitted_scale * spatial_max_scale + 18.0)
-	var scale_factor := fitted_scale * spatial_scale
-	sprite.scale = Vector2.ONE * scale_factor
-	var width := sprite.region_rect.size.x * scale_factor
-	sprite.position = Vector2(x, size.y * float(zone.ground_fraction))
-	var band: Array = room_layout.movement_band
+	var fit := _fit_scale(piece, size)
+	var anchor = piece.record.anchor
+	var x := maxf(size.x * float(placement.lateral_fraction), -piece.offset.x * fit + 18.0)
+	piece.position = Vector2(x, size.y * float(zone.ground_fraction)) if anchor == null else Vector2(anchor[0], anchor[1]) * size
+	var ground := SpatialMovement.ground_from_view(piece.position, size)
+	var factor := fit * _piece_depth_scale(piece, size)
+	piece.scale = Vector2.ONE * factor
+	piece.valid = _fits_placement(piece, size)
+	piece.visible = piece.valid or arranging
+	piece.modulate = Color.WHITE if piece.valid else Color(1.0, 0.39, 0.39, 0.62)
+	piece.z_index = -1100 if _wall_piece(piece) else (1 if ground.y >= 0.0 else -1) * clampi(int(layout.render_order), 1, 64)
+	if piece.shadow != null:
+		piece.shadow.radii = piece.region_rect.size.x * Vector2(layout.shadow_width_fraction, layout.shadow_depth_fraction)
+		piece.shadow.queue_redraw()
+
+func _fit_scale(piece: Piece, size: Vector2) -> float:
+	if movement != null and not _wall_piece(piece):
+		return float(piece.layout.get("spatial_base_scale", piece.layout.scale))
+	var cap := size.x * float(piece.layout.max_viewport_width_fraction) / piece.region_rect.size.x
+	return minf(float(piece.layout.scale), cap)
+
+func _piece_depth_scale(piece: Piece, size: Vector2, measure_perspective := false) -> float:
+	if movement == null or _wall_piece(piece):
+		return 1.0
+	var depth := SpatialMovement.ground_from_view(piece.position, size).y
+	return movement.room_scale(depth, size, measure_perspective)
+
+func _window_rect(size: Vector2) -> Rect2:
 	var reserve: Array = room_layout.window_reserve
-	var window := Rect2(Vector2(reserve[0], reserve[1]) * size, Vector2(reserve[2], reserve[3]) * size)
-	var art := sprite.transform * sprite.get_rect()
-	var in_zone: bool = zone.ground_fraction < band[0] if placement.zone == "upper" else zone.ground_fraction > band[1]
-	sprite.visible = in_zone and not art.intersects(window)
-	# Order within each zone is item data; the zone determines which side of the blob draws.
-	sprite.z_index = int(zone.depth_sign) * clampi(int(item_layout.render_order), 1, 64)
-	shadow_radii = width * Vector2(item_layout.shadow_width_fraction, item_layout.shadow_depth_fraction)
-	queue_redraw()
+	return Rect2(Vector2(reserve[0], reserve[1]) * size, Vector2(reserve[2], reserve[3]) * size)
+
+func _art_rect(piece: Piece) -> Rect2:
+	return piece.transform * piece.get_rect()
+
+func _wall_piece(piece: Piece) -> bool:
+	return piece.layout.get("surface", "floor") == "wall"
+
+func placement_area(size: Vector2) -> Rect2:
+	return RoomFloor.floor_rect(size, room_layout.room).intersection(_art_safe_area(size))
+
+func _art_safe_area(size: Vector2) -> Rect2:
+	return Rect2(0.0, HUD_TOP, size.x, maxf(0.0, size.y - HUD_TOP - HUD_BOTTOM))
+
+func _fits_placement(piece: Piece, size: Vector2, editor_hud := false) -> bool:
+	var art := _art_rect(piece)
+	var wall := _wall_piece(piece)
+	if movement != null and not wall:
+		var factor := _fit_scale(piece, size) * maxf(1.0, _piece_depth_scale(piece, size, true))
+		art = Transform2D(0.0, Vector2.ONE * factor, 0.0, piece.position) * piece.get_rect()
+	var footprint := Rect2()
+	if wall:
+		var back := RoomFloor.floor_rect(size, room_layout.room).position.y
+		if art.end.y > back or _window_rect(size).intersects(art):
+			return false
+	else:
+		var floor := _footprint(piece, size)
+		var floor_top := SpatialMovement.project_ground(floor.position, size)
+		footprint = Rect2(floor_top, SpatialMovement.project_ground(floor.end, size) - floor_top)
+		if not placement_area(size).grow(0.01).encloses(footprint):
+			return false
+	if not _art_safe_area(size).encloses(art):
+		return false
+	if editor_hud and arrange_panel != null and arrange_panel.visible:
+		var panel := arrange_panel.get_global_rect()
+		panel.position.x += (size.x - get_viewport_rect().size.x) * 0.5
+		if panel.intersects(art) or (not wall and panel.intersects(footprint)):
+			return false
+	return true
 
 func spatial_approach() -> Dictionary:
 	var anchors := spatial_approaches()
 	return anchors[0] if not anchors.is_empty() else {}
 
 func navigation_id() -> String:
-	return customization.visible_placement() if customization != null and sprite.texture != null and sprite.visible else ""
+	var ids := PackedStringArray()
+	for piece: Piece in pieces.values():
+		if piece.valid and not _wall_piece(piece):
+			ids.append(piece.key + "/" + piece.record.item)
+	return "|".join(ids)
 
 func navigation_footprints() -> Array[Rect2]:
 	var occupied: Array[Rect2] = []
-	if not navigation_id().is_empty() and item_layout.has("footprint"):
-		var shape: Array = item_layout.footprint
-		var ground := SpatialMovement.ground_from_view(sprite.position, get_viewport_rect().size)
-		occupied.append(Rect2(ground + Vector2(shape[0], shape[1]), Vector2(shape[2], shape[3])))
+	for piece: Piece in pieces.values():
+		if piece.valid and not _wall_piece(piece):
+			occupied.append(_footprint(piece, get_viewport_rect().size))
 	return occupied
+
+func _footprint(piece: Piece, size: Vector2) -> Rect2:
+	var shape: Array = piece.layout.footprint
+	var ground := SpatialMovement.ground_from_view(piece.position, size)
+	return Rect2(ground + Vector2(shape[0], shape[1]), Vector2(shape[2], shape[3]))
 
 func spatial_approaches() -> Array[Dictionary]:
 	var anchors: Array[Dictionary] = []
-	var id := navigation_id()
-	if id.is_empty():
-		return anchors
-	var ground := SpatialMovement.ground_from_view(sprite.position, get_viewport_rect().size)
-	var configured: Array = item_layout.get("approaches", [])
-	if configured.is_empty() and item_layout.has("approach_anchor"):
-		configured = [{"name": "default", "offset": item_layout.approach_anchor}]
-	for anchor: Dictionary in configured:
-		var offset: Array = anchor.offset
-		var entry: Array = anchor.get("entry_offset", [0, 0])
-		anchors.append({"id": id, "name": anchor.name, "point": ground + Vector2(offset[0], offset[1]),
-			"entry_offset": Vector2(entry[0], entry[1])})
+	for piece: Piece in pieces.values():
+		if not piece.valid or _wall_piece(piece):
+			continue
+		var ground := SpatialMovement.ground_from_view(piece.position, get_viewport_rect().size)
+		var configured: Array = piece.layout.get("approaches", [])
+		if configured.is_empty() and piece.layout.has("approach_anchor"):
+			configured = [{"name": "default", "offset": piece.layout.approach_anchor}]
+		for anchor: Dictionary in configured:
+			var offset: Array = anchor.offset
+			var entry: Array = anchor.get("entry_offset", [0, 0])
+			anchors.append({"id": piece.key, "item": piece.record.item, "name": anchor.name,
+				"point": ground + Vector2(offset[0], offset[1]), "entry_offset": Vector2(entry[0], entry[1])})
 	return anchors
 
-func sleep_target(movement: SpatialMovement, anchor_name: String) -> Dictionary:
-	if not item_layout.has("sleep"):
-		return {}
+func sleep_target(spatial: SpatialMovement, anchor_name: String, key := "") -> Dictionary:
 	for target in spatial_approaches():
-		if target.name == anchor_name:
-			return _mattress_target(movement, target)
+		var piece: Piece = pieces[target.id]
+		if target.name == anchor_name and (key.is_empty() or key == target.id) and piece.layout.has("sleep"):
+			return _mattress_target(spatial, target, piece)
 	return {}
 
-func _mattress_target(movement: SpatialMovement, target: Dictionary) -> Dictionary:
+func _mattress_target(spatial: SpatialMovement, target: Dictionary, piece: Piece) -> Dictionary:
 	var size := get_viewport_rect().size
-	var data: Dictionary = item_layout.sleep
+	var data: Dictionary = piece.layout.sleep
 	var contact: Array = data.mattress_contact
-	var footprint: Array = item_layout.ground_anchor
-	var bed := SpatialMovement.ground_from_view(sprite.position, size)
+	var footprint: Array = piece.layout.ground_anchor
+	var bed := SpatialMovement.ground_from_view(piece.position, size)
 	var offset: Vector2 = target.entry_offset
 	var mattress_depth := bed.y + float(data.mattress_depth) + offset.y
-	# Resolve the visual contact with the same cap and depth scale as the sprite.
-	var width_cap := size.x * float(item_layout.max_viewport_width_fraction) / sprite.region_rect.size.x
-	var art_scale := minf(float(item_layout.scale), width_cap / spatial_max_scale) * movement.room_scale(bed.y, size)
-	var contact_view := sprite.position + Vector2(contact[0] - footprint[0], contact[1] - footprint[1]) * art_scale + Vector2(offset.x, 0)
+	# Scale the art-space contact and lateral pose offset at the bed's depth.
+	# The ground approach, depth offset and collision footprint stay in room units.
+	var depth_scale := _piece_depth_scale(piece, size)
+	var contact_offset := Vector2(contact[0] - footprint[0], contact[1] - footprint[1]) * _fit_scale(piece, size)
+	var contact_view := piece.position + (contact_offset + Vector2(offset.x, 0)) * depth_scale
 	var mattress := Vector2(SpatialMovement.ground_from_view(contact_view, size).x, mattress_depth)
 	var ground_view := SpatialMovement.project_ground(mattress, size)
 	target.mattress = mattress
-	target.height = (ground_view.y - contact_view.y) / movement.room_scale(mattress_depth, size)
+	target.height = (ground_view.y - contact_view.y) / spatial.room_scale(mattress_depth, size)
 	return target if target.height > 0.0 else {}
 
-func set_spatial_projection(max_scale: float) -> void:
-	spatial_max_scale = max_scale
-	_position_sprite()
+func set_spatial_projection(spatial: SpatialMovement) -> void:
+	movement = spatial
+	if room_geometry == null:
+		room_geometry = RoomGeometry.new()
+		room_geometry.room = self
+		room_geometry.z_index = -1200
+		room_geometry.z_as_relative = false
+		add_child(room_geometry)
+	_position_pieces()
+	if settings != null and arrange_panel == null:
+		_setup_arrange()
 
-func sync_spatial_display(actor_ground_row: float, movement: SpatialMovement, occupant_id := "") -> void:
-	if sprite.texture == null:
-		return
+func sync_spatial_display(actor_ground_row: float, occupant_id := "") -> void:
 	var size := get_viewport_rect().size
-	var ground := SpatialMovement.ground_from_view(sprite.position, size)
-	var factor := movement.room_scale(ground.y, size)
-	if not is_equal_approx(factor, spatial_scale):
-		spatial_scale = factor
-		_position_sprite()
-	var order := clampi(int(item_layout.render_order), 1, 64)
-	# At an equal ground row the item's configured order breaks the tie.
-	sprite.z_index = order + 2 if sprite.position.y >= actor_ground_row else order - 67
-	if not occupant_id.is_empty() and occupant_id == customization.visible_placement():
-		sprite.z_index = -2
-	z_index = sprite.z_index - 1
-
-func _draw() -> void:
-	if sprite.texture == null or not sprite.visible:
-		return
-	draw_set_transform(sprite.position, 0.0, shadow_radii)
-	draw_circle(Vector2.ZERO, 1.0, RoomFloor.SHADOW_COLOR)
+	var ordered: Array = pieces.values().filter(func(piece): return not _wall_piece(piece))
+	ordered.sort_custom(func(a: Piece, b: Piece):
+		return a.key < b.key if is_equal_approx(a.position.y, b.position.y) else a.position.y < b.position.y)
+	for index in range(ordered.size()):
+		var piece: Piece = ordered[index]
+		if not is_equal_approx(piece.scale.x, _fit_scale(piece, size) * _piece_depth_scale(piece, size)):
+			_project_piece(piece, size)
+		piece.z_index = 2 * (index + 1) if piece.position.y >= actor_ground_row else 2 * (index - ordered.size() - 1)
+		if piece.key == occupant_id:
+			piece.z_index = -2
 
 func _sync_sprite() -> void:
-	var id: String = customization.visible_placement()
-	item_layout = room_layout.items.get(id, {})
-	sprite.texture = null if item_layout.is_empty() else _asset(id).get("texture")
-	if sprite.texture != null:
-		var bounds: Array = item_layout.art_bounds
-		sprite.region_rect = Rect2(bounds[0], bounds[1], bounds[2], bounds[3])
-		var foot: Array = item_layout.ground_anchor
-		sprite.offset = sprite.region_rect.position - Vector2(foot[0], foot[1])
-	_position_sprite()
+	for piece: Piece in pieces.values():
+		piece.free()
+	pieces.clear()
+	var records: Dictionary = customization.visible_room()
+	for key: String in records:
+		var piece := _make_piece(key, records[key])
+		if piece == null:
+			continue
+		if not _wall_piece(piece):
+			piece.shadow = GroundShadow.new()
+			piece.shadow.z_index = -1
+			piece.add_child(piece.shadow)
+		add_child(piece)
+		pieces[key] = piece
+	_position_pieces()
+	if movement != null:
+		movement.activity.placement_changed(get_parent(), movement)
+		movement.sync_display(get_parent())
+	_refresh_arrange_buttons()
+
+func _make_piece(key: String, record: Dictionary) -> Piece:
+	var layout: Dictionary = room_layout.items.get(record.item, {})
+	var texture: Texture2D = _asset(record.item).get("texture")
+	if layout.is_empty() or texture == null:
+		return null
+	var piece := Piece.new()
+	piece.key = key
+	piece.record = record
+	piece.layout = layout.duplicate(true)
+	piece.texture = texture
+	piece.centered = false
+	piece.region_enabled = true
+	piece.z_as_relative = false
+	var bounds: Array = layout.art_bounds
+	piece.region_rect = Rect2(bounds[0], bounds[1], bounds[2], bounds[3])
+	var foot: Array = layout.ground_anchor
+	piece.offset = piece.region_rect.position - Vector2(foot[0], foot[1])
+	return piece
 
 func _asset(id: String) -> Dictionary:
 	return {} if id.is_empty() else AssetCatalog.resolve(customization.catalog.item(id).asset_id)
@@ -204,6 +356,230 @@ func _add_tile(id: String, title: String, placed: String, locked: bool) -> void:
 	tiles[id] = button
 
 func _choose(id: String) -> void:
+	if movement != null:
+		_enter_arrange()
+		if not id.is_empty() and customization.available_to_place(id) > 0:
+			_select_item(id)
+		return
 	if customization.can_change():
 		customization.place_furniture(id)
 	_refresh_menu.call_deferred()
+
+func _setup_arrange() -> void:
+	var enter := _arrange_button(menu, "Arrange", _enter_arrange)
+	menu.move_child(enter, 0)
+	arrange_panel = PanelContainer.new()
+	arrange_actions = HBoxContainer.new()
+	add_actions = HBoxContainer.new()
+	arrange_note = Label.new()
+	arrange_note.add_theme_font_size_override("font_size", 21)
+	var content := VBoxContainer.new()
+	arrange_panel.add_child(content)
+	content.add_child(arrange_actions)
+	content.add_child(add_actions)
+	content.add_child(arrange_note)
+	arrange_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_arrange_button(arrange_actions, "Done", _finish_arrange)
+	remove_button = _arrange_button(arrange_actions, "Remove selected", _remove_selected)
+	get_parent().get_node("SoundHUD").add_child(arrange_panel)
+	arrange_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	arrange_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	arrange_panel.offset_top = 154.0
+	arrange_panel.hide()
+	settings.panel.visibility_changed.connect(func():
+		if arranging and settings.panel.visible:
+			_finish_arrange())
+
+func _arrange_button(container: Control, label: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = label
+	button.add_theme_font_size_override("font_size", 21)
+	button.custom_minimum_size.y = 49.0
+	button.focus_mode = Control.FOCUS_NONE
+	container.add_child(button)
+	settings.connect_menu_button(button, action)
+	return button
+
+func _refresh_arrange_buttons() -> void:
+	if arrange_panel == null:
+		return
+	for id: String in customization.furniture_options():
+		if not add_buttons.has(id):
+			add_buttons[id] = _arrange_button(add_actions, "+ " + customization.display_name(id), _select_item.bind(id))
+		add_buttons[id].disabled = not customization.can_change() or customization.available_to_place(id) == 0
+	remove_button.disabled = selected.is_empty() or not pieces.has(selected) or not customization.can_change()
+	arrange_panel.reset_size()
+
+func _enter_arrange() -> void:
+	if not customization.can_change():
+		return
+	settings.panel.hide()
+	arranging = true
+	movement.help.hide()
+	selected = ""
+	pending_item = ""
+	get_parent().intro_alpha = 0.0
+	arrange_note.text = "Add an item or drag furniture"
+	_refresh_arrange_buttons()
+	arrange_panel.show()
+	_position_pieces()
+
+func _finish_arrange() -> void:
+	cancel_drag()
+	arranging = false
+	movement.help.show()
+	arrange_panel.hide()
+	_position_pieces()
+
+func _select_item(id: String) -> void:
+	cancel_drag()
+	selected = ""
+	pending_item = id
+	arrange_note.text = "Drag into the room to place"
+	_refresh_arrange_buttons()
+
+func _remove_selected() -> void:
+	cancel_drag()
+	if customization.remove_room_placement(selected) == 0:
+		selected = ""
+		arrange_note.text = "Furniture removed"
+	else:
+		arrange_note.text = "Placement could not be saved"
+	_refresh_arrange_buttons()
+
+func cancel_drag() -> void:
+	drag_index = -2
+	if is_instance_valid(preview):
+		preview.free()
+		preview = null
+
+func _begin_drag(point: Vector2, pointer: int) -> void:
+	selected = ""
+	var record: Dictionary
+	grab_offset = Vector2.ZERO
+	if pending_item.is_empty():
+		var hit: Piece
+		for piece: Piece in pieces.values():
+			if piece.visible and _art_rect(piece).has_point(point) and (hit == null or piece.z_index >= hit.z_index):
+				hit = piece
+		if hit == null:
+			_refresh_arrange_buttons()
+			return
+		selected = hit.key
+		record = hit.record.duplicate(true)
+		grab_offset = hit.position - point
+	else:
+		record = {"item": pending_item, "anchor": null}
+	preview = _make_piece(selected, record)
+	if preview == null:
+		return
+	drag_index = pointer
+	grab_start = point
+	add_child(preview)
+	_update_drag(point)
+	_refresh_arrange_buttons()
+
+func _update_drag(point: Vector2) -> void:
+	candidate = (point + grab_offset) / get_viewport_rect().size
+	preview.record.anchor = [candidate.x, candidate.y]
+	_project_piece(preview, get_viewport_rect().size)
+	candidate_valid = _valid_preview()
+	preview.z_index = 1000
+	preview.visible = true
+	preview.modulate = Color(0.67, 1.0, 0.76, 0.67) if candidate_valid else Color(1.0, 0.39, 0.39, 0.72)
+	arrange_note.text = "Release to place" if candidate_valid else "This position is blocked"
+
+func _valid_preview() -> bool:
+	candidate_relocation = Vector2.INF
+	if not customization.can_change():
+		return false
+	var live_size := get_viewport_rect().size
+	var actor = get_parent()
+	var wall := _wall_piece(preview)
+	for size: Vector2 in [live_size] + REVIEW_SIZES:
+		_project_piece(preview, size)
+		var valid := _fits_placement(preview, size, true)
+		var occupied := Rect2() if wall else _footprint(preview, size)
+		for piece: Piece in pieces.values():
+			if piece.key == selected or _wall_piece(piece) != wall:
+				continue
+			# Evaluate the saved projection without moving the visible scene.
+			var projected := _make_piece(piece.key, piece.record)
+			_project_piece(projected, size)
+			if (_art_rect(preview).intersects(_art_rect(projected)) if wall else occupied.intersects(_footprint(projected, size))):
+				valid = false
+			projected.free()
+		if not valid:
+			_project_piece(preview, live_size)
+			return false
+	_project_piece(preview, live_size)
+	if wall:
+		return true
+	var live := _footprint(preview, live_size).grow(movement.navigation.CLEARANCE + movement.navigation.CONTACT_GAP * 0.5)
+	var floor := movement.ground_point(actor)
+	var phase := movement.activity.phase
+	var using_furniture: bool = phase in [movement.FurnitureActivity.Phase.ENTRY, movement.FurnitureActivity.Phase.SLEEP, movement.FurnitureActivity.Phase.EXIT]
+	if using_furniture:
+		# A bed edit may release its sleeper, but must leave the old landing clear.
+		return not live.has_point(floor) and (selected == movement.activity.id or not live.has_point(floor + movement.activity.offset))
+	if live.has_point(floor):
+		if actor.asleep or actor.reaction != 0 or actor.jump_returning:
+			return false
+		var occupied: Array[Rect2] = [_footprint(preview, live_size)]
+		for piece: Piece in pieces.values():
+			if piece.key != selected and piece.valid and not _wall_piece(piece):
+				occupied.append(_footprint(piece, live_size))
+		candidate_relocation = movement.navigation.nearest_free(floor, movement.bounds(live_size), occupied)
+		return candidate_relocation.is_finite()
+	return true
+
+func _end_drag(point: Vector2, cancelled := false) -> void:
+	if not cancelled and (not pending_item.is_empty() or point.distance_to(grab_start) > 2.0):
+		_update_drag(point)
+		if candidate_valid:
+			if customization.save_room_placement(selected, preview.record.item, candidate) == 0:
+				if candidate_relocation.is_finite():
+					movement.relocate_from_placement(get_parent(), candidate_relocation)
+				pending_item = ""
+				arrange_note.text = "Placement saved"
+			else:
+				arrange_note.text = "Placement could not be saved"
+		else:
+			arrange_note.text = "Invalid drop"
+	else:
+		arrange_note.text = "Add an item or drag furniture"
+	cancel_drag()
+	_refresh_arrange_buttons()
+
+# Start drags only after HUD controls have had first use of input.
+func arrange_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		if preview != null or not pending_item.is_empty():
+			cancel_drag()
+			pending_item = ""
+			arrange_note.text = "Placement cancelled"
+		else:
+			_finish_arrange()
+	elif drag_index == -2 and event.device != InputEvent.DEVICE_ID_EMULATION:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_begin_drag(event.position, -1)
+		elif event is InputEventScreenTouch and event.pressed and not event.canceled:
+			_begin_drag(event.position, event.index)
+
+# Capture the active pointer even if it ends over a HUD control.
+func _input(event: InputEvent) -> void:
+	if not arranging or drag_index == -2 or event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if drag_index == -1 and event is InputEventMouseMotion:
+		_update_drag(event.position)
+	elif drag_index == -1 and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if not event.pressed:
+			_end_drag(event.position)
+	elif event is InputEventScreenDrag and event.index == drag_index:
+		_update_drag(event.position)
+	elif event is InputEventScreenTouch and event.index == drag_index:
+		if event.canceled or not event.pressed:
+			_end_drag(event.position, event.canceled)
+	else:
+		return
+	get_viewport().set_input_as_handled()

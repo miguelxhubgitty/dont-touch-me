@@ -41,6 +41,7 @@ func run() -> void:
 	validator_rules()
 	autoload_state()
 	persistence_round_trip()
+	room_layout_round_trip()
 	unknown_data_survives_writes()
 	invalid_section_is_kept()
 	refused_saves_are_not_reported()
@@ -186,7 +187,7 @@ func launch(path: String) -> Array:
 	var custom = Customization.new()
 	nodes.append(custom)
 	custom._store = store
-	custom.data = store.register(Customization.SECTION, Customization.VERSION, Inventory.default_data(), Inventory.validate)
+	custom.data = store.register(Customization.SECTION, Customization.VERSION, Inventory.default_data(), Inventory.validate, custom.migrate_layout)
 	return [store, custom]
 
 func autoload_state() -> void:
@@ -232,6 +233,25 @@ func unknown_data_survives_writes() -> void:
 	check(JSON.stringify(written, "", true) == JSON.stringify(as_json(saved), "", true), "unknown items, slots, counts, placed data and keys are written back unchanged")
 	check(game[0].notice == "", "no notice for a newer catalog's items")
 
+func room_layout_round_trip() -> void:
+	var path := new_case()
+	var saved := {"owned": {"bed-demo": 1, "stool-stock-demo": 1}, "equipped": {},
+		"placed": {"floor_left": "bed-demo", "future_slot": "unknown"}}
+	write_file(path, {"format": "dtm-save", "schema": 1, "sections": {"customization": {"version": 1, "data": saved}}})
+	var game := launch(path)
+	var custom = game[1]
+	check(custom.visible_room() == {"floor_left": {"item": "bed-demo", "anchor": null}}, "v1 bed keeps its authored location")
+	check(custom.save_room_placement("floor_left", "bed-demo", Vector2(0.5, 0.74)) == R.OK, "move migrated placement in place")
+	check(custom.save_room_placement("", "stool-stock-demo", Vector2(0.19, 0.7)) == R.OK, "add second piece")
+	check(custom.save_room_placement("", "stool-stock-demo", Vector2(0.81, 0.7)) == R.BAD_COUNT, "cannot exceed owned furniture count")
+	check(custom.grant("stool-stock-demo") == R.OK and custom.save_room_placement("", "stool-stock-demo", Vector2(0.81, 0.7)) == R.OK,
+		"owning two copies gives two independent stool placements")
+	check(game[0].flush(), "write room layout")
+	var reloaded = launch(path)[1]
+	check(as_json(reloaded.visible_room()) == as_json(custom.visible_room()) and reloaded.visible_room().size() == 3, "relaunch restores exact placement identities and positions")
+	check(reloaded.data.placed.future_slot == "unknown", "migration and layout writes retain unknown placements")
+	check(reloaded.remove_room_placement("future_slot") == R.BAD_DATA, "editor cannot remove unknown placements")
+
 func invalid_section_is_kept() -> void:
 	var path := new_case()
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -268,7 +288,7 @@ func expect_refused(game: Array, path: String, text: String, label: String) -> v
 func refused_saves_are_not_reported() -> void:
 	var newer_data := {"wardrobe": {"hat-stock-demo": {"count": 1, "worn": true}}}
 	var path := new_case()
-	var text := write_file(path, {"format": "dtm-save", "schema": 1, "sections": {"customization": {"version": 2, "data": newer_data}}})
+	var text := write_file(path, {"format": "dtm-save", "schema": 1, "sections": {"customization": {"version": Customization.VERSION + 1, "data": newer_data}}})
 	var game := launch(path)
 	check(game[1].data == Inventory.default_data() and game[1].visible().is_empty(), "newer section: nothing read or shown")
 	expect_refused(game, path, text, "newer section")
@@ -276,7 +296,7 @@ func refused_saves_are_not_reported() -> void:
 	game[0].set_section("other", {"x": 1})
 	check(game[0].flush(), "newer section: other sections still save")
 	var written = JSON.parse_string(FileAccess.get_file_as_string(path)).sections
-	check(written.customization == as_json({"version": 2, "data": newer_data}) and written.other.data == {"x": 1.0}, "newer section: written back unchanged beside other data")
+	check(written.customization == as_json({"version": Customization.VERSION + 1, "data": newer_data}) and written.other.data == {"x": 1.0}, "newer section: written back unchanged beside other data")
 
 	path = new_case()
 	text = write_file(path, {"format": "dtm-save", "schema": 2, "sections": {"customization": {"version": 1, "data": {"owned": {"hat-stock-demo": 1}, "equipped": {}, "placed": {}}}}})

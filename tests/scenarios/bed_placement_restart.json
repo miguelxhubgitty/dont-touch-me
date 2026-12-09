@@ -10,13 +10,13 @@
     {"settings": "open"},
     {"settings": "room"},
     {"room_tap": "bed-demo"},
-    {"assert": [["placed", "==", {"floor_left": "bed-demo"}], ["room_fits", "==", true]]},
+    {"assert": [["placed", "==", {"floor_left": {"item": "bed-demo", "anchor": null}}], ["room_fits", "==", true]]},
     {"restart": "quit"},
     {"viewport": [1280, 720]},
     {"settings": "open"},
     {"settings": "room"},
-    {"assert": [["placed", "==", {"floor_left": "bed-demo"}], ["room_fits", "==", true]]},
+    {"assert": [["placed", "==", {"floor_left": {"item": "bed-demo", "anchor": null}}], ["room_fits", "==", true]]},
     {"room_tap": "stool-stock-demo"},
-    {"assert": [["placed", "==", {"floor_left": "stool-stock-demo"}]]}
+    {"assert": [["placed", "==", {"floor_left": {"item": "stool-stock-demo", "anchor": null}}]]}
   ]
 }

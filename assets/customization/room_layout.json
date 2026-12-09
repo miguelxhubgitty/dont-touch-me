@@ -1,11 +1,16 @@
 {
-  "movement_band": [0.47, 0.64],
   "window_reserve": [0.38, 0.12, 0.24, 0.21],
+  "room": {
+    "floor_rows": [0.34, 1.0],
+    "floor_lateral": [0.0, 1.0],
+    "wall_color": "#F6F2E9",
+    "floor_back_color": "#EAE4D8",
+    "floor_front_color": "#E5DCCE",
+    "seam_color": "#CBC0AF"
+  },
   "spatial": {
-    "walk_rows": [0.39, 0.8],
-    "side_margin": 153.0,
     "max_elevation": 144.0,
-    "scale_range": [0.85, 1.15]
+    "scale_range": [0.72, 1.32]
   },
   "zones": {
     "upper": {"ground_fraction": 0.43, "depth_sign": -1},
@@ -15,6 +20,7 @@
     "bed-demo": {
       "placement": {"zone": "lower", "lateral_fraction": 0.5},
       "scale": 1.395,
+      "spatial_base_scale": 1.35,
       "max_viewport_width_fraction": 0.54,
       "ground_anchor": [128, 134],
       "footprint": [-126, -30, 252, 60],
@@ -36,6 +42,7 @@
     "stool-stock-demo": {
       "placement": {"zone": "lower", "lateral_fraction": 0.18},
       "scale": 1.395,
+      "spatial_base_scale": 1.188,
       "max_viewport_width_fraction": 0.279,
       "ground_anchor": [128, 236],
       "interaction_offset": [54, 0],

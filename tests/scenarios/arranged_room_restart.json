@@ -1,0 +1,16 @@
+{
+  "id": "arranged_room_restart",
+  "version": 1,
+  "description": "Two committed placements keep their IDs and position across process restarts and orientation",
+  "groups": ["fast", "room"],
+  "seeds": {"rng": 9, "idle_rng": 9},
+  "steps": [
+    {"save_fixture": "arranged_room"},
+    {"restart": "quit"},
+    {"assert": [["placed", "==", {"room-bed": {"item": "bed-demo", "anchor": [0.55, 0.72]}, "room-stool": {"item": "stool-stock-demo", "anchor": [0.18, 0.76]}}]]},
+    {"viewport": [1280, 720]},
+    {"assert": [["placed", "==", {"room-bed": {"item": "bed-demo", "anchor": [0.55, 0.72]}, "room-stool": {"item": "stool-stock-demo", "anchor": [0.18, 0.76]}}]]},
+    {"restart": "quit"},
+    {"assert": [["placed", "==", {"room-bed": {"item": "bed-demo", "anchor": [0.55, 0.72]}, "room-stool": {"item": "stool-stock-demo", "anchor": [0.18, 0.76]}}]]}
+  ]
+}

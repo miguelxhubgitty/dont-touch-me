@@ -87,6 +87,34 @@ func walk_step(start: Vector2, finish: Vector2) -> Vector2:
 	var depth := _sweep(start, Vector2(start.x, finish.y))
 	return across if start.distance_squared_to(across) >= start.distance_squared_to(depth) else depth
 
+# The nearest free point is the original point, an obstacle edge projection,
+# or an intersection of obstacle and/or room edges.
+static func nearest_free(origin: Vector2, limits: Rect2, occupied: Array[Rect2]) -> Vector2:
+	var clamped := origin.clamp(limits.position, limits.end)
+	var solids: Array[Rect2] = []
+	for footprint in occupied:
+		solids.append(footprint.grow(CLEARANCE + CONTACT_GAP))
+	var xs := [clamped.x, limits.position.x, limits.end.x]
+	var zs := [clamped.y, limits.position.y, limits.end.y]
+	for solid in solids:
+		xs.append_array([solid.position.x, solid.end.x])
+		zs.append_array([solid.position.y, solid.end.y])
+	var best := Vector2.INF
+	var best_distance := INF
+	for x: float in xs:
+		for z: float in zs:
+			var point := Vector2(x, z)
+			var distance := origin.distance_squared_to(point)
+			if distance >= best_distance or point != point.clamp(limits.position, limits.end):
+				continue
+			if solids.any(func(solid): return (solid as Rect2).grow(-CONTACT_GAP * 0.5).has_point(point)):
+				continue
+			best = point
+			best_distance = distance
+			if is_zero_approx(distance):
+				return best
+	return best
+
 func _nearest_node(point: Vector2) -> Vector2i:
 	var near := Vector2i(((point - grid.offset) / grid.cell_size).round())
 	var best := Vector2i(-1, -1)

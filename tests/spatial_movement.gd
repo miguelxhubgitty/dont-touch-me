@@ -70,6 +70,11 @@ func exercise(customization: Node, dimensions: Vector2i, authored: bool) -> void
 	var motion: Spatial = actor.spatial
 	var room := actor.get_node("RoomFurniture")
 	check(actor.scale == Vector2.ONE and motion.perspective, "perspective defaults on with original center size")
+	var depth_limits := motion.bounds(actor.last_size)
+	var far_scale := motion.room_scale(depth_limits.position.y, actor.last_size)
+	var near_scale := motion.room_scale(depth_limits.end.y, actor.last_size)
+	check(is_equal_approx(far_scale, 0.72) and is_equal_approx(near_scale, 1.32) and near_scale / far_scale > 1.8,
+		"configurable floor endpoints give a visibly stronger size difference")
 	check(actor.attachments != null, "wardrobe stays equipped")
 	check(Spatial.project_ground(Vector2.ZERO, actor.last_size).is_equal_approx(actor.anchor), "original baseline")
 	customization.place_furniture("")
@@ -78,6 +83,13 @@ func exercise(customization: Node, dimensions: Vector2i, authored: bool) -> void
 	check(customization.place_furniture(STOOL) == 0, "place stock stool")
 	actor.advance(STEP)
 	check(room.sprite.visible and room.sprite.z_index > 0, "stool draws in front at original depth")
+	var initial_ground: Vector2 = actor.anchor
+	motion.depth = Spatial.ground_from_view(room.sprite.position, actor.last_size).y
+	actor.set_spatial_ground(Vector2(initial_ground.x, room.sprite.position.y))
+	actor.advance(STEP)
+	check(is_equal_approx(room.sprite.scale.x / actor.scale.x, 1.188), "same-depth stool keeps its authored proportion in both layouts")
+	motion.depth = 0.0
+	actor.set_spatial_ground(initial_ground)
 	actor.active_idle = Blob.SpecialIdle.HUMMING
 	motion.move(actor, 0.12, Vector2(0, -1), 0.0)
 	actor.advance(STEP)
@@ -93,11 +105,13 @@ func exercise(customization: Node, dimensions: Vector2i, authored: bool) -> void
 	var high_origin: Vector2 = actor.get_global_transform_with_canvas() * actor.body_position
 	check(high_origin.y < on_floor.y, "lift projects upward")
 	var fixed_anchor: Dictionary = room.spatial_approach()
+	var fixed_footprints: Array[Rect2] = room.navigation_footprints()
 	var enlarged_stool: float = room.sprite.scale.x
 	press(view, KEY_P)
 	actor.advance(STEP)
 	check(actor.scale.x == 1.0 and room.sprite.scale.x < enlarged_stool, "orthographic toggle applies to actor and stool")
 	check(room.spatial_approach().point == fixed_anchor.point, "perspective leaves the furniture approach anchor fixed")
+	check(room.navigation_footprints() == fixed_footprints, "perspective leaves the solid footprint fixed")
 	press(view, KEY_P)
 	motion.move(actor, STEP, Vector2.RIGHT, 0.0)
 	actor.advance(STEP)
