@@ -652,3 +652,9 @@ The first upward Furniture panel obscured part of the blob in landscape, so its 
 side by side. The stock stool's measured artwork bounds exclude transparent padding when
 calculating its size and foot anchor. Both shadows share the original blob floor baseline.
 The developer meter remains below the controls. Review captures use the existing placeholders.
+
+C4 depth follow-up: the stool's visible artwork is about 214 px wide in the portrait
+capture and 218 px in landscape. Fit and visual draw order are item data. A test temporarily
+places the stool in front of the blob and overlaps its silhouette, then sends a real poke.
+Neither that case nor background placement introduces collision or a movement axis.
+Autonomous chair or bed activities remain in the design section for review.

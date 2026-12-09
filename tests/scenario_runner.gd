@@ -18,7 +18,7 @@ const MAX_STEPS := 400
 const OPS := ["==", "!=", "<", "<=", ">", ">=", "in", "has", "lacks"]
 const FIELDS := ["tick", "idle_time", "stage", "special_idle", "asleep", "annoyance", "tier", "streak",
 	"reaction", "reaction_active", "elapsed", "body_x", "body_y", "scale_x", "scale_y", "angle",
-	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled", "owned", "equipped", "menu", "wardrobe_entry", "wardrobe_rows", "wardrobe_locked", "intro_visible", "placed", "room_fits"]
+	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled", "owned", "equipped", "menu", "wardrobe_entry", "wardrobe_rows", "wardrobe_locked", "intro_visible", "placed", "room_fits", "room_order"]
 const ACTIONS := ["ticks", "until", "poke", "arm_idle", "assert", "capture", "viewport", "label", "equip", "unequip",
 	"save_probe", "save_wait", "save_fixture", "restart", "own", "wear", "take_off", "settings", "wardrobe_tap", "room_tap"]
 ## Player inventory steps go through the Customization autoload and are saved, so they are allowed
@@ -603,6 +603,7 @@ func value_of(field: String):
 		"wardrobe_locked": return wardrobe_menu().message.text
 		"intro_visible": return actor._show_intro()
 		"placed": return as_json(customization.data.placed)
+		"room_order": return room().sprite.z_index
 		"room_fits":
 			var sprite: Sprite2D = room().sprite
 			if sprite.texture == null: return false

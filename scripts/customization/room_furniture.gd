@@ -13,16 +13,15 @@ var menu := VBoxContainer.new()
 var row := HFlowContainer.new()
 var notice := Label.new()
 var tiles: Dictionary = {}
-var layout: Dictionary
+var room_layout: Dictionary
+var item_layout: Dictionary
 var shadow_radii := Vector2.ZERO
 
 func _ready() -> void:
 	sprite.centered = false
 	sprite.region_enabled = true
-	layout = JSON.parse_string(FileAccess.get_file_as_string(LAYOUT_PATH)).floor_left
-	var bounds: Array = layout.art_bounds
-	sprite.region_rect = Rect2(bounds[0], bounds[1], bounds[2], bounds[3])
-	sprite.offset = sprite.region_rect.position - Vector2(layout.ground_anchor[0], layout.ground_anchor[1])
+	sprite.z_as_relative = false
+	room_layout = JSON.parse_string(FileAccess.get_file_as_string(LAYOUT_PATH))
 	add_child(sprite)
 	menu.hide()
 	add_child(menu)
@@ -51,13 +50,16 @@ func _setup() -> void:
 	_sync_sprite()
 
 func _position_sprite() -> void:
+	if sprite.texture == null:
+		queue_redraw()
+		return
 	var size := get_viewport_rect().size
-	var scale_factor := minf(layout.scale, size.x * float(layout.max_viewport_width_fraction) / sprite.region_rect.size.x)
+	var scale_factor := minf(item_layout.scale, size.x * float(item_layout.max_viewport_width_fraction) / sprite.region_rect.size.x)
 	sprite.scale = Vector2.ONE * scale_factor
 	var width := sprite.region_rect.size.x * scale_factor
-	var x := maxf(size.x * float(layout.lateral_fraction), -sprite.offset.x * scale_factor + 18.0)
+	var x := maxf(size.x * float(room_layout.slots.floor_left.lateral_fraction), -sprite.offset.x * scale_factor + 18.0)
 	sprite.position = Vector2(x, RoomFloor.ground(size.y))
-	shadow_radii = width * Vector2(layout.shadow_width_fraction, layout.shadow_depth_fraction)
+	shadow_radii = width * Vector2(item_layout.shadow_width_fraction, item_layout.shadow_depth_fraction)
 	queue_redraw()
 
 func _draw() -> void:
@@ -67,8 +69,17 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, 1.0, RoomFloor.SHADOW_COLOR)
 
 func _sync_sprite() -> void:
-	var asset := _asset(customization.visible_placement())
-	sprite.texture = asset.get("texture")
+	var id: String = customization.visible_placement()
+	item_layout = room_layout.items.get(id, {})
+	sprite.texture = null if item_layout.is_empty() else _asset(id).get("texture")
+	if sprite.texture != null:
+		var bounds: Array = item_layout.art_bounds
+		sprite.region_rect = Rect2(bounds[0], bounds[1], bounds[2], bounds[3])
+		var foot: Array = item_layout.ground_anchor
+		sprite.offset = sprite.region_rect.position - Vector2(foot[0], foot[1])
+		# Negative draws behind the blob; positive draws over it. The shadow stays
+		# on this node's floor layer. Neither node participates in collision or input.
+		sprite.z_index = int(item_layout.render_order)
 	_position_sprite()
 
 func _asset(id: String) -> Dictionary:
