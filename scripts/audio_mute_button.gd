@@ -44,4 +44,7 @@ func _toggle_sound() -> void:
 		push_warning("Could not save sound preference: " + error_string(result))
 
 func _update_label() -> void:
-	text = "Sound Off" if manager.muted else "Sound On"
+	text = ""
+	icon = preload("res://assets/ui/speaker-muted.svg") if manager.muted else preload("res://assets/ui/speaker.svg")
+	icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tooltip_text = "Sound Off" if manager.muted else "Sound On"

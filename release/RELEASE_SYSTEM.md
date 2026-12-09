@@ -18,6 +18,10 @@ For the immutable runtime source and per-version build, submission and publicati
 
 Python 3.10+ standard library and Godot 4.7.2 are required. Commands below run from the game repository root. Replace `python`/`godot` with installed executable paths or set `GODOT`. No runtime or pipeline dependencies need downloading. Optional Web smoke testing uses an already installed Node, Playwright and Chromium-based browser (`NODE_PATH` or `PLAYWRIGHT_MODULE_PATH` can identify the installed module; `BROWSER_EXECUTABLE` can select a browser).
 
+When native discovery is insufficient, resolve the workstation's `browser` or `makeappx` executable
+override and pass it as `BROWSER_EXECUTABLE` or `--makeappx` for the command. Build and release assets
+continue to resolve relative to the checkout and release catalog.
+
 ```powershell
 python release/tools/release.py sync
 python release/tools/release.py doctor --godot <godot-executable>

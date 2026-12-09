@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "notes": "Stable item definitions for wearables and furniture. Each item names its own slot and asset_id.",
+  "items": {
+    "hat-stock-demo": {
+      "name": "Stock hat",
+      "kind": "wearable",
+      "slot": "head",
+      "asset_id": "wear-hat-demo",
+      "tags": ["hat", "placeholder"]
+    },
+    "stool-stock-demo": {
+      "name": "Stock stool",
+      "kind": "furniture",
+      "slot": "floor_left",
+      "asset_id": "prop-stool-demo",
+      "tags": ["stool", "placeholder"]
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "save_restart",
+  "version": 1,
+  "description": "Saved data survives real relaunches: timed write, quit, mobile background and a forced stop",
+  "groups": ["save", "fast"],
+  "seeds": {"rng": 9, "idle_rng": 9},
+  "steps": [
+    {"assert": [["save_files", "==", []], ["save_probe", "==", {}], ["save_notice", "==", ""]]},
+    {"save_probe": {"note": "first"}},
+    {"label": "quit before the timed write: the close request must save"},
+    {"restart": "quit"},
+    {"assert": [["tick", "==", 0], ["save_probe", "==", {"note": "first"}], ["save_files", "==", ["save.json"]], ["save_notice", "==", ""]]},
+    {"save_probe": {"note": "second"}},
+    {"save_wait": 3},
+    {"assert": [["save_files", "==", ["save.json", "save.json.previous"]]]},
+    {"save_probe": {"note": "third"}},
+    {"label": "the app is backgrounded and then ended by the OS: pausing must save"},
+    {"restart": "background"},
+    {"assert": [["save_probe", "==", {"note": "third"}], ["save_notice", "==", ""]]},
+    {"save_probe": {"note": "fourth"}},
+    {"label": "forced stop straight after a change: that change is lost, the last write is intact"},
+    {"restart": "kill"},
+    {"assert": [["save_probe", "==", {"note": "third"}], ["save_notice", "==", ""], ["saving_enabled", "==", true]]},
+    {"poke": "body_center"},
+    {"ticks": 1},
+    {"assert": [["reaction_active", "==", true], ["streak", "==", 1]]}
+  ]
+}

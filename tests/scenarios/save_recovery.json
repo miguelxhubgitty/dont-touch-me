@@ -1,0 +1,28 @@
+{
+  "id": "save_recovery",
+  "version": 1,
+  "description": "Relaunch over synthetic interrupted, damaged and newer-game save files",
+  "groups": ["save", "fast"],
+  "seeds": {"rng": 9, "idle_rng": 9},
+  "steps": [
+    {"label": "a write stopped after its temporary file was complete"},
+    {"save_fixture": "interrupted_write"},
+    {"restart": "kill"},
+    {"assert": [["save_probe", "==", {"note": "new"}], ["save_files", "==", ["save.json", "save.json.previous"]], ["save_notice", "==", ""]]},
+    {"label": "save.json is damaged; the previous save is restored and the damaged file kept"},
+    {"save_fixture": "damaged"},
+    {"restart": "quit"},
+    {"assert": [["save_probe", "==", {"note": "kept"}], ["save_notice", "==", "Restored your previous save."], ["save_files", "==", ["save.json.previous", "save.json.unreadable"]]]},
+    {"save_probe": {"note": "after"}},
+    {"save_wait": 3},
+    {"restart": "kill"},
+    {"assert": [["save_probe", "==", {"note": "after"}], ["save_notice", "==", ""], ["save_files", "has", "save.json.unreadable"]]},
+    {"label": "a save from a newer game is never loaded or written over"},
+    {"save_fixture": "newer"},
+    {"restart": "quit"},
+    {"assert": [["saving_enabled", "==", false], ["save_probe", "==", {}], ["save_files", "==", ["save.json"]]]},
+    {"save_probe": {"note": "must not be written"}},
+    {"restart": "quit"},
+    {"assert": [["saving_enabled", "==", false], ["save_probe", "==", {}], ["save_files", "==", ["save.json"]]]}
+  ]
+}

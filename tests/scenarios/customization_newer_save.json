@@ -1,0 +1,30 @@
+{
+  "id": "customization_newer_save",
+  "version": 1,
+  "description": "Saves from a newer game stay untouched: Customization refuses changes it cannot keep instead of reporting success (customization C2)",
+  "groups": ["customization", "save", "fast"],
+  "seeds": {"rng": 9, "idle_rng": 9},
+  "steps": [
+    {"label": "a customization section written by a newer game version is read-only"},
+    {"save_fixture": "customization_newer_section"},
+    {"restart": "quit"},
+    {"assert": [["owned", "==", {}], ["equipped", "==", {}], ["attachments", "==", []], ["saving_enabled", "==", true], ["save_probe", "==", {"note": "kept"}]]},
+    {"own": "hat-stock-demo", "expect": "SAVE_REFUSED"},
+    {"wear": "hat-stock-demo", "expect": "NOT_OWNED"},
+    {"take_off": "head", "expect": "SAVE_REFUSED"},
+    {"assert": [["owned", "==", {}], ["attachments", "==", []]]},
+    {"save_probe": {"note": "changed"}},
+    {"save_wait": 3},
+    {"restart": "kill"},
+    {"label": "other sections still save; the newer section was written back untouched"},
+    {"assert": [["save_probe", "==", {"note": "changed"}], ["owned", "==", {}], ["attachments", "==", []]]},
+    {"label": "a whole save file from a newer game: nothing is read or written"},
+    {"save_fixture": "customization_newer_schema"},
+    {"restart": "quit"},
+    {"assert": [["saving_enabled", "==", false], ["save_notice", "!=", ""], ["owned", "==", {}], ["attachments", "==", []]]},
+    {"own": "hat-stock-demo", "expect": "SAVE_REFUSED"},
+    {"assert": [["owned", "==", {}], ["attachments", "==", []], ["save_files", "==", ["save.json"]]]},
+    {"restart": "quit"},
+    {"assert": [["saving_enabled", "==", false], ["owned", "==", {}]]}
+  ]
+}

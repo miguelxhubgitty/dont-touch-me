@@ -1,0 +1,26 @@
+{
+  "id": "sleep_wake",
+  "version": 1,
+  "description": "Natural idle progression to sleep, a miss leaves it asleep, a real poke wakes it",
+  "groups": ["pilot", "fast"],
+  "seeds": {"rng": 9, "idle_rng": 9},
+  "steps": [
+    {"until": [["stage", "==", "AWAKE"]], "max_ticks": 400},
+    {"assert": [["tick", "in", [180, 181]], ["asleep", "==", false], ["annoyance", "==", 0.0]]},
+    {"until": [["stage", "==", "SLEEPY"]], "max_ticks": 900},
+    {"assert": [["tick", ">=", 540], ["asleep", "==", false]]},
+    {"until": [["stage", "==", "FALLING_ASLEEP"]], "max_ticks": 900},
+    {"assert": [["tick", ">=", 720], ["asleep", "==", false]]},
+    {"until": [["stage", "==", "ASLEEP"]], "max_ticks": 900},
+    {"assert": [["tick", ">=", 1080], ["asleep", "==", true], ["events", "has", "sleep.enter"]]},
+    {"ticks": 60},
+    {"poke": "miss"},
+    {"ticks": 1},
+    {"assert": [["asleep", "==", true], ["reaction_active", "==", false], ["streak", "==", 0]]},
+    {"poke": "body_center"},
+    {"ticks": 1},
+    {"assert": [["reaction", "==", "WAKE"], ["streak", "==", 1], ["annoyance", ">", 0.0], ["idle_time", "<", 0.05]]},
+    {"until": [["reaction_active", "==", false]], "max_ticks": 600},
+    {"assert": [["asleep", "==", false], ["stage", "in", ["SETTLING", "AWAKE"]]]}
+  ]
+}

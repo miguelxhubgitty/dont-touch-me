@@ -570,3 +570,96 @@ Verification:
 - `tests/adobe_playable.gd` now fails if any `Polygon2D` remains in the shipping scene, or if the replacement eyes differ from the authored polygon, colour or position.
 
 First fixed on `release/0.1.1` (commit `9c93cf5`); this entry and the fix are backported to `main` unchanged. When the project moves to Godot 4.8 or later, the swap can be removed.
+
+## Gameplay scenario runner (PR #81, 2026-12-03)
+
+Why: agents were checking gameplay either with one-off test files or by watching the game with computer control, which is slow, costs screenshots and cannot be replayed exactly. A scenario is now a small JSON file that puts the real game in a known state and asserts what happens: `pwsh -File tests/run.ps1 -Scenario <id>`.
+
+How it stays honest: both random generators are seeded after the scene is ready; time only moves in exact 1/60 s ticks through `advance()` (the manual test subclass stops real-time processing, so window focus can't advance it); pokes are real Godot touch or mouse events pushed into the viewport, so they go through the same hit rules as a player's finger. Forced setups (`arm_idle`) are labelled in the trace. Each fixture can be repeated in one process and the traces must match exactly.
+
+Safety: Godot keeps settings and future saves in `user://`. Tests already ran in a temporary profile, but on macOS `user://` follows HOME rather than the variables the runner changed. `run.ps1` now moves HOME on macOS as well, and `tests/profile_guard.gd` stops the whole test run unless `user://` is inside the temporary profile.
+
+Lesson: the first run "failed" on two of my own expectations, not the game. Stage AWAKE arrives one tick after 3.0 s because repeated float additions land just under 3.0, and annoyance decays more slowly than I had guessed. The fixtures now assert the real values, which also pins the decay formula.
+
+## Local save foundation (PR #82, 2026-12-03)
+
+What: `SaveStore`, the game's first autoload, owns `user://save.json`. Features register named, versioned sections; the store reads, validates, migrates and writes them, and knows nothing about gameplay. No feature registers anything yet, so the current game never creates the file. Audio and orientation settings stay in their own `.cfg` files, untouched.
+
+Why JSON: `JSON.parse` never builds engine objects from a file, the file is readable, and validation is explicit per section.
+
+Safety model: nothing the store cannot read or does not understand is ever overwritten or deleted. Damaged files are renamed to `.unreadable`; a save from a newer game turns saving off for the session; newer and unknown sections are written back as read; a section that fails validation is kept beside the fresh one as `<name>.unreadable`. Writes go to `.tmp`, are re-read and checked, then the old file becomes `.previous` and the temp file takes its place.
+
+Lesson: a mutation check showed my planned rule ("only trust the temp file when save.json is gone") was never exercised. Thinking it through, a complete temp file can only exist after an unfinished write, so it is always the newest save; loading it first is both simpler and safer. Also, `JSON.parse_string` logs an engine error on bad input; `JSON.new().parse()` reports quietly, which matters because damaged saves are expected input.
+
+**Independent review addendum (2026-12-08, independent review):** Because `SaveStore` is an autoload, Godot executes `SaveStore._ready()` after `SceneTree._initialize()` unless the autoload node is freed before quitting. `tests/profile_guard.gd`, `tests/scenario_runner.gd`, and `tests/save_store.gd` now enforce `DTM_TEST_PROFILE` synchronously in `_initialize()` and free `root` children on refusal. In `scripts/save_store.gd`, a recovered `save.json.tmp` is immediately promoted to `save.json` during `load_save()`, `_covers()` checks `.tmp` against both `save.json` and `.previous`, pre-migration backups copy from `_loaded_from` when recovering from `.previous`, failed pre-rename writes clean up `.tmp`, and `parse_file()` enforces finite positive integer section versions.
+
+## Customization C1: attachment prototype (PR #83, 2026-12-03)
+
+What: a cosmetic attachment system with one placeholder hat, equipped only by tests and scenarios. Gameplay names an `asset_id`; `assets/customization/asset_map.json` resolves it to a texture and pivot, so approved art can replace the placeholder by editing the map and the file only.
+
+How both renderers agree: anchors are body-local points (the same space both renderers use; the eyes sit at y = -113). In the authored renderer the hat is a child of the AnimationPlayer's `Breathing` node, so it inherits every reaction transform for free. In the fallback it is drawn inside the blob's own `_draw` while the body transform is set. That placement also solves layering: a child node would draw after the parent's `_draw`, in front of the sign and box; drawing inside `_draw` puts it between the face and the props.
+
+Why placeholders can't ship: the PNG lives under `tests/`, already excluded from every export preset, and the catalog refuses non-shippable entries in release builds. The release asset gate also fails on placeholder entries.
+
+Lesson: `queue_free()` leaves a node in the tree until the frame ends, so an "unequip removes everything" check failed until the sprite was also detached immediately.
+
+## Restart scenarios (2026-12-08)
+
+What: the scenario runner can now relaunch the game. A fixture with `restart` steps is split into segments and each segment is a separate Godot process in the same temporary profile ([plan](../plans/gameplay-scenario-runner.md#restart-scenarios-2026-12-08), `play_relaunched()` and `end_process()` in `tests/scenario_runner.gd`). Two fixtures, `save_restart` and `save_recovery`, check `SaveStore` across quit, mobile background, forced stop, an interrupted write, a damaged save and a save from a newer game.
+
+Why a new process: `SaveStore` reads the file once, in `_ready()`. Calling `load_save()` again in the same process would test the reader, not a relaunch, and would miss what really happens on exit (which notifications fire, whether the timed write ran).
+
+Decisions: the parent process plays nothing for such a fixture, so its own `SaveStore` stays idle and cannot write into the profile. `save_fixture` turns saving off in the current process before installing files, otherwise the exit flush would overwrite them. Saves use a runner-only `scenario_probe` section because no game feature registers one yet; C2's `customization` section will be the first real one.
+
+Lessons: autoload names are not identifiers in a `--script` SceneTree, so the runner reaches the store as `root.get_node("SaveStore")`. A normal quit flushes twice over (close request and exit-tree), so the quit case alone cannot prove the close request; the mutation check removes both, and the `background` case (pause, then killed) is the one that isolates a single notification.
+
+## Customization C2: inventory, equipment and persistence (PR #87, 2026-12-08)
+
+What: the player's items now have a home. `items.json` defines items by stable id; `inventory.gd` holds the rules as pure functions; the `Customization` autoload joins them to the asset catalog and saves a `customization` section through `SaveStore`; the blob wears whatever is equipped and visible on launch and on every change ([plan](../plans/customization.md#c2-implementation-record-2026-12-08)). Nothing grants items yet except tests.
+
+Why three parts: item ids are what saves remember, so they must outlive any art; fit and look belong to the asset map; ownership rules should be testable without files. `inventory.gd` takes `lookup` and `available` callables, so its tests use a five-item fake catalog.
+
+Data loss: I first planned a validator that checked every entry. Then one odd count from a newer game would set the whole section aside and the player would see an empty wardrobe. The validator now checks only the containers; entries are judged when used, kept when not understood, and `grant` refuses to overwrite a count it cannot read.
+
+Export: Godot 4.7.2 already ships `.json` under `all_resources`, so this was about making it explicit and checked. The real release inspector now fails a pack whose customization JSON is missing or differs from source.
+
+Lesson: the blob reaches the autoload by path (`/root/Customization`), because the scenario runner preloads `main.tscn` before autoloads exist and a bare autoload name would stop every test script from compiling.
+
+Review fix (same PR): `Customization` called `SaveStore.set_section()` and ignored the answer. With a `customization` section from a newer game (read-only) or a save file from a newer schema (saving stopped), a grant or equip changed memory, showed on the blob and reported OK, then vanished on the next launch. Changes now happen on a copy and are kept only if the store will write them; otherwise `SAVE_REFUSED`. Note that `set_section()` alone was not enough: with a newer save file it still returns true, because that file is guarded by `saving_enabled`, so both are checked. A mutation that restored the old line failed the suite and `customization_newer_save` step 5; a partial fix checking only `set_section()` failed the newer-file cases.
+
+## C3 Wardrobe Windows continuation
+
+The first real-touch scenario found the tile center below the scroll clip. The flow container only
+reports its wrapped height after layout, so the scroll area now reacts to content minimum-size
+changes. The fixture also caught a GDScript runtime error from using a void refresh call as an
+expression. The menu now schedules that refresh explicitly and disabled controls ignore activation.
+The Windows checks exercised the stock hat, None, save refusals, actual process restarts, and the
+isolated launcher. No artwork or release changes were made. [PR #89](https://github.com/miguelxhubgitty/dont-touch-me/pull/89)
+
+## C4 room placement
+
+The room now reads the saved floor placement through Customization. It draws one test stool
+and keeps its viewport anchor independent of the blob. The existing save gate accepts or refuses
+the proposed placement before the room updates. Empty preserves an ID this build cannot show.
+The restart fixture also keeps the worn hat in place while removing furniture.
+
+The first rendered review showed the authored renderer still drew the title over the hat.
+It now uses the same title visibility check as the fallback renderer. Neither attachment
+coordinates nor movement rules changed.
+
+The visual follow-up separates the gear and speaker from the two bottom customization controls.
+The first upward Furniture panel obscured part of the blob in landscape, so its choices now sit
+side by side. The stock stool's measured artwork bounds exclude transparent padding when
+calculating its size and foot anchor. Both shadows share the original blob floor baseline.
+The developer meter remains below the controls. Review captures use the existing placeholders.
+
+C4 depth follow-up: the stool's visible artwork is about 214 px wide in the portrait
+capture and 218 px in landscape. Fit and visual draw order are item data. A test temporarily
+places the stool in front of the blob and overlaps its silhouette, then sends a real poke.
+Neither that case nor background placement introduces collision or a movement axis.
+Autonomous chair or bed activities remain in the design section for review.
+
+The annotated layout moves placement anchors out of the horizontal travel band. The upper
+zone draws behind the blob, the lower zone draws in front, and the upper center is reserved
+for a future window. The stock stool is smaller and placed in the lower zone. Tests switch
+to an upper anchor and also overlap a lower stool with the blob to exercise input through it.

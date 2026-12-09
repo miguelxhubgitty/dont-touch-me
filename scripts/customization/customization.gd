@@ -1,0 +1,132 @@
+extends Node
+## Autoload "Customization" (plans/customization.md, C2): owns the player's items and equipment
+## and their "customization" save section. It joins three independent parts:
+##   item definitions (item_catalog.gd, items.json), inventory rules (inventory.gd) and
+##   how assets look and fit (asset_catalog.gd, asset_map.json, slots.json).
+## It never touches files itself: all reading and writing goes through SaveStore, inside whatever
+## user:// the game runs with (the test runner's isolated profile in tests).
+##
+## Development tools can seed the Wardrobe and Room menus. Registering the section writes
+## nothing, so a new profile produces no save file until something is granted.
+
+signal equipment_changed(visible: Dictionary) # slot -> asset_id
+signal placement_changed
+
+const SECTION := "customization"
+const VERSION := 1
+const ItemCatalog := preload("res://scripts/customization/item_catalog.gd")
+const Inventory := preload("res://scripts/customization/inventory.gd")
+const AssetCatalog := preload("res://scripts/customization/asset_catalog.gd")
+
+var catalog = ItemCatalog.shared()
+var data: Dictionary = Inventory.default_data()
+var _store: Node
+var _lookup := func(id: String) -> Dictionary: return catalog.item(id)
+var _available := func(id: String) -> bool: return is_available(id)
+
+## Developer playtest (plans/customization.md, C3 decision 6): `-- --dtm-playtest=wardrobe` grants
+## every available wearable, only in a debug build whose user:// is inside DTM_TEST_PROFILE
+## (tests/playtest.ps1). Anywhere else the flag is ignored, so a player's save is never touched.
+const PLAYTEST_FLAG := "--dtm-playtest=wardrobe"
+
+func _ready() -> void:
+	_store = get_node_or_null("/root/SaveStore")
+	if _store != null:
+		data = _store.register(SECTION, VERSION, Inventory.default_data(), Inventory.validate)
+	var combined := "--dtm-playtest=combined" in OS.get_cmdline_user_args()
+	if PLAYTEST_FLAG in OS.get_cmdline_user_args() or combined:
+		if playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
+			for id in catalog.items:
+				if (combined or catalog.item(id).kind == "wearable") and count(id) == 0 and is_available(id):
+					grant(id)
+			print("Wardrobe playtest: placeholder items granted in the isolated profile ", OS.get_user_data_dir())
+		else:
+			push_warning("Ignoring %s: it needs a debug build and an isolated profile (tests/playtest.ps1)" % PLAYTEST_FLAG)
+
+static func playtest_allowed(debug_build: bool, profile: String, user_dir: String) -> bool:
+	profile = profile.replace("\\", "/").trim_suffix("/")
+	return debug_build and profile != "" and user_dir.replace("\\", "/").to_lower().begins_with(profile.to_lower() + "/")
+
+## True when changes can be kept (see _change). Read-only.
+func can_change() -> bool:
+	return _store != null and _store.can_write(SECTION)
+
+func display_name(id: String) -> String:
+	return catalog.display_name(id)
+
+## Rows for the wardrobe panel: [{slot, items: [ids sorted by name], worn: id or ""}], in slot order,
+## only slots with an owned, available wearable. Unknown and unavailable items stay in the save, unlisted.
+func wardrobe() -> Array:
+	var worn := Inventory.visible_equipment(data, _lookup, _available)
+	var rows := []
+	for slot in AssetCatalog.slots():
+		var ids := []
+		for id in data.owned:
+			var item: Dictionary = catalog.item(id) if typeof(id) == TYPE_STRING else {}
+			if not item.is_empty() and item.kind == "wearable" and item.slot == slot and count(id) > 0 and is_available(id):
+				ids.append(id)
+		if not ids.is_empty():
+			ids.sort_custom(func(a, b): return display_name(a).naturalnocasecmp_to(display_name(b)) < 0)
+			rows.append({"slot": slot, "items": ids, "worn": worn.get(slot, "")})
+	return rows
+
+## An item is usable in this build when its slot exists and its asset resolves for that slot
+## (placeholders resolve only in debug builds).
+func is_available(id: String) -> bool:
+	var item: Dictionary = catalog.item(id)
+	if item.is_empty():
+		return false
+	var asset := AssetCatalog.resolve(item.asset_id)
+	if item.kind == "furniture":
+		return item.slot == Inventory.FLOOR_LEFT and not asset.is_empty() and asset.fit.slot == item.slot and (
+			asset.shippable or playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()))
+	if AssetCatalog.slot(item.slot).is_empty():
+		return false
+	return not asset.is_empty() and asset.fit.slot in ["", item.slot]
+
+func furniture_options() -> Array:
+	return data.owned.keys().filter(func(id): return id is String and count(id) > 0 and catalog.item(id).get("kind") == "furniture" and is_available(id))
+
+func visible_placement() -> String:
+	return Inventory.visible_placement(data, _lookup, _available)
+
+func place_furniture(id: String) -> Inventory.Result:
+	if id == visible_placement():
+		return Inventory.Result.OK
+	return _change(func(draft): return Inventory.place(draft, Inventory.FLOOR_LEFT, id, _lookup, _available), true)
+
+func grant(id: String, amount := 1) -> Inventory.Result:
+	return _change(func(draft): return Inventory.grant(draft, id, amount, _lookup))
+
+func equip(id: String) -> Inventory.Result:
+	return _change(func(draft): return Inventory.equip(draft, id, _lookup, _available))
+
+func unequip(slot: String) -> Inventory.Result:
+	return _change(func(draft): return Inventory.unequip(draft, slot))
+
+func count(id: String) -> int:
+	return Inventory.count(data, id)
+
+## slot -> asset_id for what the blob should wear now.
+func visible() -> Dictionary:
+	var shown := {}
+	var ids := Inventory.visible_equipment(data, _lookup, _available)
+	for slot in ids:
+		shown[slot] = catalog.item(ids[slot]).asset_id
+	return shown
+
+## Applies a change to a copy and keeps it only if SaveStore accepts it for writing, so a change
+## that would be lost on the next launch is refused (SAVE_REFUSED) rather than reported as done.
+## A grant can make an equipped item visible again, so every kept change announces the equipment.
+func _change(operation: Callable, room_only := false) -> Inventory.Result:
+	var draft := data.duplicate(true)
+	var result: Inventory.Result = operation.call(draft)
+	if result != Inventory.Result.OK:
+		return result
+	if _store == null or not _store.saving_enabled or not _store.set_section(SECTION, draft):
+		return Inventory.Result.SAVE_REFUSED
+	data = draft
+	if not room_only:
+		equipment_changed.emit(visible())
+	placement_changed.emit()
+	return result

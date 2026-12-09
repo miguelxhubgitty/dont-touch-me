@@ -1,6 +1,11 @@
 extends Node2D
 ## One clock owns every pose. No asynchronous reactions or overlapping tweens.
 const AudioManager = preload("res://scripts/audio_manager.gd")
+const WardrobeMenu = preload("res://scripts/customization/wardrobe_menu.gd")
+const RoomFloor = preload("res://scripts/room_floor.gd")
+const DeveloperAnnoyanceMeter = preload("res://scripts/developer_annoyance_meter.gd")
+const CustomizationHooks = preload("res://scripts/customization/customization.gd")
+const Attachments = preload("res://scripts/customization/attachments.gd")
 
 enum Reaction { NONE, BLINK, SIDE_EYE, SQUISH, IRRITATED, DONT, SERIOUSLY,
 	SLIDE, JUMP, SHAKE, FLATTEN, TURN, STOP, SIGN, BOX, RUN, WAKE, RECOIL, PUFFER_HUFF }
@@ -113,9 +118,12 @@ var bubble := ""
 var bubble_alpha := 0.0
 var touch_flash := 0.0
 var intro_alpha := 1.0
+var customization_settings: Button
 var last_size := Vector2.ZERO
 var font: Font
 var audio_manager: Node
+## Cosmetic attachments (plans/customization.md); null until something is equipped.
+var attachments = null
 
 func _ready() -> void:
 	free_jump_enabled = free_jump_enabled or "--free-jump" in OS.get_cmdline_user_args()
@@ -126,12 +134,20 @@ func _ready() -> void:
 	audio_manager.name = "BlobAudio"
 	add_child(audio_manager)
 	_reset_special_idle()
+	_connect_customization()
 	var sound_button := get_node_or_null("SoundHUD/SoundButton")
 	if sound_button != null:
 		sound_button.initialize(audio_manager)
 	var volume_button := get_node_or_null("SoundHUD/VolumeButton")
 	if volume_button != null:
 		volume_button.initialize()
+		_add_wardrobe(volume_button)
+	if "--dtm-annoyance-meter" in OS.get_cmdline_user_args() and CustomizationHooks.playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
+		var hud := get_node_or_null("SoundHUD")
+		if hud != null:
+			var meter := DeveloperAnnoyanceMeter.new()
+			meter.read_annoyance = func(): return annoyance
+			hud.add_child(meter)
 	# On the initial launch only; respected by the saved mute preference.
 	audio_manager.play_event("user.game_start")
 
@@ -144,7 +160,7 @@ func _resize() -> void:
 		audio_manager.cancel_reaction()
 	# A resize cancels the current motion cleanly, including offscreen escape.
 	jump_returning = false
-	anchor = Vector2(size.x * 0.5, size.y * 0.58)
+	anchor = Vector2(size.x * 0.5, RoomFloor.baseline(size.y))
 	origin = anchor
 	destination = anchor
 	reaction = Reaction.NONE
@@ -744,6 +760,59 @@ func _update_pose() -> void:
 			body_scale += Vector2(-0.12, 0.24) * envelope
 			eye_open = 1.35 if t < 0.55 else 0.4
 
+## Equips a cosmetic item by asset_id (see assets/customization/asset_map.json). Test fixtures and
+## scenarios only, for now; there is no player-facing wardrobe yet.
+func equip_attachment(slot: String, asset_id: String) -> bool:
+	if attachments == null:
+		attachments = Attachments.new(self)
+	var ok: bool = attachments.equip(slot, asset_id)
+	if attachments.equipped.is_empty():
+		attachments = null
+	return ok
+
+## Wears what the player has equipped (plans/customization.md, C2), now and whenever it changes.
+## Reached by path: autoload names are not identifiers when a test preloads this scene.
+func _connect_customization() -> void:
+	var customization := get_node_or_null("/root/Customization")
+	if customization == null:
+		return
+	customization.equipment_changed.connect(_apply_equipment)
+	_apply_equipment(customization.visible())
+
+## The Wardrobe entry of the Settings panel (plans/customization.md, C3).
+func _add_wardrobe(settings_button) -> void:
+	var customization := get_node_or_null("/root/Customization")
+	if customization == null or not settings_button.has_method("add_menu"):
+		return
+	var menu := WardrobeMenu.new()
+	menu.setup(customization, settings_button)
+	settings_button.add_menu("Wardrobe", menu, menu.has_items)
+	customization.placement_changed.connect(settings_button.refresh_customization_entries)
+	customization_settings = settings_button
+	settings_button.panel.visibility_changed.connect(queue_redraw)
+
+func _show_intro() -> bool:
+	var customization_open: bool = customization_settings != null and customization_settings.panel.visible and customization_settings.panel_anchor != customization_settings
+	return intro_alpha > 0.0 and attachments == null and not customization_open
+
+## visible: slot -> asset_id. Leaves slots alone that already show the right asset.
+func _apply_equipment(visible: Dictionary) -> void:
+	for slot in Attachments.AssetCatalog.slots():
+		var current = attachments.equipped[slot].asset_id if attachments != null and attachments.equipped.has(slot) else ""
+		var wanted: String = visible.get(slot, "")
+		if wanted == current:
+			continue
+		if wanted == "":
+			unequip_attachment(slot)
+		else:
+			equip_attachment(slot, wanted)
+
+func unequip_attachment(slot: String) -> void:
+	if attachments != null:
+		attachments.unequip(slot)
+		if attachments.equipped.is_empty():
+			attachments = null
+
 func _puffer_spike(outline: PackedVector2Array, index: int) -> PackedVector2Array:
 	var count := outline.size()
 	var root_point := outline[index]
@@ -806,13 +875,15 @@ func _draw() -> void:
 	if font == null:
 		return
 	# Restrained editorial title fades away after the first interaction.
-	if intro_alpha > 0.0:
+	if _show_intro():
 		_text_center("a little personal space, please.", Vector2(last_size.x * 0.5, last_size.y * 0.25), 23, Color(MUTED, intro_alpha))
 		_text_center("Don't Touch Me", Vector2(last_size.x * 0.5, last_size.y * 0.25 - 42), 40, Color(INK, intro_alpha))
 		_text_center("(especially the little one)", Vector2(last_size.x * 0.5, last_size.y * 0.84), 19, Color(MUTED, intro_alpha * 0.8))
 	var height := maxf(0.0, anchor.y - body_position.y)
-	_ellipse(Vector2(body_position.x, anchor.y + 5), Vector2(111.0 - minf(height * 0.2, 45), 13), Color(0.35, 0.31, 0.24, 0.075))
+	_ellipse(Vector2(body_position.x, anchor.y + RoomFloor.SHADOW_DROP), Vector2(111.0 - minf(height * 0.2, 45), 13), RoomFloor.SHADOW_COLOR)
 	draw_set_transform(body_position, body_angle, _fallback_body_scale())
+	if attachments != null:
+		attachments.draw_fallback(self, true)
 	var outline := _silhouette()
 	if spike_extension > 0.0:
 		_draw_puffer_spikes(outline)
@@ -840,6 +911,8 @@ func _draw() -> void:
 	if touch_flash > 0.0:
 		for side in [-1.0, 1.0]:
 			draw_line(Vector2(side * 136, -143), Vector2(side * (136 + 13 * touch_flash), -151), Color(MUTED, touch_flash), 3.0, true)
+	if attachments != null:
+		attachments.draw_fallback(self, false)
 	draw_set_transform(Vector2.ZERO)
 	if sign_amount > 0.0:
 		_draw_sign()

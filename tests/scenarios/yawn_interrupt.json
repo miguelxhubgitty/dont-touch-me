@@ -1,0 +1,23 @@
+{
+  "id": "yawn_interrupt",
+  "version": 1,
+  "description": "A miss during Yawn leaves it running; a poke interrupts it and starts a reaction",
+  "groups": ["pilot", "fast"],
+  "seeds": {"rng": 9, "idle_rng": 9},
+  "steps": [
+    {"arm_idle": "YAWN", "at": 9.9},
+    {"until": [["special_idle", "==", "YAWN"]], "max_ticks": 700},
+    {"assert": [["stage", "==", "SLEEPY"], ["reaction_active", "==", false]]},
+    {"ticks": 30},
+    {"capture": "mid_yawn"},
+    {"poke": "miss"},
+    {"ticks": 1},
+    {"assert": [["special_idle", "==", "YAWN"], ["streak", "==", 0]]},
+    {"poke": "body_center"},
+    {"ticks": 1},
+    {"assert": [["special_idle", "==", "NONE"], ["reaction_active", "==", true], ["streak", "==", 1], ["idle_time", "<", 0.05]]},
+    {"capture": "after_poke"},
+    {"until": [["reaction_active", "==", false]], "max_ticks": 600},
+    {"assert": [["special_idle", "==", "NONE"], ["asleep", "==", false]]}
+  ]
+}

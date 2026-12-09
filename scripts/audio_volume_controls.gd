@@ -28,9 +28,15 @@ var settings_menu: VBoxContainer
 var volume_menu: VBoxContainer
 var orientation_menu: VBoxContainer
 var orientation_options := ButtonGroup.new()
+var panel_anchor: Button
 
 func initialize() -> void:
 	settings.load(settings_path)
+	text = ""
+	icon = preload("res://assets/ui/settings-gear.svg")
+	icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tooltip_text = "Settings"
+	panel_anchor = self
 	pressed.connect(_toggle_panel)
 	gui_input.connect(_menu_input.bind(self, _toggle_panel))
 	panel = PanelContainer.new()
@@ -88,10 +94,44 @@ func _add_menu_button(menu: VBoxContainer, title: String, action: Callable) -> B
 	var button := Button.new()
 	button.text = title
 	button.custom_minimum_size.y = 45
-	button.pressed.connect(action)
-	button.gui_input.connect(_menu_input.bind(button, action))
+	connect_menu_button(button, action)
 	menu.add_child(button)
 	return button
+
+## Mouse, keyboard and touch activation as for the panel's own buttons (touch: on release inside).
+func connect_menu_button(button: BaseButton, action: Callable) -> void:
+	button.pressed.connect(action)
+	button.gui_input.connect(_menu_input.bind(button, action))
+
+var extra_entries: Array = [] # [[Customization button, visible_when: Callable]]
+
+## Registers a separate bottom HUD control and a panel that opens above it.
+func add_menu(title: String, menu: VBoxContainer, visible_when: Callable) -> Button:
+	panel.add_child(menu)
+	menu.hide()
+	_add_menu_button(menu, "Back", func(): panel.hide())
+	var entry := Button.new()
+	entry.text = title
+	entry.custom_minimum_size = Vector2(108, 45)
+	get_parent().customization_bar.add_child(entry)
+	connect_menu_button(entry, _toggle_customization.bind(entry, menu))
+	extra_entries.append([entry, visible_when])
+	entry.visible = visible_when.call()
+	get_parent().request_layout()
+	return entry
+
+func refresh_customization_entries() -> void:
+	for extra in extra_entries:
+		extra[0].visible = extra[1].call()
+	if panel_anchor != self and not panel_anchor.visible:
+		panel.hide()
+	get_parent().request_layout()
+
+func _toggle_customization(entry: Button, menu: VBoxContainer) -> void:
+	var should_open := not panel.visible or panel_anchor != entry
+	panel_anchor = entry
+	_show_menu(menu)
+	panel.visible = should_open
 
 func _show_menu(menu: VBoxContainer) -> void:
 	_finish_touch()
@@ -99,6 +139,7 @@ func _show_menu(menu: VBoxContainer) -> void:
 		child.visible = child == menu
 	panel.reset_size()
 	panel.reset_size.call_deferred()
+	get_parent().request_layout()
 
 func _supports_manual_orientation() -> bool:
 	return OS.has_feature("android") or (OS.has_feature("ios") and OS.has_feature("manual_ios_orientation"))
@@ -114,19 +155,23 @@ func _request_orientation(orientation: DisplayServer.ScreenOrientation) -> void:
 	DisplayServer.screen_set_orientation(orientation)
 
 func _toggle_panel() -> void:
-	if not panel.visible:
+	var should_open := not panel.visible or panel_anchor != self
+	panel_anchor = self
+	if should_open:
 		_show_menu(settings_menu)
-	panel.visible = not panel.visible
+	panel.visible = should_open
 
 func _menu_input(event: InputEvent, button: Button, action: Callable) -> void:
 	_consume_touch(event, button)
 	if not event is InputEventScreenTouch or event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event.pressed and not event.canceled and menu_touch_button == null:
+		if button.disabled:
+			return
 		menu_touch_button = button
 		menu_touch_index = event.index
 	elif event.index == menu_touch_index and (event.canceled or not event.pressed):
-		var activate: bool = menu_touch_button == button and not event.canceled and Rect2(Vector2.ZERO, button.size).has_point(event.position)
+		var activate: bool = menu_touch_button == button and not button.disabled and not event.canceled and Rect2(Vector2.ZERO, button.size).has_point(event.position)
 		menu_touch_button = null
 		menu_touch_index = -1
 		if activate:

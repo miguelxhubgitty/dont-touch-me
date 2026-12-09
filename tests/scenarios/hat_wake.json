@@ -1,0 +1,24 @@
+{
+  "id": "hat_wake",
+  "version": 1,
+  "description": "Placeholder hat stays on through natural play: pokes, sleep and wake (customization C1)",
+  "groups": ["customization"],
+  "seeds": {"rng": 9, "idle_rng": 9},
+  "steps": [
+    {"equip": "wear-hat-demo", "slot": "head"},
+    {"assert": [["attachments", "has", "head"]]},
+    {"ticks": 30},
+    {"capture": "rest"},
+    {"poke": "body_center"},
+    {"ticks": 9},
+    {"capture": "reaction"},
+    {"until": [["stage", "==", "ASLEEP"]], "max_ticks": 1500},
+    {"capture": "asleep"},
+    {"poke": "body_center"},
+    {"ticks": 18},
+    {"assert": [["reaction", "==", "WAKE"], ["attachments", "has", "head"]]},
+    {"capture": "wake"},
+    {"unequip": "head"},
+    {"assert": [["attachments", "==", []]]}
+  ]
+}

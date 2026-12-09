@@ -1,0 +1,32 @@
+{
+  "id": "room_placement",
+  "version": 1,
+  "description": "Stock stool and hat coexist, persist across restarts, and can be removed independently",
+  "groups": ["fast", "room"],
+  "seeds": {"rng": 9, "idle_rng": 9},
+  "steps": [
+    {"own": "hat-stock-demo"},
+    {"own": "stool-stock-demo"},
+    {"settings": "open"},
+    {"settings": "room"},
+    {"assert": [["intro_visible", "==", false]]},
+    {"wear": "hat-stock-demo"},
+    {"room_tap": "stool-stock-demo"},
+    {"assert": [["placed", "==", {"floor_left": "stool-stock-demo"}], ["room_fits", "==", true], ["room_order", "==", 1], ["attachments", "==", ["head"]], ["annoyance", "==", 0]]},
+    {"capture": "portrait"},
+    {"restart": "quit"},
+    {"viewport": [1280, 720]},
+    {"settings": "open"},
+    {"settings": "room"},
+    {"assert": [["placed", "==", {"floor_left": "stool-stock-demo"}], ["room_fits", "==", true], ["room_order", "==", 1], ["attachments", "==", ["head"]]]},
+    {"capture": "landscape"},
+    {"settings": "back"},
+    {"poke": "body_center"},
+    {"assert": [["reaction_active", "==", true], ["streak", "==", 1], ["annoyance", ">", 0]]},
+    {"settings": "room"},
+    {"room_tap": ""},
+    {"assert": [["placed", "==", {}], ["attachments", "==", ["head"]], ["streak", "==", 1]]},
+    {"restart": "quit"},
+    {"assert": [["placed", "==", {}], ["attachments", "==", ["head"]], ["owned", "==", {"stool-stock-demo": 1, "hat-stock-demo": 1}]]}
+  ]
+}

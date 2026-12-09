@@ -15,12 +15,25 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 ## Recent integrations and review queue
 
+- [C4 furniture placement](https://github.com/miguelxhubgitty/dont-touch-me/pull/91) awaits visual
+  approval. The bottom Furniture menu places the stock stool in a lower foreground slot and uses
+  the existing inventory and SaveStore. The room also supports upper background placement. Both
+  zones keep anchors outside the blob's travel band. Upper-center space is reserved for a future
+  window. Furniture draw order is visual only. There is still no unlock source.
+
+- C3 Wardrobe is in review on [PR #89](https://github.com/miguelxhubgitty/dont-touch-me/pull/89).
+  The isolated Windows developer launcher grants the stock hat for review. Normal play still has
+  no wardrobe unlock source.
+
 Verified from GitHub on November 28, 2026; `main` last changed November 24. Check live PR status again before taking action.
 
 - [#51–52](https://github.com/miguelxhubgitty/dont-touch-me/pull/52) integrated desktop/mobile orientation and the Settings layout, including saved orientation selections and volume controls. [#56](https://github.com/miguelxhubgitty/dont-touch-me/pull/56) integrated the iOS production preset, iOS Privacy Policy button and transparent launch screen.
 - [#59](https://github.com/miguelxhubgitty/dont-touch-me/pull/59) and follow-ups addressed audio-test teardown; [#63](https://github.com/miguelxhubgitty/dont-touch-me/pull/63) tightened iOS/Android Privacy Policy touch handling; [#64](https://github.com/miguelxhubgitty/dont-touch-me/pull/64) added tiered CI checks.
 - [#65](https://github.com/miguelxhubgitty/dont-touch-me/pull/65) and [#66](https://github.com/miguelxhubgitty/dont-touch-me/pull/66) protect movement continuity and contact sounds. [#69](https://github.com/miguelxhubgitty/dont-touch-me/pull/69) fixed Web rendering warnings, and [#73](https://github.com/miguelxhubgitty/dont-touch-me/pull/73) fixed the Web audio-bus order. Automated CI cannot prove audible Web output; verify in a real browser at the applicable release gate.
 - [#70](https://github.com/miguelxhubgitty/dont-touch-me/pull/70) strengthened release package provenance, [#76](https://github.com/miguelxhubgitty/dont-touch-me/pull/76) forbids publishing debug APKs on GitHub Releases, [#75](https://github.com/miguelxhubgitty/dont-touch-me/pull/75) cleans up successful workflow fixtures, and [#74](https://github.com/miguelxhubgitty/dont-touch-me/pull/74) slimmed permanent agent instructions.
+- Merged 2026-12-08 (`3e8d797`): [#81](https://github.com/miguelxhubgitty/dont-touch-me/pull/81) deterministic gameplay scenario runner with a run-wide test-profile guard, [#82](https://github.com/miguelxhubgitty/dont-touch-me/pull/82) local save system foundation (`SaveStore`; no feature registers a section yet, so the game still creates no save file), [#83](https://github.com/miguelxhubgitty/dont-touch-me/pull/83) customization C1 attachment prototype (placeholder hat, test-only). Nothing player-visible changed.
+- Merged 2026-12-08 ([#86](https://github.com/miguelxhubgitty/dont-touch-me/pull/86), `01928a1`): scenario `restart` and `save_fixture` steps, which check saved data across real relaunches (each segment is its own Godot process in the isolated test profile). Web (IndexedDB) and mobile persistence remain manual release checks.
+- In review ([#87](https://github.com/miguelxhubgitty/dont-touch-me/pull/87)): customization C2, item catalog, inventory and equipment rules, the `Customization` autoload and its `customization` save section, plus explicit export and pack checks for `assets/customization/*.json`. No wardrobe UI or unlocks, so nothing player-visible yet.
 - Release preparation remains separate from development `main`: [#67](https://github.com/miguelxhubgitty/dont-touch-me/pull/67) documented the 0.1.1 plan; [#68](https://github.com/miguelxhubgitty/dont-touch-me/pull/68) is an open **do-not-merge** release branch; [#77](https://github.com/miguelxhubgitty/dont-touch-me/pull/77) is an open audio-polish checklist. Their presence does not establish a shipped release.
 
 The global Codex instructions carry the multiples-of-nine preference for flexible design values. Existing specifications, measurements, IDs and engine versions take precedence; merged [#28](https://github.com/miguelxhubgitty/dont-touch-me/pull/28) established the repository copy.
