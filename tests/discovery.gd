@@ -42,6 +42,8 @@ func run() -> void:
 	actor.set_process(false)
 	actor.rng.seed = 9
 	actor.idle_rng.seed = 18
+	if actor.spatial != null:
+		actor.spatial.wander_rng.seed = 18
 	book = actor.discovery
 	await layout()
 	if mode == "ordinary":

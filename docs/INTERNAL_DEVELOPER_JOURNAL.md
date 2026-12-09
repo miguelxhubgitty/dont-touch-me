@@ -685,3 +685,5 @@ Each committed placement has an ID distinct from the furniture catalog entry and
 The room controller reports accepted input and Humming completion before clearing the pose. The handbook reads the shared simulation clock. Muted audio, the renderer selection and the developer controls play no part in awarding a discovery. The existing idle selection consumes a request only when Humming is eligible.
 
 The reward path stages the Sleeping receipt and the inventory together under the native profile lock. SaveStore publishes both sections after promoting the envelope. A repeat reads the existing receipt, and a pre-owned Nightcap keeps its count. The [playtest](../plans/t02-discovery.md) describes how to exercise the loop.
+
+The owner’s first launch found a cache with missing imports. Missing speaker and gear SVG imports prevented the HUD scripts from loading, so the Handbook never registered. The launcher now runs an incremental import on every launch, and the regression fixture exercises the discovery flag with a pre-existing cache missing its SVG import. The rendered Windows startup showed the Handbook button and opened its menu in portrait and landscape.

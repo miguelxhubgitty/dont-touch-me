@@ -69,9 +69,12 @@ foreach ($name in @('APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME
     [Environment]::SetEnvironmentVariable($name, $profileDir, 'Process')
 }
 if ($IsMacOS) { $env:HOME = $profileDir }
-if (-not (Test-Path -LiteralPath (Join-Path $root '.godot'))) {
-    & $Godot --headless --path $root --editor --import --quit | Out-Null
-    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+# The cache directory can survive a branch change or import-sidecar cleanup.
+Write-Host 'Checking Godot resource imports…'
+$importLog = & $Godot --headless --path $root --editor --import --quit 2>&1
+if ($LASTEXITCODE -ne 0 -or $importLog -match '^\s*(SCRIPT ERROR|ERROR):') {
+    $importLog | ForEach-Object { Write-Host $_ }
+    throw 'Godot resource import failed. The playtest did not start.'
 }
 & $Godot @arguments
 exit $LASTEXITCODE

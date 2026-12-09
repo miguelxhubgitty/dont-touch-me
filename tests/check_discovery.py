@@ -4,11 +4,53 @@ import argparse
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE_VARS = ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "DTM_TEST_PROFILE")
+
+
+def check_launcher(godot, fixture):
+    # An existing project cache may lack imports after branch changes or sidecar cleanup.
+    (fixture / ".godot").mkdir(parents=True)
+    (fixture / "tests").mkdir()
+    shutil.copyfile(ROOT / "tests/playtest.ps1", fixture / "tests/playtest.ps1")
+    (fixture / "project.godot").write_text('''config_version=5
+[application]
+config/name="Launcher regression"
+run/main_scene="res://startup.tscn"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+''', encoding="utf-8")
+    (fixture / "startup.tscn").write_text('''[gd_scene format=3]
+[ext_resource type="Script" path="res://startup.gd" id="1"]
+[node name="Startup" type="Node"]
+script = ExtResource("1")
+''', encoding="utf-8")
+    (fixture / "startup.gd").write_text('''extends Node
+const ICON = preload("res://icon.svg")
+func _ready() -> void:
+	assert(ICON.get_width() == 8 and "--dtm-playtest=discovery" in OS.get_cmdline_user_args())
+	print("LAUNCHER_IMPORTED_AND_FORWARDED_DISCOVERY")
+''', encoding="utf-8")
+    (fixture / "icon.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>', encoding="utf-8")
+    # Headless CI uses the real executable through a small shell wrapper.
+    env = {**os.environ, "DTM_LAUNCHER_TEST_GODOT": godot}
+    shim = fixture / ("headless.cmd" if os.name == "nt" else "headless")
+    shim.write_text('@"%DTM_LAUNCHER_TEST_GODOT%" --headless %*\n' if os.name == "nt" else
+                    '#!/bin/sh\nexec "$DTM_LAUNCHER_TEST_GODOT" --headless "$@"\n', encoding="utf-8")
+    if os.name != "nt":
+        shim.chmod(0o700)
+    result = subprocess.run(
+        ["pwsh", "-NoProfile", "-File", str(fixture / "tests/playtest.ps1"), "-Feature", "discovery",
+         "-Fresh", "-Godot", str(shim), "-QuitAfterFrames", "9"],
+        env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=45,
+    )
+    if result.returncode or "LAUNCHER_IMPORTED_AND_FORWARDED_DISCOVERY" not in result.stdout:
+        raise AssertionError(f"launch with missing imports failed\n{result.stdout}\n{result.stderr}")
+    print("PASS: playtest launcher completes missing imports and forwards the discovery flag")
 
 
 def run(godot, profile, mode, *flags):
@@ -25,6 +67,7 @@ def run(godot, profile, mode, *flags):
 
 
 def verify(godot, profiles):
+    check_launcher(godot, profiles / "launcher")
     flag = "--dtm-playtest=discovery"
     visit = profiles / "first-visit"
     run(godot, visit, "first", flag)
