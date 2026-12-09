@@ -360,6 +360,8 @@ func _update_special_idle() -> void:
 			_schedule_next_idle(latest)
 	elif latest != idle_stage and latest != IdleStage.AWAKE:
 		_update_pose() # Sample the outgoing base pose with current head/body transforms.
+	if latest == IdleStage.ASLEEP and not asleep and spatial != null and spatial.activity.defer_sleep(self, spatial):
+		return
 	if latest != idle_stage:
 		# Settling and awake share the same resting pose and breathing phase.
 		if latest != IdleStage.AWAKE:
@@ -940,10 +942,10 @@ func _draw_intro(canvas: CanvasItem) -> void:
 		_text_center("Don't Touch Me", Vector2(last_size.x * 0.5, last_size.y * 0.25 - 42), 40, Color(INK, intro_alpha), canvas)
 		_text_center("(especially the little one)", Vector2(last_size.x * 0.5, last_size.y * 0.84), 19, Color(MUTED, intro_alpha * 0.8), canvas)
 
-func _draw_ground_shadow(canvas: CanvasItem, extra_height := 0.0) -> void:
+func _draw_ground_shadow(canvas: CanvasItem, extra_height := 0.0, ground_offset := Vector2.ZERO) -> void:
 	var height := maxf(0.0, anchor.y - body_position.y + extra_height)
 	var factor := scale.x if spatial != null else 1.0
-	_ellipse(Vector2(body_position.x, anchor.y + RoomFloor.SHADOW_DROP), Vector2(111.0 - minf(height * 0.2, 45), 13) * factor, RoomFloor.SHADOW_COLOR, canvas)
+	_ellipse(Vector2(body_position.x, anchor.y + RoomFloor.SHADOW_DROP) + ground_offset, Vector2(111.0 - minf(height * 0.2, 45), 13) * factor, RoomFloor.SHADOW_COLOR, canvas)
 
 func _draw() -> void:
 	if font == null:

@@ -12,6 +12,21 @@
     "lower": {"ground_fraction": 0.72, "depth_sign": 1}
   },
   "items": {
+    "bed-demo": {
+      "placement": {"zone": "lower", "lateral_fraction": 0.5},
+      "scale": 1.395,
+      "max_viewport_width_fraction": 0.54,
+      "ground_anchor": [128, 134],
+      "approach_anchor": [0, 81],
+      "art_bounds": [4, 34, 249, 103],
+      "render_order": 1,
+      "shadow_width_fraction": 0.45,
+      "shadow_depth_fraction": 0.045,
+      "sleep": {
+        "mattress_contact": [128, 71],
+        "mattress_depth": 0
+      }
+    },
     "stool-stock-demo": {
       "placement": {"zone": "lower", "lateral_fraction": 0.18},
       "scale": 1.395,

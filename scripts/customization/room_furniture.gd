@@ -84,11 +84,33 @@ func spatial_approach() -> Dictionary:
 	var ground := SpatialMovement.ground_from_view(sprite.position, get_viewport_rect().size)
 	return {"id": customization.visible_placement(), "point": ground + Vector2(offset[0], offset[1])}
 
+func sleep_target(movement: SpatialMovement) -> Dictionary:
+	if not item_layout.has("sleep"):
+		return {}
+	var target := spatial_approach()
+	if target.is_empty():
+		return {}
+	var size := get_viewport_rect().size
+	var data: Dictionary = item_layout.sleep
+	var contact: Array = data.mattress_contact
+	var footprint: Array = item_layout.ground_anchor
+	var bed := SpatialMovement.ground_from_view(sprite.position, size)
+	var mattress_depth := bed.y + float(data.mattress_depth)
+	# Resolve the visual contact with the same cap and depth scale as the sprite.
+	var width_cap := size.x * float(item_layout.max_viewport_width_fraction) / sprite.region_rect.size.x
+	var art_scale := minf(float(item_layout.scale), width_cap / spatial_max_scale) * movement.room_scale(bed.y, size)
+	var contact_view := sprite.position + Vector2(contact[0] - footprint[0], contact[1] - footprint[1]) * art_scale
+	var mattress := Vector2(SpatialMovement.ground_from_view(contact_view, size).x, mattress_depth)
+	var ground_view := SpatialMovement.project_ground(mattress, size)
+	target.mattress = mattress
+	target.height = (ground_view.y - contact_view.y) / movement.room_scale(mattress_depth, size)
+	return target if target.height > 0.0 else {}
+
 func set_spatial_projection(max_scale: float) -> void:
 	spatial_max_scale = max_scale
 	_position_sprite()
 
-func sync_spatial_display(actor_ground_row: float, movement: SpatialMovement) -> void:
+func sync_spatial_display(actor_ground_row: float, movement: SpatialMovement, occupant_id := "") -> void:
 	if sprite.texture == null:
 		return
 	var size := get_viewport_rect().size
@@ -100,6 +122,8 @@ func sync_spatial_display(actor_ground_row: float, movement: SpatialMovement) ->
 	var order := clampi(int(item_layout.render_order), 1, 64)
 	# At an equal ground row the item's configured order breaks the tie.
 	sprite.z_index = order + 2 if sprite.position.y >= actor_ground_row else order - 67
+	if not occupant_id.is_empty() and occupant_id == customization.visible_placement():
+		sprite.z_index = -2
 	z_index = sprite.z_index - 1
 
 func _draw() -> void:

@@ -2,6 +2,19 @@
   "version": 1,
   "notes": "Runtime asset catalog (adobe-production two-track contract). Gameplay refers to asset_id only. Placeholders (shippable: false) live under tests/, which every export preset excludes, and the game refuses them outside debug builds. Swap to approved originals by changing an entry and its file only. Each wearable has a fit: slot, mode (rigid follows position and tilt only; deform also follows squash and stretch; default rigid), offset (px), scale and rotation_degrees, applied around its pivot.",
   "assets": {
+    "prop-bed-demo": {
+      "active_path": "tests/assets/customization/prop-bed-demo-placeholder.svg",
+      "track": "prototype",
+      "license_type": "placeholder",
+      "shippable": false,
+      "status": "prototype",
+      "family": "furniture",
+      "dimensions": [256, 150],
+      "pivot": [128, 134],
+      "sha256": "3490c222a2d383b84bf5099038d99aeb44f88570f714d454b058d8aa820f4084",
+      "source_origin": "Project geometry placeholder for sleep activity review",
+      "fit": {"slot": "floor_left"}
+    },
     "prop-stool-demo": {
       "active_path": "tests/assets/customization/prop-stool-demo-placeholder.png",
       "track": "prototype",
