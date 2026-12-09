@@ -41,6 +41,9 @@ var bubble_drawer: Node2D
 var left_eye: FlatPolygon2D
 var right_eye: FlatPolygon2D
 var mouth: FlatPolygon2D
+var mouth_mid: FlatPolygon2D
+var mouth_tongue: FlatPolygon2D
+var mouth_highlight: FlatPolygon2D
 var oval_eye := PackedVector2Array()
 var eyes_morphed := false
 var turn_details: TurnDetails
@@ -82,9 +85,19 @@ func _ready() -> void:
 	right_eye = eyes.get_node("Right")
 	oval_eye = left_eye.polygon
 	mouth = FlatPolygon2D.new()
-	mouth.color = YAWN_PINK
+	mouth.color = YAWN_SHADOW
 	mouth.hide()
 	breathing.add_child(mouth)
+	mouth_mid = FlatPolygon2D.new()
+	mouth_mid.color = YAWN_CAVITY_MID
+	mouth.add_child(mouth_mid)
+	mouth_tongue = FlatPolygon2D.new()
+	mouth_tongue.color = YAWN_PINK
+	mouth.add_child(mouth_tongue)
+	mouth_highlight = FlatPolygon2D.new()
+	mouth_highlight.color = YAWN_TONGUE_HI
+	mouth_highlight.hide()
+	mouth.add_child(mouth_highlight)
 	turn_details = TurnDetails.new()
 	turn_details.actor = self
 	breathing.add_child(turn_details)
@@ -271,7 +284,14 @@ func _update_pose() -> void:
 		right_eye.scale.y = maxf(0.001, right)
 	mouth.visible = not yawn_mouth.is_empty()
 	if mouth.visible:
+		var opening := _yawn_opening_ratio(yawn_mouth)
 		mouth.polygon = yawn_mouth
+		mouth_mid.polygon = _yawn_cavity_mid_polygon(yawn_mouth, opening)
+		mouth_tongue.polygon = _yawn_tongue_polygon(yawn_mouth)
+		mouth_tongue.visible = not mouth_tongue.polygon.is_empty()
+		var hi := _yawn_highlight_polygon(opening)
+		mouth_highlight.polygon = hi
+		mouth_highlight.visible = not hi.is_empty()
 	props.visible = uses_authored_visual() and (sign_amount > 0 or box_amount > 0)
 	if props.visible:
 		props.queue_redraw()
