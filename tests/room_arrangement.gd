@@ -64,14 +64,14 @@ func run() -> void:
 	room.menu.get_child(0).pressed.emit()
 	check(room.arranging and room.arrange_panel.visible, "Arrange control opens dedicated editor")
 	room._select_item(StockBed)
-	var bed_point := Vector2(396, 922)
+	var bed_point := Vector2(396, 1038)
 	mouse(view, bed_point, true)
 	check(room.preview != null and room.candidate_valid and room.pieces.is_empty(), "valid preview does not change live room")
 	mouse(view, bed_point, false)
 	check(room.pieces.size() == 1, "mouse commits bed")
 	var bed: String = room.pieces.keys()[0]
 	room._select_item(StockStool)
-	var stool_point := Vector2(130, 972)
+	var stool_point := Vector2(130, 1025)
 	finger(view, stool_point, true)
 	var drag := InputEventScreenDrag.new()
 	drag.index = 2
@@ -80,8 +80,8 @@ func run() -> void:
 	check(room.preview != null and room.candidate_valid, "touch moves a valid preview")
 	finger(view, drag.position, false)
 	check(room.pieces.size() == 2 and room.navigation_footprints().size() == 2, "touch commits same-room stool and bed")
-	var from := Vector2(0, 0)
-	var goal := Vector2(0, 270)
+	var from := Vector2(-156, 270)
+	var goal := Vector2(181, 270)
 	var detour: PackedVector2Array = actor.spatial.navigation.route(from, goal)
 	check(detour.size() > 1, "shared grid finds a detour in the two-piece layout")
 	for waypoint in detour:
@@ -95,6 +95,12 @@ func run() -> void:
 	check(room.preview != null and not room.candidate_valid, "overlapping drop previews invalid")
 	mouse(view, bed_point - Vector2(0, 20), false)
 	check(custom.visible_room() == saved, "overlapping drop keeps saved layout")
+	for blocked: Vector2 in [Vector2(144, 889), Vector2(145, 590), Vector2(25, 1040), Vector2(360, 391), Vector2(180, 1208)]:
+		mouse(view, stool_point - Vector2(0, 20), true)
+		motion(view, blocked - Vector2(0, 20))
+		check(room.preview != null and not room.candidate_valid and room.preview.modulate.g < 0.4, "band, edge, window or HUD violation turns preview red")
+		mouse(view, blocked - Vector2(0, 20), false)
+		check(custom.visible_room() == saved, "boundary violation never commits")
 	mouse(view, stool_point - Vector2(0, 20), true)
 	motion(view, stool_point + Vector2(10, -20))
 	var store := root.get_node("SaveStore")
@@ -111,7 +117,7 @@ func run() -> void:
 	finger(view, actor_screen, true)
 	finger(view, actor_screen, false)
 	check(actor.successful_poke_streak == 0 and actor.annoyance == 0.0 and actor.reaction == 0, "arrangement absorbs mouse and touch pokes")
-	view.size = Vector2i(1280, 720)
+	view.size = Vector2i(2276, 1280)
 	await process_frame
 	actor._resize()
 	check(custom.visible_room() == saved and room.pieces.size() == 2, "orientation reprojects both placements without a save change")
@@ -125,7 +131,7 @@ func run() -> void:
 	tick(actor)
 	check(actor.spatial.activity.phase == Activity.Phase.APPROACH and actor.spatial.activity.id == bed, "sleep approach tracks a particular placement")
 	room._enter_arrange()
-	var new_bed := Vector2(432, 966)
+	var new_bed := Vector2(408, 1044)
 	move_piece(view, room, bed, new_bed)
 	room._finish_arrange()
 	tick(actor)
@@ -135,21 +141,28 @@ func run() -> void:
 		if actor.asleep:
 			break
 	check(actor.asleep and actor.spatial.activity.phase == Activity.Phase.SLEEP, "replanned approach reaches mattress")
+	check_startle(view, actor, room, bed, new_bed + Vector2(18, 0))
+	arm_sleep(actor)
+	check(wait_for_sleep(actor), "sleeps again after short move")
+	check_startle(view, actor, room, bed, Vector2(509, 1098))
+	arm_sleep(actor)
+	check(wait_for_sleep(actor), "sleeps again after long move")
+	check_startle(view, actor, room, bed, Vector2.ZERO, true)
+	actor.spatial.depth = 0.0
+	actor.set_spatial_ground(Blob.SpatialMovement.project_ground(Vector2.ZERO, actor.last_size))
+	actor._update_pose()
+	actor.spatial.sync_display(actor)
 	room._enter_arrange()
-	move_piece(view, room, bed, Vector2(499, 575))
-	room._finish_arrange()
-	var support: float = actor.spatial.activity.support
-	tick(actor)
-	check(actor.asleep and actor.spatial.activity.phase == Activity.Phase.EXIT and actor.spatial.activity.support == support, "moving occupied bed starts exit from the prior height")
-	for frame in range(60):
-		tick(actor)
-	check(actor.asleep and is_zero_approx(actor.spatial.activity.support), "occupied move keeps sleeper continuous to the floor")
-	var poke: Vector2 = actor.get_global_transform_with_canvas() * (actor.body_position + Vector2(0, -70))
-	check(actor.touch_at(poke), "wake from existing floor position")
-	for frame in range(120):
-		tick(actor)
-	room._enter_arrange()
-	move_piece(view, room, bed, new_bed)
+	room._select_item(StockBed)
+	mouse(view, new_bed, true)
+	mouse(view, new_bed, false)
+	var beds: Array = room.pieces.keys().filter(func(key): return key != stool)
+	check(beds.size() == 1, "restores the bed for entry interruption")
+	if beds.is_empty():
+		view.free()
+		await cleanup.finish(self, 1)
+		return
+	bed = beds[0]
 	room._finish_arrange()
 	actor.idle_time = Blob.SLEEP_AFTER - STEP * 0.5
 	actor.next_idle_at = Blob.SLEEP_AFTER
@@ -159,16 +172,50 @@ func run() -> void:
 			break
 	for frame in range(5):
 		tick(actor)
-	support = actor.spatial.activity.support
+	var support: float = actor.spatial.activity.support
 	check(support > 0.0 and actor.spatial.activity.phase == Activity.Phase.ENTRY, "entry is elevated before the edit")
 	room._enter_arrange()
-	move_piece(view, room, bed, Vector2(499, 575))
+	move_piece(view, room, bed, Vector2(509, 1098))
 	room._finish_arrange()
-	tick(actor)
 	check(actor.spatial.activity.phase == Activity.Phase.EXIT and actor.spatial.activity.support == support, "moving during entry settles from current height")
 	view.free()
 	await process_frame
 	await cleanup.finish(self, 1 if failures else 0)
+
+func arm_sleep(actor: Node2D) -> void:
+	actor.idle_time = Blob.SLEEP_AFTER - STEP * 0.5
+	actor.active_idle = Blob.SpecialIdle.NONE
+	actor.next_idle_at = Blob.SLEEP_AFTER
+
+func wait_for_sleep(actor: Node2D) -> bool:
+	for frame in range(216):
+		tick(actor)
+		if actor.asleep:
+			return actor.spatial.activity.phase == Activity.Phase.SLEEP
+	return false
+
+func check_startle(view: SubViewport, actor: Node2D, room: Node, bed: String, goal: Vector2, remove := false) -> void:
+	var old_floor: Vector2 = actor.spatial.ground_point(actor)
+	var before: Vector2 = actor.get_global_transform_with_canvas() * actor.body_position
+	var support: float = actor.spatial.activity.support
+	room._enter_arrange()
+	if remove:
+		room.selected = bed
+		room._remove_selected()
+	else:
+		move_piece(view, room, bed, goal)
+	var after: Vector2 = actor.get_global_transform_with_canvas() * actor.body_position
+	check(not actor.asleep and actor.spatial.activity.startled and actor.eye_open > 1.2, "occupied edit opens eyes immediately")
+	check(before.distance_to(after) < 1.0 and actor.spatial.activity.support == support, "occupied edit preserves initial pose location")
+	var peak := support
+	for frame in range(40):
+		actor._process(STEP)
+		peak = maxf(peak, actor.spatial.activity.support)
+	check(peak > support and not actor.spatial.activity.startled, "brief hop plays while Arrange is still open")
+	check(actor.spatial.ground_point(actor).is_equal_approx(old_floor) and actor.spatial.activity.offset.is_zero_approx(),
+		"settles at old landing without following edited bed")
+	check(actor.annoyance == 0.0 and actor.successful_poke_streak == 0 and actor.idle_time == 0.0, "editing wakes without simulating a poke")
+	room._finish_arrange()
 
 func move_piece(view: SubViewport, room: Node, key: String, goal: Vector2) -> void:
 	var grab := Vector2(0, -28)

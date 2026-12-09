@@ -8,6 +8,12 @@ Run `pwsh -File tests/playtest.ps1 -Feature combined -Spatial -Orientation portr
 
 The translucent preview turns green for a valid drop and red for a blocked one. Arrange pauses gameplay input and the movement clock, so mouse or touch editing cannot poke the blob. An invalid drop or refused save keeps the committed layout. WASD, Q/E, F, P, and N are still available after leaving Arrange in the isolated developer playtest.
 
+## Manual review corrections
+
+Both the projected furniture art and the full ground footprint must fit inside one placement band, clear of the screen edges, HUD and reserved window. Preview validation checks the supported orientations and the larger of perspective and orthographic art sizes. Previously saved placements that fail the stricter bounds stay in the save and can be recovered as red pieces in Arrange.
+
+Moving or removing an occupied bed wakes the blob at the commit. The eyes open immediately and the existing hop and squash components form a short startle. Only that animation advances while Arrange is open. It settles at the previous floor landing, without following the changed placement or registering a poke. Finishing Arrange lets normal autonomous behavior resume.
+
 ## Implementation
 
 The existing SaveStore customization section is version 2. A known version-1 floor-left placement becomes a stable placement record at its authored location. Other old data remains intact. An edited placement stores its item ID and normalized room anchor. Only owned units can be placed. Placement IDs are stable across moves and relaunches.

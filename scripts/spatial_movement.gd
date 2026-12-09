@@ -129,8 +129,8 @@ func bounds(viewport: Vector2) -> Rect2:
 	var near_depth := (float(rows[1]) - Floor.BASELINE_FRACTION) * ROOM_HEIGHT
 	return Rect2(-half_width, far_depth, half_width * 2.0, near_depth - far_depth)
 
-func room_scale(at_depth: float, viewport: Vector2) -> float:
-	if not perspective:
+func room_scale(at_depth: float, viewport: Vector2, measure_perspective := false) -> float:
+	if not perspective and not measure_perspective:
 		return 1.0
 	var area := bounds(viewport)
 	var limit := area.position.y if at_depth < 0.0 else area.end.y

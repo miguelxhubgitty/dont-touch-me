@@ -278,13 +278,9 @@ func exercise(customization: Node, dimensions: Vector2i, authored: bool, perspec
 	check(wait_for_phase(actor, Activity.Phase.SLEEP, 216), "replaced bed can be used in the next idle period")
 	var count: int = actor.audio_manager.trace.count("sleep.enter")
 	customization.place_furniture("")
-	tick(actor)
-	check(actor.asleep and activity.phase == Activity.Phase.EXIT, "removed bed settles its sleeper to the floor")
-	check(wait_for_phase(actor, Activity.Phase.NONE, 60) and actor.asleep, "sleeper remains asleep after settling")
+	check(not actor.asleep and activity.startled and activity.phase == Activity.Phase.EXIT, "removed bed immediately startles its sleeper")
+	check(wait_for_phase(actor, Activity.Phase.NONE, 60) and not actor.asleep, "sleeper remains awake after settling")
 	check(actor.audio_manager.trace.count("sleep.enter") == count, "removal during sleep plays no extra sleep or wake transition")
-	check(actor.touch_at(screen_origin(actor) + Vector2(0, -70) * actor.scale), "wake for approach interruption")
-	for frame in range(120):
-		tick(actor)
 	customization.place_furniture(BED)
 	motion.depth = -90.0
 	actor.set_spatial_ground(Blob.SpatialMovement.project_ground(Vector2(0, motion.depth), actor.last_size))

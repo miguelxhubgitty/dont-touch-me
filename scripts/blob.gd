@@ -241,6 +241,10 @@ func _handle_player_touch(point: Vector2) -> void:
 func _process(delta: float) -> void:
 	_resize()
 	if spatial != null and spatial.furniture.arranging:
+		if spatial.activity.startled:
+			spatial.activity.advance(self, spatial, minf(delta, 0.1), false)
+			_update_pose()
+			queue_redraw()
 		spatial.sync_display(self)
 		return
 	delta = minf(delta, 0.1)
@@ -302,6 +306,17 @@ func advance(delta: float) -> void:
 func _decay_at(time: float) -> float:
 	var after_grace := maxf(0.0, time - 3.0)
 	return 0.45 * after_grace * after_grace
+
+func wake_from_furniture_edit() -> void:
+	asleep = false
+	idle_time = 0.0
+	blink_remaining = 0.0
+	_reset_special_idle()
+	spatial.wander = SpatialMovement.Wander.WAIT
+	spatial.wander_time = -1.0
+	spatial.wander_legs = 0
+	_update_pose()
+	queue_redraw()
 
 func _stage_for(time: float) -> IdleStage:
 	if time >= SLEEP_AFTER: return IdleStage.ASLEEP
@@ -699,6 +714,12 @@ func _update_pose() -> void:
 	idle_scale_offset = Vector2.ZERO
 	idle_scale_factor = Vector2.ONE
 	if reaction == Reaction.NONE:
+		if spatial != null and spatial.activity.startled:
+			var time := spatial.activity.elapsed
+			eye_open = lerpf(1.35, 1.0, _ease(time / 0.27))
+			idle_scale_offset = Vector2(0.045, -0.063) * sin(PI * clampf((time - 0.36) / 0.18, 0.0, 1.0))
+			body_scale += idle_scale_offset
+			return
 		if spatial != null and spatial.walking:
 			body_scale = spatial.walk_shape()
 			gaze = spatial.walk_direction * Vector2(12.0, 6.0)
