@@ -23,12 +23,14 @@ param(
     [switch]$AnnoyanceMeter,
     [switch]$Spatial,
     [switch]$Perspective,
+    [switch]$Orthographic,
     [switch]$Fallback,
     [ValidateRange(0, 3600)][int]$QuitAfterFrames = 0
 )
 $ErrorActionPreference = 'Stop'
 if ($Spatial -and $Feature -ne 'combined') { throw '-Spatial requires -Feature combined.' }
-if (($Perspective -or $Fallback) -and -not $Spatial) { throw '-Perspective and -Fallback require -Spatial.' }
+if (($Perspective -or $Orthographic -or $Fallback) -and -not $Spatial) { throw '-Perspective, -Orthographic and -Fallback require -Spatial.' }
+if ($Perspective -and $Orthographic) { throw 'Choose either -Perspective or -Orthographic.' }
 $root = Split-Path -Parent $PSScriptRoot
 $base = Join-Path $root "test-output/playtest/$Feature"
 if ($Spatial) { $base = Join-Path $root 'test-output/playtest/spatial' }
@@ -46,7 +48,7 @@ if ($QuitAfterFrames) { $arguments += @('--quit-after', "$QuitAfterFrames") }
 $arguments += @('--', "--dtm-playtest=$Feature")
 if ($AnnoyanceMeter -or $Feature -eq 'combined') { $arguments += '--dtm-annoyance-meter' }
 if ($Spatial) { $arguments += '--dtm-spatial' }
-if ($Perspective) { $arguments += '--dtm-spatial-perspective' }
+if ($Orthographic) { $arguments += '--dtm-spatial-orthographic' }
 if ($Fallback) { $arguments += '--dtm-spatial-fallback' }
 
 Write-Host "Checkout: $root"

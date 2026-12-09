@@ -18,6 +18,7 @@ var room_layout: Dictionary
 var item_layout: Dictionary
 var shadow_radii := Vector2.ZERO
 var spatial_scale := 1.0
+var spatial_max_scale := 1.0
 
 func _ready() -> void:
 	sprite.centered = false
@@ -59,12 +60,9 @@ func _position_sprite() -> void:
 	var placement: Dictionary = item_layout.placement
 	var zone: Dictionary = room_layout.zones[placement.zone]
 	var width_cap := size.x * float(item_layout.max_viewport_width_fraction) / sprite.region_rect.size.x
-	var fitted_scale := minf(float(item_layout.scale), width_cap)
-	var x := maxf(size.x * float(placement.lateral_fraction), -sprite.offset.x * fitted_scale + 18.0)
-	var scale_factor := minf(float(item_layout.scale) * spatial_scale, width_cap)
-	var left_extent := -sprite.offset.x
-	if spatial_scale != 1.0 and left_extent > 0.0:
-		scale_factor = minf(scale_factor, (x - 18.0) / left_extent)
+	var fitted_scale := minf(float(item_layout.scale), width_cap / spatial_max_scale)
+	var x := maxf(size.x * float(placement.lateral_fraction), -sprite.offset.x * fitted_scale * spatial_max_scale + 18.0)
+	var scale_factor := fitted_scale * spatial_scale
 	sprite.scale = Vector2.ONE * scale_factor
 	var width := sprite.region_rect.size.x * scale_factor
 	sprite.position = Vector2(x, size.y * float(zone.ground_fraction))
@@ -85,6 +83,10 @@ func spatial_approach() -> Dictionary:
 	var offset: Array = item_layout.approach_anchor
 	var ground := SpatialMovement.ground_from_view(sprite.position, get_viewport_rect().size)
 	return {"id": customization.visible_placement(), "point": ground + Vector2(offset[0], offset[1])}
+
+func set_spatial_projection(max_scale: float) -> void:
+	spatial_max_scale = max_scale
+	_position_sprite()
 
 func sync_spatial_display(actor_ground_row: float, movement: SpatialMovement) -> void:
 	if sprite.texture == null:

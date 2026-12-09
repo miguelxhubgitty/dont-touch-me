@@ -263,12 +263,16 @@ func _update_pose() -> void:
 	else:
 		visual_reaction = Reaction.NONE
 		if player.current_animation != "breathe": player.play("breathe")
-		player.seek(fposmod(clock,3),true)
-		breathing.scale = breathing.scale.lerp(STRETCH_SCALE, _stretch_strength())
-		breathing.scale = (breathing.scale + idle_scale_offset) * idle_scale_factor
-		var handoff := _idle_handoff_weight()
-		if handoff > 0.0:
-			breathing.scale = breathing.scale.lerp(idle_handoff.display_scale, handoff)
+		if spatial != null and spatial.walking:
+			player.seek(0.0, true)
+			breathing.scale = body_scale
+		else:
+			player.seek(fposmod(clock,3),true)
+			breathing.scale = breathing.scale.lerp(STRETCH_SCALE, _stretch_strength())
+			breathing.scale = (breathing.scale + idle_scale_offset) * idle_scale_factor
+			var handoff := _idle_handoff_weight()
+			if handoff > 0.0:
+				breathing.scale = breathing.scale.lerp(idle_handoff.display_scale, handoff)
 		breathing.rotation = body_angle
 		eyes.position = Vector2(gaze.x,-113+gaze.y)
 		if active_idle == SpecialIdle.STRETCH:

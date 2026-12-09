@@ -5,6 +5,15 @@ const Floor := preload("res://scripts/room_floor.gd")
 const WALK_SPEED := 288.0
 const LIFT_SPEED := 180.0
 const ROOM_HEIGHT := 1280.0
+const STRIDE_LENGTH := 99.0
+const HOP_HEIGHT := 9.0
+const WANDER_SPEED := 153.0
+const LOOKOUTS := [
+	Vector2(0.27, 0.13), Vector2(0.73, 0.18), Vector2(0.42, 0.10),
+	Vector2(0.58, 0.77), Vector2(0.19, 0.65), Vector2(0.81, 0.71),
+]
+
+enum Wander { WAIT, WALK, OBSERVE, REST }
 
 class Decoration extends Node2D:
 	var actor: Node2D
@@ -14,13 +23,22 @@ class Decoration extends Node2D:
 		if title:
 			actor._draw_intro(self)
 		else:
-			actor._draw_ground_shadow(self, actor.spatial.elevation)
+			actor._draw_ground_shadow(self, actor.spatial.elevation + actor.spatial.walk_hop)
 
 var depth := 0.0
 var elevation := 0.0
 var target_id := ""
 var lowering := false
-var perspective := false
+var perspective := true
+var walking := false
+var walk_hop := 0.0
+var walk_fraction := 0.0
+var walk_direction := Vector2.ZERO
+var wander := Wander.WAIT
+var wander_rng := RandomNumberGenerator.new()
+var wander_time := -1.0
+var wander_target := Vector2.ZERO
+var wander_legs := 0
 var layout: Dictionary
 var furniture: Node2D
 var help := Label.new()
@@ -32,6 +50,7 @@ func setup(actor: Node2D, room: Node2D, hud: CanvasLayer) -> void:
 	furniture = room
 	layout = room.room_layout.spatial
 	room.set_as_top_level(true)
+	room.set_spatial_projection(maxf(1.0, float(layout.scale_range[1])))
 	for decoration in [title, shadow]:
 		decoration.actor = actor
 		decoration.top_level = true
@@ -48,7 +67,8 @@ func setup(actor: Node2D, room: Node2D, hud: CanvasLayer) -> void:
 	help.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	help.offset_top = 107.0
 	help.offset_bottom = 161.0
-	perspective = "--dtm-spatial-perspective" in OS.get_cmdline_user_args()
+	perspective = "--dtm-spatial-orthographic" not in OS.get_cmdline_user_args()
+	wander_rng.randomize()
 
 static func project_ground(point: Vector2, viewport: Vector2) -> Vector2:
 	return Vector2(viewport.x * 0.5 + point.x, Floor.baseline(viewport.y) + point.y * viewport.y / ROOM_HEIGHT)
@@ -58,8 +78,7 @@ static func ground_from_view(point: Vector2, viewport: Vector2) -> Vector2:
 
 func bounds(viewport: Vector2) -> Rect2:
 	var margin := float(layout.side_margin)
-	if perspective:
-		margin *= maxf(1.0, float(layout.scale_range[1]))
+	margin *= maxf(1.0, float(layout.scale_range[1]))
 	var half_width := maxf(0.0, viewport.x * 0.5 - margin)
 	var rows: Array = layout.walk_rows
 	var far_depth := (float(rows[0]) - Floor.BASELINE_FRACTION) * ROOM_HEIGHT
@@ -70,8 +89,9 @@ func room_scale(at_depth: float, viewport: Vector2) -> float:
 	if not perspective:
 		return 1.0
 	var area := bounds(viewport)
-	var blend := clampf(inverse_lerp(area.position.y, area.end.y, at_depth), 0.0, 1.0)
-	return lerpf(float(layout.scale_range[0]), float(layout.scale_range[1]), blend)
+	var limit := area.position.y if at_depth < 0.0 else area.end.y
+	var scale_limit := float(layout.scale_range[0 if at_depth < 0.0 else 1])
+	return lerpf(1.0, scale_limit, clampf(at_depth / limit, 0.0, 1.0))
 
 func reset() -> void:
 	depth = 0.0
@@ -79,12 +99,17 @@ func reset() -> void:
 	lowering = false
 	target_id = ""
 	status = ""
+	walking = false
+	walk_hop = 0.0
+	_defer_wander()
 
 func on_poke() -> void:
 	if not target_id.is_empty():
 		status = "Approach interrupted"
 	target_id = ""
 	lowering = elevation > 0.0
+	walking = false
+	_defer_wander()
 
 func request_approach(actor: Node2D) -> void:
 	var target: Dictionary = furniture.spatial_approach()
@@ -97,16 +122,23 @@ func request_approach(actor: Node2D) -> void:
 		lowering = elevation > 0.0
 		status = "Approaching furniture"
 		actor.intro_alpha = 0.0
+		_defer_wander()
 
 func _reachable(point: Vector2, viewport: Vector2) -> bool:
 	var area := bounds(viewport)
 	return point.is_equal_approx(point.clamp(area.position, area.end))
 
 func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
+	var was_walking := walking
+	walking = false
+	walk_hop = move_toward(walk_hop, 0.0, 90.0 * delta)
 	if lowering:
 		elevation = move_toward(elevation, 0.0, LIFT_SPEED * delta)
 		lowering = elevation > 0.0
-	if actor.reaction != 0 or actor.jump_returning or actor.asleep:
+	var sleep_due: bool = actor.asleep or actor.idle_time + delta >= actor.SLEEP_AFTER
+	if actor.reaction != 0 or actor.jump_returning or sleep_due:
+		if sleep_due:
+			wander = Wander.REST
 		if not target_id.is_empty():
 			target_id = ""
 			status = "Approach cancelled"
@@ -119,6 +151,7 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 		target_id = ""
 		status = ""
 		actor.intro_alpha = 0.0
+		_defer_wander()
 		next += direction.limit_length() * WALK_SPEED * delta
 		if not lowering:
 			elevation = clampf(elevation + lift * LIFT_SPEED * delta, 0.0, float(layout.max_elevation))
@@ -132,22 +165,87 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 			if next.is_equal_approx(target.point):
 				target_id = ""
 				status = "At furniture anchor"
+	elif is_zero_approx(elevation):
+		next = _wander_step(ground, bounds(viewport), actor.idle_time, delta)
+		if next.is_equal_approx(ground):
+			return
+		actor.intro_alpha = 0.0
 	else:
 		return
 	var area := bounds(viewport)
 	next = next.clamp(area.position, area.end)
+	var travel := next - ground
+	if not travel.is_zero_approx():
+		walking = true
+		walk_direction = travel.normalized()
+		walk_fraction = fposmod((walk_fraction if was_walking else 0.0) + travel.length() / STRIDE_LENGTH, 1.0)
+		var rise := sin(PI * walk_fraction)
+		walk_hop = HOP_HEIGHT * rise * rise
 	depth = next.y
 	actor.set_spatial_ground(project_ground(next, viewport))
+
+func walk_shape() -> Vector2:
+	var squash := pow(cos(PI * walk_fraction), 8.0) * 0.045
+	var stretch := walk_hop / HOP_HEIGHT * 0.027
+	return Vector2(1.0 + squash - stretch * 0.55, 1.0 - squash + stretch)
+
+func _defer_wander() -> void:
+	wander = Wander.WAIT
+	wander_time = -1.0
+	wander_legs = 0
+
+func _choose_lookout(ground: Vector2, area: Rect2) -> bool:
+	var candidates: Array[Vector2] = []
+	for fraction: Vector2 in LOOKOUTS:
+		var point := area.position + fraction * area.size
+		var length := ground.distance_to(point)
+		if length >= 81.0 and length <= 405.0:
+			candidates.append(point)
+	if candidates.is_empty():
+		wander = Wander.REST
+		return false
+	wander_target = candidates[wander_rng.randi_range(0, candidates.size() - 1)]
+	status = ""
+	wander = Wander.WALK
+	wander_legs += 1
+	return true
+
+func _wander_step(ground: Vector2, area: Rect2, idle_seconds: float, delta: float) -> Vector2:
+	match wander:
+		Wander.WAIT:
+			if wander_time < 0.0:
+				wander_time = wander_rng.randf_range(6.3, 9.0)
+			wander_time = maxf(0.0, wander_time - delta)
+			if is_zero_approx(wander_time):
+				if idle_seconds < 12.0:
+					_choose_lookout(ground, area)
+				else:
+					wander = Wander.REST
+		Wander.WALK:
+			var next := ground.move_toward(wander_target, WANDER_SPEED * delta)
+			if next.is_equal_approx(wander_target):
+				wander = Wander.OBSERVE
+				wander_time = wander_rng.randf_range(1.35, 2.25)
+			return next
+		Wander.OBSERVE:
+			wander_time = maxf(0.0, wander_time - delta)
+			if is_zero_approx(wander_time):
+				if wander_legs == 1 and idle_seconds < 12.0 and wander_rng.randf() < 0.36:
+					_choose_lookout(ground, area)
+				else:
+					wander = Wander.REST
+	return ground
 
 func sync_display(actor: Node2D) -> void:
 	var factor := room_scale(depth, actor.last_size)
 	var pivot := Vector2(actor.body_position.x, actor.anchor.y)
 	actor.scale = Vector2.ONE * factor
-	actor.position = pivot * (1.0 - factor) - Vector2(0.0, elevation * factor)
+	actor.position = pivot * (1.0 - factor) - Vector2(0.0, (elevation + walk_hop) * factor)
 	furniture.sync_spatial_display(actor.anchor.y, self)
 	title.queue_redraw()
 	shadow.queue_redraw()
+	var activity := status if not status.is_empty() else ["", "Exploring", "Looking around", "Resting"][wander] as String
 	help.text = "WASD move   Q/E lower/lift   F approach   P perspective\nX %d   Z %d   Y %d   ·   %s%s" % [
 		roundi(actor.body_position.x - actor.last_size.x * 0.5), roundi(depth),
 		roundi(actor.reaction_elevation + elevation), "Perspective" if perspective else "Orthographic",
-		"" if status.is_empty() else "   ·   " + status]
+		"" if activity.is_empty() else "   ·   " + activity]

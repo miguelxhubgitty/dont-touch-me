@@ -180,9 +180,10 @@ func _resize() -> void:
 	if active_idle != SpecialIdle.NONE:
 		_interrupt_special_idle()
 	idle_handoff.clear()
-	_update_pose()
 	if spatial != null:
 		spatial.reset()
+	_update_pose()
+	if spatial != null:
 		spatial.sync_display(self)
 
 func set_spatial_ground(point: Vector2) -> void:
@@ -341,6 +342,12 @@ func _update_special_idle() -> void:
 			_interrupt_special_idle()
 		return
 	var latest := _stage_for(idle_time)
+	if spatial != null and spatial.walking and latest != IdleStage.ASLEEP and not asleep:
+		if active_idle != SpecialIdle.NONE:
+			_interrupt_special_idle()
+		idle_handoff.clear()
+		humming_squint = 0.0
+		return
 	# A fixture or caller can restore an already sleeping pose.
 	if asleep:
 		latest = IdleStage.ASLEEP
@@ -680,6 +687,12 @@ func _update_pose() -> void:
 	idle_scale_offset = Vector2.ZERO
 	idle_scale_factor = Vector2.ONE
 	if reaction == Reaction.NONE:
+		if spatial != null and spatial.walking:
+			body_scale = spatial.walk_shape()
+			gaze = spatial.walk_direction * Vector2(12.0, 6.0)
+			return
+		if spatial != null and spatial.wander == SpatialMovement.Wander.OBSERVE and active_idle == SpecialIdle.NONE:
+			gaze = spatial.walk_direction * Vector2(9.0, 4.5)
 		if not jump_returning:
 			_apply_stage_idle_pose()
 		body_scale = (body_scale + idle_scale_offset) * idle_scale_factor
