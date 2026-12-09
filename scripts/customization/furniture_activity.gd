@@ -1,0 +1,125 @@
+extends RefCounted
+## Optional furniture sleep transition. The room owns placement; the blob owns sleep and pokes.
+
+enum Phase { NONE, APPROACH, ENTRY, SLEEP, EXIT }
+
+const TRIP_LIMIT := 3.6
+const ENTRY_TIME := 0.45
+const EXIT_TIME := 0.72
+const ENTRY_HOP := 18.0
+
+var phase := Phase.NONE
+var id := ""
+var anchor_name := ""
+var landing := Vector2.ZERO
+var declined := false
+var elapsed := 0.0
+var trip_time := 0.0
+var offset := Vector2.ZERO
+var support := 0.0
+var exit_offset := Vector2.ZERO
+var exit_support := 0.0
+
+func reset() -> void:
+	phase = Phase.NONE
+	id = ""
+	anchor_name = ""
+	declined = false
+	offset = Vector2.ZERO
+	support = 0.0
+
+func defer_sleep(actor: Node2D, movement) -> bool:
+	if phase != Phase.NONE:
+		return phase in [Phase.APPROACH, Phase.ENTRY]
+	if declined or movement.elevation > 0.0:
+		return false
+	var target: Dictionary = movement.shortest_approach(actor, true)
+	if not _accept_route(movement, target, TRIP_LIMIT):
+		return false
+	phase = Phase.APPROACH
+	trip_time = 0.0
+	movement.target_id = ""
+	movement.status = "Walking to bed"
+	return true
+
+func _accept_route(movement, target: Dictionary, budget: float) -> bool:
+	if target.is_empty() or target.distance / movement.WALK_SPEED + ENTRY_TIME > budget:
+		return false
+	id = target.id
+	anchor_name = target.name
+	landing = target.point
+	movement.use_route(target.path)
+	return true
+
+func on_poke() -> void:
+	declined = false
+	if phase in [Phase.APPROACH, Phase.ENTRY, Phase.SLEEP]:
+		_leave()
+
+func _leave() -> void:
+	if offset.is_zero_approx() and is_zero_approx(support):
+		phase = Phase.NONE
+		id = ""
+		return
+	exit_offset = offset
+	exit_support = support
+	elapsed = 0.0
+	phase = Phase.EXIT
+
+func advance(actor: Node2D, movement, delta: float, was_walking: bool) -> bool:
+	if phase == Phase.NONE:
+		return false
+	if phase == Phase.EXIT:
+		elapsed = minf(EXIT_TIME, elapsed + delta)
+		var remaining := 1.0 - smoothstep(0.0, EXIT_TIME, elapsed)
+		offset = exit_offset * remaining
+		support = exit_support * remaining
+		if elapsed >= EXIT_TIME:
+			phase = Phase.NONE
+			id = ""
+			movement.status = ""
+		return true
+
+	if phase == Phase.APPROACH and movement.route_revision != movement.navigation.revision:
+		var revised: Dictionary = movement.shortest_approach(actor, true)
+		if revised.get("id", "") != id or not _accept_route(movement, revised, TRIP_LIMIT - trip_time):
+			declined = true
+			_leave()
+			movement.route_path.clear()
+			movement.status = ""
+			return true
+	var target: Dictionary = movement.furniture.sleep_target(movement, anchor_name)
+	if target.get("id", "") != id or not landing.is_equal_approx(target.point):
+		declined = true
+		_leave()
+		movement.route_path.clear()
+		movement.status = ""
+		return true
+	if phase in [Phase.APPROACH, Phase.ENTRY]:
+		trip_time += delta
+		if trip_time > TRIP_LIMIT:
+			declined = true
+			_leave()
+			movement.route_path.clear()
+			movement.status = ""
+			return true
+	if phase == Phase.APPROACH:
+		var ground: Vector2 = movement.ground_point(actor)
+		var next: Vector2 = movement.advance_route(ground, movement.WALK_SPEED * delta)
+		movement.apply_ground_travel(actor, ground, next, was_walking)
+		if movement.route_path.is_empty():
+			phase = Phase.ENTRY
+			elapsed = 0.0
+			movement.status = "Climbing onto bed"
+	else:
+		elapsed = minf(ENTRY_TIME, elapsed + delta)
+		var blend := smoothstep(0.0, ENTRY_TIME, elapsed)
+		offset = (target.mattress - target.point) * blend
+		support = target.height * blend + ENTRY_HOP * sin(PI * elapsed / ENTRY_TIME)
+		if elapsed >= ENTRY_TIME:
+			phase = Phase.SLEEP
+			movement.status = "Sleeping in bed"
+	return true
+
+func docked_id() -> String:
+	return id if phase in [Phase.ENTRY, Phase.SLEEP, Phase.EXIT] and support > 0.0 else ""

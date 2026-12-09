@@ -78,17 +78,67 @@ func _position_sprite() -> void:
 	queue_redraw()
 
 func spatial_approach() -> Dictionary:
-	if sprite.texture == null or not sprite.visible or not item_layout.has("approach_anchor"):
-		return {}
-	var offset: Array = item_layout.approach_anchor
+	var anchors := spatial_approaches()
+	return anchors[0] if not anchors.is_empty() else {}
+
+func navigation_id() -> String:
+	return customization.visible_placement() if customization != null and sprite.texture != null and sprite.visible else ""
+
+func navigation_footprints() -> Array[Rect2]:
+	var occupied: Array[Rect2] = []
+	if not navigation_id().is_empty() and item_layout.has("footprint"):
+		var shape: Array = item_layout.footprint
+		var ground := SpatialMovement.ground_from_view(sprite.position, get_viewport_rect().size)
+		occupied.append(Rect2(ground + Vector2(shape[0], shape[1]), Vector2(shape[2], shape[3])))
+	return occupied
+
+func spatial_approaches() -> Array[Dictionary]:
+	var anchors: Array[Dictionary] = []
+	var id := navigation_id()
+	if id.is_empty():
+		return anchors
 	var ground := SpatialMovement.ground_from_view(sprite.position, get_viewport_rect().size)
-	return {"id": customization.visible_placement(), "point": ground + Vector2(offset[0], offset[1])}
+	var configured: Array = item_layout.get("approaches", [])
+	if configured.is_empty() and item_layout.has("approach_anchor"):
+		configured = [{"name": "default", "offset": item_layout.approach_anchor}]
+	for anchor: Dictionary in configured:
+		var offset: Array = anchor.offset
+		var entry: Array = anchor.get("entry_offset", [0, 0])
+		anchors.append({"id": id, "name": anchor.name, "point": ground + Vector2(offset[0], offset[1]),
+			"entry_offset": Vector2(entry[0], entry[1])})
+	return anchors
+
+func sleep_target(movement: SpatialMovement, anchor_name: String) -> Dictionary:
+	if not item_layout.has("sleep"):
+		return {}
+	for target in spatial_approaches():
+		if target.name == anchor_name:
+			return _mattress_target(movement, target)
+	return {}
+
+func _mattress_target(movement: SpatialMovement, target: Dictionary) -> Dictionary:
+	var size := get_viewport_rect().size
+	var data: Dictionary = item_layout.sleep
+	var contact: Array = data.mattress_contact
+	var footprint: Array = item_layout.ground_anchor
+	var bed := SpatialMovement.ground_from_view(sprite.position, size)
+	var offset: Vector2 = target.entry_offset
+	var mattress_depth := bed.y + float(data.mattress_depth) + offset.y
+	# Resolve the visual contact with the same cap and depth scale as the sprite.
+	var width_cap := size.x * float(item_layout.max_viewport_width_fraction) / sprite.region_rect.size.x
+	var art_scale := minf(float(item_layout.scale), width_cap / spatial_max_scale) * movement.room_scale(bed.y, size)
+	var contact_view := sprite.position + Vector2(contact[0] - footprint[0], contact[1] - footprint[1]) * art_scale + Vector2(offset.x, 0)
+	var mattress := Vector2(SpatialMovement.ground_from_view(contact_view, size).x, mattress_depth)
+	var ground_view := SpatialMovement.project_ground(mattress, size)
+	target.mattress = mattress
+	target.height = (ground_view.y - contact_view.y) / movement.room_scale(mattress_depth, size)
+	return target if target.height > 0.0 else {}
 
 func set_spatial_projection(max_scale: float) -> void:
 	spatial_max_scale = max_scale
 	_position_sprite()
 
-func sync_spatial_display(actor_ground_row: float, movement: SpatialMovement) -> void:
+func sync_spatial_display(actor_ground_row: float, movement: SpatialMovement, occupant_id := "") -> void:
 	if sprite.texture == null:
 		return
 	var size := get_viewport_rect().size
@@ -100,6 +150,8 @@ func sync_spatial_display(actor_ground_row: float, movement: SpatialMovement) ->
 	var order := clampi(int(item_layout.render_order), 1, 64)
 	# At an equal ground row the item's configured order breaks the tie.
 	sprite.z_index = order + 2 if sprite.position.y >= actor_ground_row else order - 67
+	if not occupant_id.is_empty() and occupant_id == customization.visible_placement():
+		sprite.z_index = -2
 	z_index = sprite.z_index - 1
 
 func _draw() -> void:

@@ -2,6 +2,8 @@ extends RefCounted
 ## Room travel for the isolated playtest. The blob still owns all reaction paths.
 
 const Floor := preload("res://scripts/room_floor.gd")
+const FurnitureActivity := preload("res://scripts/customization/furniture_activity.gd")
+const RoomNavigation := preload("res://scripts/customization/room_navigation.gd")
 const WALK_SPEED := 288.0
 const LIFT_SPEED := 180.0
 const ROOM_HEIGHT := 1280.0
@@ -23,7 +25,35 @@ class Decoration extends Node2D:
 		if title:
 			actor._draw_intro(self)
 		else:
-			actor._draw_ground_shadow(self, actor.spatial.elevation + actor.spatial.walk_hop)
+			var movement = actor.spatial
+			actor._draw_ground_shadow(self, movement.elevation + movement.walk_hop + movement.activity.support, movement.display_ground_offset)
+
+class NavigationOverlay extends Node2D:
+	var actor: Node2D
+
+	func _draw() -> void:
+		var movement = actor.spatial
+		var size: Vector2 = actor.last_size
+		for footprint: Rect2 in movement.navigation.footprints:
+			var top: Vector2 = movement.project_ground(footprint.position, size)
+			var rect := Rect2(top, movement.project_ground(footprint.end, size) - top)
+			draw_rect(rect, Color(0.80, 0.22, 0.18, 0.22))
+			draw_rect(rect, Color("#a43f34"), false, 2.0)
+		var line := PackedVector2Array([movement.project_ground(movement.ground_point(actor), size)])
+		for point: Vector2 in movement.route_path:
+			line.append(movement.project_ground(point, size))
+		if line.size() > 1:
+			draw_polyline(line, Color("#087d80"), 4.0, true)
+		for anchor: Dictionary in movement.furniture.spatial_approaches():
+			var point: Vector2 = movement.project_ground(anchor.point, size)
+			draw_circle(point, 5.0, Color("#087d80"))
+			draw_string(ThemeDB.fallback_font, point + Vector2(8, -5), anchor.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#244649"))
+			var entry: Dictionary = movement.furniture.sleep_target(movement, anchor.name)
+			if not entry.is_empty():
+				var ground: Vector2 = movement.project_ground(entry.mattress, size)
+				var contact := ground - Vector2(0, entry.height * movement.room_scale(entry.mattress.y, size))
+				draw_line(ground, contact, Color(0.63, 0.34, 0.08, 0.58), 1.0)
+				draw_circle(contact, 5.0, Color("#a05b16"), false, 2.0)
 
 var depth := 0.0
 var elevation := 0.0
@@ -39,6 +69,12 @@ var wander_rng := RandomNumberGenerator.new()
 var wander_time := -1.0
 var wander_target := Vector2.ZERO
 var wander_legs := 0
+var activity := FurnitureActivity.new()
+var navigation := RoomNavigation.new()
+var route_path := PackedVector2Array()
+var route_revision := -1
+var overlay := NavigationOverlay.new()
+var display_ground_offset := Vector2.ZERO
 var layout: Dictionary
 var furniture: Node2D
 var help := Label.new()
@@ -59,6 +95,12 @@ func setup(actor: Node2D, room: Node2D, hud: CanvasLayer) -> void:
 	title.title = true
 	title.z_index = -100
 	shadow.z_index = -1
+	overlay.actor = actor
+	overlay.top_level = true
+	overlay.z_as_relative = false
+	overlay.z_index = 100
+	overlay.hide()
+	actor.add_child(overlay)
 	help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	help.add_theme_color_override("font_color", Color("#514b45"))
@@ -101,6 +143,8 @@ func reset() -> void:
 	status = ""
 	walking = false
 	walk_hop = 0.0
+	activity.reset()
+	route_path.clear()
 	_defer_wander()
 
 func on_poke() -> void:
@@ -109,46 +153,90 @@ func on_poke() -> void:
 	target_id = ""
 	lowering = elevation > 0.0
 	walking = false
+	route_path.clear()
+	if activity.phase in [FurnitureActivity.Phase.APPROACH, FurnitureActivity.Phase.ENTRY, FurnitureActivity.Phase.SLEEP]:
+		status = ""
+	activity.on_poke()
 	_defer_wander()
 
 func request_approach(actor: Node2D) -> void:
-	var target: Dictionary = furniture.spatial_approach()
+	if activity.phase != FurnitureActivity.Phase.NONE:
+		return
+	var target := shortest_approach(actor)
 	if actor.reaction != 0 or actor.jump_returning or actor.asleep:
 		status = "Wait until the blob is awake and settled"
-	elif target.is_empty() or not _reachable(target.point, actor.last_size):
+	elif target.is_empty():
 		status = "No reachable furniture anchor"
 	else:
 		target_id = target.id
+		use_route(target.path)
 		lowering = elevation > 0.0
 		status = "Approaching furniture"
 		actor.intro_alpha = 0.0
 		_defer_wander()
 
-func _reachable(point: Vector2, viewport: Vector2) -> bool:
-	var area := bounds(viewport)
-	return point.is_equal_approx(point.clamp(area.position, area.end))
+func refresh_navigation(viewport: Vector2) -> void:
+	navigation.refresh(bounds(viewport), furniture.navigation_footprints(), furniture.navigation_id())
+
+func shortest_approach(actor: Node2D, for_sleep := false) -> Dictionary:
+	refresh_navigation(actor.last_size)
+	var origin := ground_point(actor)
+	var best: Dictionary = {}
+	var least := INF
+	for anchor: Dictionary in furniture.spatial_approaches():
+		var target: Dictionary = furniture.sleep_target(self, anchor.name) if for_sleep else anchor
+		if target.is_empty():
+			continue
+		var path := navigation.route(origin, target.point)
+		if path.is_empty():
+			continue
+		var travel := RoomNavigation.length(origin, path)
+		if travel < least:
+			best = target
+			best.path = path
+			best.distance = travel
+			least = travel
+	return best
+
+func use_route(path: PackedVector2Array) -> void:
+	route_path = path
+	route_revision = navigation.revision
+
+func advance_route(ground: Vector2, distance: float) -> Vector2:
+	if route_path.is_empty():
+		return ground
+	var next := ground.move_toward(route_path[0], distance)
+	if next.is_equal_approx(route_path[0]):
+		route_path.remove_at(0)
+	return next
 
 func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
+	refresh_navigation(actor.last_size)
 	var was_walking := walking
 	walking = false
 	walk_hop = move_toward(walk_hop, 0.0, 90.0 * delta)
 	if lowering:
 		elevation = move_toward(elevation, 0.0, LIFT_SPEED * delta)
 		lowering = elevation > 0.0
+	if activity.advance(actor, self, delta, was_walking):
+		return
 	var sleep_due: bool = actor.asleep or actor.idle_time + delta >= actor.SLEEP_AFTER
 	if actor.reaction != 0 or actor.jump_returning or sleep_due:
 		if sleep_due:
 			wander = Wander.REST
+			lowering = elevation > 0.0
 		if not target_id.is_empty():
 			target_id = ""
 			status = "Approach cancelled"
+		route_path.clear()
 		return
 	var viewport: Vector2 = actor.last_size
-	var ground := Vector2(actor.anchor.x - viewport.x * 0.5, depth)
+	var ground := ground_point(actor)
 	var next := ground
 	var manual := not direction.is_zero_approx() or not is_zero_approx(lift)
 	if manual:
 		target_id = ""
+		route_path.clear()
 		status = ""
 		actor.intro_alpha = 0.0
 		_defer_wander()
@@ -156,13 +244,15 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 		if not lowering:
 			elevation = clampf(elevation + lift * LIFT_SPEED * delta, 0.0, float(layout.max_elevation))
 	elif not target_id.is_empty():
-		var target: Dictionary = furniture.spatial_approach()
-		if target.get("id", "") != target_id or not _reachable(target.point, viewport):
+		if route_revision != navigation.revision:
+			var target := shortest_approach(actor)
+			use_route(target.get("path", PackedVector2Array()) if target.get("id", "") == target_id else PackedVector2Array())
+		if route_path.is_empty():
 			target_id = ""
 			status = "Furniture anchor unavailable"
 		elif not lowering:
-			next = ground.move_toward(target.point, WALK_SPEED * delta)
-			if next.is_equal_approx(target.point):
+			next = advance_route(ground, WALK_SPEED * delta)
+			if route_path.is_empty():
 				target_id = ""
 				status = "At furniture anchor"
 	elif is_zero_approx(elevation):
@@ -173,7 +263,13 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 	else:
 		return
 	var area := bounds(viewport)
-	next = next.clamp(area.position, area.end)
+	apply_ground_travel(actor, ground, next.clamp(area.position, area.end), was_walking)
+
+func ground_point(actor: Node2D) -> Vector2:
+	return Vector2(actor.anchor.x - actor.last_size.x * 0.5, depth)
+
+func apply_ground_travel(actor: Node2D, ground: Vector2, next: Vector2, was_walking: bool) -> void:
+	next = navigation.walk_step(ground, next)
 	var travel := next - ground
 	if not travel.is_zero_approx():
 		walking = true
@@ -182,7 +278,7 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 		var rise := sin(PI * walk_fraction)
 		walk_hop = HOP_HEIGHT * rise * rise
 	depth = next.y
-	actor.set_spatial_ground(project_ground(next, viewport))
+	actor.set_spatial_ground(project_ground(next, actor.last_size))
 
 func walk_shape() -> Vector2:
 	var squash := pow(cos(PI * walk_fraction), 8.0) * 0.045
@@ -195,16 +291,19 @@ func _defer_wander() -> void:
 	wander_legs = 0
 
 func _choose_lookout(ground: Vector2, area: Rect2) -> bool:
-	var candidates: Array[Vector2] = []
+	var candidates: Array[PackedVector2Array] = []
 	for fraction: Vector2 in LOOKOUTS:
 		var point := area.position + fraction * area.size
-		var length := ground.distance_to(point)
+		var path := navigation.route(ground, point)
+		var length := RoomNavigation.length(ground, path)
 		if length >= 81.0 and length <= 405.0:
-			candidates.append(point)
+			candidates.append(path)
 	if candidates.is_empty():
 		wander = Wander.REST
 		return false
-	wander_target = candidates[wander_rng.randi_range(0, candidates.size() - 1)]
+	var path := candidates[wander_rng.randi_range(0, candidates.size() - 1)]
+	wander_target = path[-1]
+	use_route(path)
 	status = ""
 	wander = Wander.WALK
 	wander_legs += 1
@@ -222,8 +321,13 @@ func _wander_step(ground: Vector2, area: Rect2, idle_seconds: float, delta: floa
 				else:
 					wander = Wander.REST
 		Wander.WALK:
-			var next := ground.move_toward(wander_target, WANDER_SPEED * delta)
-			if next.is_equal_approx(wander_target):
+			if route_revision != navigation.revision:
+				use_route(navigation.route(ground, wander_target))
+				if route_path.is_empty():
+					wander = Wander.REST
+					return ground
+			var next := advance_route(ground, WANDER_SPEED * delta)
+			if route_path.is_empty():
 				wander = Wander.OBSERVE
 				wander_time = wander_rng.randf_range(1.35, 2.25)
 			return next
@@ -237,15 +341,20 @@ func _wander_step(ground: Vector2, area: Rect2, idle_seconds: float, delta: floa
 	return ground
 
 func sync_display(actor: Node2D) -> void:
-	var factor := room_scale(depth, actor.last_size)
+	var factor := room_scale(depth + activity.offset.y, actor.last_size)
 	var pivot := Vector2(actor.body_position.x, actor.anchor.y)
+	display_ground_offset = Vector2(activity.offset.x, activity.offset.y * actor.last_size.y / ROOM_HEIGHT)
 	actor.scale = Vector2.ONE * factor
-	actor.position = pivot * (1.0 - factor) - Vector2(0.0, (elevation + walk_hop) * factor)
-	furniture.sync_spatial_display(actor.anchor.y, self)
+	actor.position = pivot * (1.0 - factor) + display_ground_offset - Vector2(0.0, (elevation + walk_hop + activity.support) * factor)
+	var docked := activity.docked_id()
+	furniture.sync_spatial_display(actor.anchor.y + display_ground_offset.y, self, docked)
+	shadow.z_index = -1 if docked.is_empty() else -4
 	title.queue_redraw()
 	shadow.queue_redraw()
-	var activity := status if not status.is_empty() else ["", "Exploring", "Looking around", "Resting"][wander] as String
-	help.text = "WASD move   Q/E lower/lift   F approach   P perspective\nX %d   Z %d   Y %d   ·   %s%s" % [
-		roundi(actor.body_position.x - actor.last_size.x * 0.5), roundi(depth),
-		roundi(actor.reaction_elevation + elevation), "Perspective" if perspective else "Orthographic",
-		"" if activity.is_empty() else "   ·   " + activity]
+	if overlay.visible:
+		overlay.queue_redraw()
+	var caption := status if not status.is_empty() else ["", "Exploring", "Looking around", "Resting"][wander] as String
+	help.text = "WASD move   Q/E lift   F approach   P perspective   N paths\nX %d   Z %d   Y %d   ·   %s%s" % [
+		roundi(actor.body_position.x + display_ground_offset.x - actor.last_size.x * 0.5), roundi(depth + activity.offset.y),
+		roundi(actor.reaction_elevation + elevation + activity.support), "Perspective" if perspective else "Orthographic",
+		"" if caption.is_empty() else "   ·   " + caption]

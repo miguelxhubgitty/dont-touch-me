@@ -15,6 +15,13 @@
       "slot": "floor_left",
       "asset_id": "prop-stool-demo",
       "tags": ["stool", "placeholder"]
+    },
+    "bed-demo": {
+      "name": "Test bed",
+      "kind": "furniture",
+      "slot": "floor_left",
+      "asset_id": "prop-bed-demo",
+      "tags": ["bed", "placeholder"]
     }
   }
 }
