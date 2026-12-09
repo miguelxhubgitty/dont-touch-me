@@ -18,7 +18,8 @@ param(
     [switch]$Fresh,
     [ValidateSet('portrait', 'landscape')][string]$Orientation = 'portrait',
     [string]$Godot = 'godot',
-    [switch]$PrintOnly
+    [switch]$PrintOnly,
+    [ValidateRange(0, 3600)][int]$QuitAfterFrames = 0
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -32,12 +33,14 @@ $reports = Join-Path $root 'test-output'
 if (-not (Test-Path -LiteralPath (Join-Path $reports '.gdignore'))) { New-Item -ItemType File -Path (Join-Path $reports '.gdignore') | Out-Null }
 $profileDir = (Resolve-Path -LiteralPath $profileDir).Path
 $size = if ($Orientation -eq 'landscape') { '1280x720' } else { '432x768' }
-$arguments = @('--path', $root, '--resolution', $size, '--', "--dtm-playtest=$Feature")
+$arguments = @('--path', $root, '--resolution', $size)
+if ($QuitAfterFrames) { $arguments += @('--quit-after', "$QuitAfterFrames") }
+$arguments += @('--', "--dtm-playtest=$Feature")
 
 Write-Host "Checkout: $root"
 Write-Host "Isolated profile: $profileDir"
 Write-Host "Save file: $(Join-Path $profileDir "Godot/app_userdata/Don't Touch Me/save.json")"
-Write-Host "Command: $Godot $($arguments -join ' ')"
+Write-Host "Command: $Godot --path `"$root`" $($arguments[2..($arguments.Length - 1)] -join ' ')"
 if ($PrintOnly) { return }
 
 foreach ($name in @('APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'DTM_TEST_PROFILE')) {
@@ -46,6 +49,7 @@ foreach ($name in @('APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME
 if ($IsMacOS) { $env:HOME = $profileDir }
 if (-not (Test-Path -LiteralPath (Join-Path $root '.godot'))) {
     & $Godot --headless --path $root --editor --import --quit | Out-Null
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
 }
 & $Godot @arguments
 exit $LASTEXITCODE

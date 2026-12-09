@@ -293,7 +293,12 @@ Checked on `3e8d797` (2026-12-08):
 - **Evidence (Windows, Godot 4.7.2):** `fast` (10 suites + 6 scenarios), `animation` (23, both renderers, hat-less renders byte-identical), `audio` (11), `release`, `fingerprints`, `python` and `workflow` pass; `customization_restart -Repeat 3` deterministic. Mutations caught: a stricter per-entry validator (scenario step 18), no blob connection (step 4), no `set_section` (suite), no availability check (suite). Throwaway `--export-pack` for Windows and Android passed the real `inspect_audio_pack()`: the three JSON files ship unchanged and nothing from `tests/` ships. Isolation probe: with a mismatched profile, `customization_inventory`, `scenario_runner` and `profile_guard` exit 1 and a seeded `save.json`/`save.json.tmp` stay untouched (only Godot's own `logs` folder appears).
 - **Not verified:** a release (non-debug) build, where the placeholder hat must be unavailable and hidden (covered by the rule and a fake-catalog test, not by running a release template); macOS; Web and mobile persistence (manual release checks).
 
-## C3 design: wardrobe panel (proposal, 2026-12-08)
+## C3 design: wardrobe panel (2026-12-08)
+
+Implementation continued from Claude's WIP `29b9a9b` for PR #89. The developer launcher grants
+the existing stock hat only in an isolated debug profile. The scenarios select the tiles through
+real touch events and check equipped state across process restarts. Use
+`pwsh -File tests/playtest.ps1 -Feature wardrobe` from this checkout to review the panel.
 
 Status: **proposal awaiting owner UX approval. No code yet.** Base: `claude/customization-c2-design` at `b3ae769` (PR #87, C2 + review fix); this design needs C2 merged first. Direction from the owner: functionality and ease of use before original artwork, stock-first assets.
 

@@ -28,6 +28,7 @@ func setup(customization_node: Node, settings_button) -> void:
 	add_child(message)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.add_child(content)
+	content.minimum_size_changed.connect(_resize_scroll)
 	add_child(scroll)
 	visibility_changed.connect(func(): if visible: refresh())
 
@@ -59,6 +60,9 @@ func refresh() -> void:
 		_tile(flow, group, row.slot, "", "None", null, row.worn == "", reason != "")
 		for id in row.items:
 			_tile(flow, group, row.slot, id, customization.display_name(id), _thumbnail(id), row.worn == id, reason != "")
+	_resize_scroll()
+
+func _resize_scroll() -> void:
 	scroll.custom_minimum_size.y = minf(content.get_combined_minimum_size().y, MAX_HEIGHT)
 
 func _tile(flow: HFlowContainer, group: ButtonGroup, slot: String, id: String, title: String, icon: Texture2D, worn: bool, locked: bool) -> void:
@@ -95,5 +99,8 @@ func choose(slot: String, id: String) -> int:
 	var result := 0
 	if id != worn:
 		result = customization.unequip(slot) if id == "" else customization.equip(id)
-	refresh.call_deferred() if is_inside_tree() else refresh()
+	if is_inside_tree():
+		refresh.call_deferred()
+	else:
+		refresh()
 	return result

@@ -143,10 +143,12 @@ func _menu_input(event: InputEvent, button: Button, action: Callable) -> void:
 	if not event is InputEventScreenTouch or event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event.pressed and not event.canceled and menu_touch_button == null:
+		if button.disabled:
+			return
 		menu_touch_button = button
 		menu_touch_index = event.index
 	elif event.index == menu_touch_index and (event.canceled or not event.pressed):
-		var activate: bool = menu_touch_button == button and not event.canceled and Rect2(Vector2.ZERO, button.size).has_point(event.position)
+		var activate: bool = menu_touch_button == button and not button.disabled and not event.canceled and Rect2(Vector2.ZERO, button.size).has_point(event.position)
 		menu_touch_button = null
 		menu_touch_index = -1
 		if activate:

@@ -25,7 +25,7 @@ var _available := func(id: String) -> bool: return is_available(id)
 
 ## Developer playtest (plans/customization.md, C3 decision 6): `-- --dtm-playtest=wardrobe` grants
 ## every available wearable, only in a debug build whose user:// is inside DTM_TEST_PROFILE
-## (tools/playtest.ps1). Anywhere else the flag is ignored, so a player's save is never touched.
+## (tests/playtest.ps1). Anywhere else the flag is ignored, so a player's save is never touched.
 const PLAYTEST_FLAG := "--dtm-playtest=wardrobe"
 
 func _ready() -> void:
@@ -39,7 +39,7 @@ func _ready() -> void:
 					grant(id)
 			print("Wardrobe playtest: placeholder items granted in the isolated profile ", OS.get_user_data_dir())
 		else:
-			push_warning("Ignoring %s: it needs a debug build and an isolated profile (tools/playtest.ps1)" % PLAYTEST_FLAG)
+			push_warning("Ignoring %s: it needs a debug build and an isolated profile (tests/playtest.ps1)" % PLAYTEST_FLAG)
 
 static func playtest_allowed(debug_build: bool, profile: String, user_dir: String) -> bool:
 	profile = profile.replace("\\", "/").trim_suffix("/")

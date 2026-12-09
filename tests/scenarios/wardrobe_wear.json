@@ -1,0 +1,121 @@
+{
+  "description": "Wardrobe touch and relaunch",
+  "seeds": {
+    "rng": 9,
+    "idle_rng": 9
+  },
+  "id": "wardrobe_wear",
+  "groups": [
+    "fast",
+    "wardrobe"
+  ],
+  "steps": [
+    {
+      "settings": "open"
+    },
+    {
+      "assert": [
+        [
+          "wardrobe_entry",
+          "==",
+          false
+        ]
+      ]
+    },
+    {
+      "settings": "close"
+    },
+    {
+      "own": "hat-stock-demo"
+    },
+    {
+      "settings": "open"
+    },
+    {
+      "settings": "wardrobe"
+    },
+    {
+      "wardrobe_tap": [
+        "head",
+        "hat-stock-demo"
+      ]
+    },
+    {
+      "assert": [
+        [
+          "reaction_active",
+          "==",
+          false
+        ],
+        [
+          "wardrobe_rows",
+          "==",
+          {
+            "head/": false,
+            "head/hat-stock-demo": true
+          }
+        ]
+      ]
+    },
+    {
+      "capture": "portrait_worn"
+    },
+    {
+      "restart": "quit"
+    },
+    {
+      "assert": [
+        [
+          "attachments",
+          "==",
+          [
+            "head"
+          ]
+        ]
+      ]
+    },
+    {
+      "viewport": [
+        1280,
+        720
+      ]
+    },
+    {
+      "settings": "open"
+    },
+    {
+      "settings": "wardrobe"
+    },
+    {
+      "capture": "landscape_worn"
+    },
+    {
+      "wardrobe_tap": [
+        "head",
+        ""
+      ]
+    },
+    {
+      "assert": [
+        [
+          "attachments",
+          "==",
+          []
+        ]
+      ]
+    },
+    {
+      "restart": "quit"
+    },
+    {
+      "assert": [
+        [
+          "equipped",
+          "==",
+          {}
+        ]
+      ]
+    }
+  ],
+  "version": 1
+}

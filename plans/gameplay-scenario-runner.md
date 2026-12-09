@@ -163,6 +163,11 @@ for what scripts cannot show: real touch feel, device audio, focus behavior and 
 
 ## Restart scenarios (2026-12-08)
 
+C3 Wardrobe fixtures extend this flow with `settings` navigation and `wardrobe_tap` on
+`[slot, item_id]`. An empty item ID taps None. The runner hits the centers of the live
+controls with press and release events. `wardrobe_wear` checks wear and removal over
+relaunches, and `wardrobe_newer_save` checks Settings with unreadable newer saves.
+
 Status: **implemented on `claude/restart-scenario`, in review.** Requested by the owner on 2026-12-08 after #81–#83 merged; it fulfils the `restart` and `save_fixture` steps this plan and `plans/save-system.md` (Tests: "Restart") already listed. Test-only; no game code changed.
 
 Player-visible behavior: none.
