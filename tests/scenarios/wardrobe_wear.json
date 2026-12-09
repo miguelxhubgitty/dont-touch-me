@@ -58,6 +58,15 @@
       ]
     },
     {
+      "assert": [
+        [
+          "intro_visible",
+          "==",
+          false
+        ]
+      ]
+    },
+    {
       "capture": "portrait_worn"
     },
     {
@@ -85,6 +94,15 @@
     },
     {
       "settings": "wardrobe"
+    },
+    {
+      "assert": [
+        [
+          "intro_visible",
+          "==",
+          false
+        ]
+      ]
     },
     {
       "capture": "landscape_worn"

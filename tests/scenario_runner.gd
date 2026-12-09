@@ -18,7 +18,7 @@ const MAX_STEPS := 400
 const OPS := ["==", "!=", "<", "<=", ">", ">=", "in", "has", "lacks"]
 const FIELDS := ["tick", "idle_time", "stage", "special_idle", "asleep", "annoyance", "tier", "streak",
 	"reaction", "reaction_active", "elapsed", "body_x", "body_y", "scale_x", "scale_y", "angle",
-	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled", "owned", "equipped", "menu", "wardrobe_entry", "wardrobe_rows", "wardrobe_locked"]
+	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled", "owned", "equipped", "menu", "wardrobe_entry", "wardrobe_rows", "wardrobe_locked", "intro_visible"]
 const ACTIONS := ["ticks", "until", "poke", "arm_idle", "assert", "capture", "viewport", "label", "equip", "unequip",
 	"save_probe", "save_wait", "save_fixture", "restart", "own", "wear", "take_off", "settings", "wardrobe_tap"]
 ## Player inventory steps go through the Customization autoload and are saved, so they are allowed
@@ -584,6 +584,7 @@ func value_of(field: String):
 				rows[key] = wardrobe_menu().tiles[key].button_pressed
 			return rows
 		"wardrobe_locked": return wardrobe_menu().message.text
+		"intro_visible": return actor._show_intro()
 	return null
 
 ## Saved data as fixture JSON would hold it (whole numbers are floats there), for == comparisons.
