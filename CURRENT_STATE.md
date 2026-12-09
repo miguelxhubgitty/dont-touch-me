@@ -15,6 +15,9 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 ## Recent integrations and review queue
 
+- The developer-only 2.5D prototype is in review. The isolated combined Windows launcher can move and lift the blob, toggle perspective, and approach the placed C4 stool. Furniture activity clips and player-facing movement controls remain future work. See [the playtest and design](plans/spatial-movement.md).
+- [PR #84](https://github.com/miguelxhubgitty/dont-touch-me/pull/84) merged as `8c813de` after Windows and CI checks. Yawn uses the approved cavity and tongue shading in both renderers.
+
 - [C4 furniture placement](https://github.com/miguelxhubgitty/dont-touch-me/pull/91) awaits visual
   approval. The bottom Furniture menu places the stock stool in a lower foreground slot and uses
   the existing inventory and SaveStore. The room also supports upper background placement. Both

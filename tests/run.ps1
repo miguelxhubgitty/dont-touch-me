@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 
 $root = Split-Path -Parent $PSScriptRoot
-$fast = @('behavior', 'annoyance_stage_1', 'idle_stage_2', 'animation_polish', 'android_privacy_policy', 'ios_privacy_policy', 'audio_shutdown', 'movement_continuity', 'save_store', 'customization_inventory', 'wardrobe_menu')
+$fast = @('behavior', 'annoyance_stage_1', 'idle_stage_2', 'animation_polish', 'android_privacy_policy', 'ios_privacy_policy', 'audio_shutdown', 'movement_continuity', 'save_store', 'customization_inventory', 'wardrobe_menu', 'spatial_movement')
 $audio = @('audio', 'audio_mute', 'audio_click_attenuation', 'audio_interruption_fades',
     'audio_volume_balance', 'audio_preview_menu_test', 'audio_voice_timing',
     'audio_variation', 'audio_volume_controls', 'animation_audio_cues', 'manual_landscape')

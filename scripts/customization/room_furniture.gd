@@ -4,6 +4,7 @@ extends Node2D
 const AssetCatalog := preload("res://scripts/customization/asset_catalog.gd")
 const WardrobeMenu := preload("res://scripts/customization/wardrobe_menu.gd")
 const RoomFloor := preload("res://scripts/room_floor.gd")
+const SpatialMovement := preload("res://scripts/spatial_movement.gd")
 const LAYOUT_PATH := "res://assets/customization/room_layout.json"
 
 var customization: Node
@@ -16,6 +17,7 @@ var tiles: Dictionary = {}
 var room_layout: Dictionary
 var item_layout: Dictionary
 var shadow_radii := Vector2.ZERO
+var spatial_scale := 1.0
 
 func _ready() -> void:
 	sprite.centered = false
@@ -56,10 +58,15 @@ func _position_sprite() -> void:
 	var size := get_viewport_rect().size
 	var placement: Dictionary = item_layout.placement
 	var zone: Dictionary = room_layout.zones[placement.zone]
-	var scale_factor := minf(item_layout.scale, size.x * float(item_layout.max_viewport_width_fraction) / sprite.region_rect.size.x)
+	var width_cap := size.x * float(item_layout.max_viewport_width_fraction) / sprite.region_rect.size.x
+	var fitted_scale := minf(float(item_layout.scale), width_cap)
+	var x := maxf(size.x * float(placement.lateral_fraction), -sprite.offset.x * fitted_scale + 18.0)
+	var scale_factor := minf(float(item_layout.scale) * spatial_scale, width_cap)
+	var left_extent := -sprite.offset.x
+	if spatial_scale != 1.0 and left_extent > 0.0:
+		scale_factor = minf(scale_factor, (x - 18.0) / left_extent)
 	sprite.scale = Vector2.ONE * scale_factor
 	var width := sprite.region_rect.size.x * scale_factor
-	var x := maxf(size.x * float(placement.lateral_fraction), -sprite.offset.x * scale_factor + 18.0)
 	sprite.position = Vector2(x, size.y * float(zone.ground_fraction))
 	var band: Array = room_layout.movement_band
 	var reserve: Array = room_layout.window_reserve
@@ -71,6 +78,27 @@ func _position_sprite() -> void:
 	sprite.z_index = int(zone.depth_sign) * clampi(int(item_layout.render_order), 1, 64)
 	shadow_radii = width * Vector2(item_layout.shadow_width_fraction, item_layout.shadow_depth_fraction)
 	queue_redraw()
+
+func spatial_approach() -> Dictionary:
+	if sprite.texture == null or not sprite.visible or not item_layout.has("approach_anchor"):
+		return {}
+	var offset: Array = item_layout.approach_anchor
+	var ground := SpatialMovement.ground_from_view(sprite.position, get_viewport_rect().size)
+	return {"id": customization.visible_placement(), "point": ground + Vector2(offset[0], offset[1])}
+
+func sync_spatial_display(actor_ground_row: float, movement: SpatialMovement) -> void:
+	if sprite.texture == null:
+		return
+	var size := get_viewport_rect().size
+	var ground := SpatialMovement.ground_from_view(sprite.position, size)
+	var factor := movement.room_scale(ground.y, size)
+	if not is_equal_approx(factor, spatial_scale):
+		spatial_scale = factor
+		_position_sprite()
+	var order := clampi(int(item_layout.render_order), 1, 64)
+	# At an equal ground row the item's configured order breaks the tie.
+	sprite.z_index = order + 2 if sprite.position.y >= actor_ground_row else order - 67
+	z_index = sprite.z_index - 1
 
 func _draw() -> void:
 	if sprite.texture == null or not sprite.visible:

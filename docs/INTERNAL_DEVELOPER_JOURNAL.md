@@ -663,3 +663,7 @@ The annotated layout moves placement anchors out of the horizontal travel band. 
 zone draws behind the blob, the lower zone draws in front, and the upper center is reserved
 for a future window. The stock stool is smaller and placed in the lower zone. Tests switch
 to an upper anchor and also overlap a lower stool with the blob to exercise input through it.
+
+## 2.5D room movement developer prototype
+
+PR #84 is the baseline for both renderers. The spatial playtest keeps the reaction clock and curves in `scripts/blob.gd`, separates scripted lift from local pose effects, and composes optional perspective and manual lift outside the artwork. `scripts/spatial_movement.gd` moves the blob toward a ground target and releases control to the reaction controller on a hit. The stool's logical approach anchor lives alongside its existing art pivot in `assets/customization/room_layout.json`. The room compares ground rows for painter order, so manual or scripted lift cannot swap the blob and stool. The spatial suite exercises both renderers through actual routed input in portrait and landscape.

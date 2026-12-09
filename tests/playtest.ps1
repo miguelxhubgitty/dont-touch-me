@@ -8,8 +8,8 @@ test-output/playtest/<Feature>/profile, like tests/run.ps1 does for tests, so a 
 and settings are never read or written. The profile is kept between launches so persistence can be
 tried by quitting and launching again; -Fresh starts a new profile folder instead (older ones stay).
 Wardrobe mode grants available wearables. Combined mode also grants available furniture and
-enables the developer annoyance meter. Both require an isolated debug profile. Open Settings
-and choose Wardrobe or Room.
+enables the developer annoyance meter. Both require an isolated debug profile. Use the bottom
+Wardrobe and Furniture buttons. Add -Spatial to combined mode for the room movement controls.
 
 .EXAMPLE
 pwsh -File tests/playtest.ps1 -Feature wardrobe
@@ -21,11 +21,17 @@ param(
     [string]$Godot = 'godot',
     [switch]$PrintOnly,
     [switch]$AnnoyanceMeter,
+    [switch]$Spatial,
+    [switch]$Perspective,
+    [switch]$Fallback,
     [ValidateRange(0, 3600)][int]$QuitAfterFrames = 0
 )
 $ErrorActionPreference = 'Stop'
+if ($Spatial -and $Feature -ne 'combined') { throw '-Spatial requires -Feature combined.' }
+if (($Perspective -or $Fallback) -and -not $Spatial) { throw '-Perspective and -Fallback require -Spatial.' }
 $root = Split-Path -Parent $PSScriptRoot
 $base = Join-Path $root "test-output/playtest/$Feature"
+if ($Spatial) { $base = Join-Path $root 'test-output/playtest/spatial' }
 $profileDir = Join-Path $base 'profile'
 if ($Fresh -and (Test-Path -LiteralPath $profileDir)) {
     $profileDir = Join-Path $base ('profile-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
@@ -39,6 +45,9 @@ $arguments = @('--path', $root, '--resolution', $size)
 if ($QuitAfterFrames) { $arguments += @('--quit-after', "$QuitAfterFrames") }
 $arguments += @('--', "--dtm-playtest=$Feature")
 if ($AnnoyanceMeter -or $Feature -eq 'combined') { $arguments += '--dtm-annoyance-meter' }
+if ($Spatial) { $arguments += '--dtm-spatial' }
+if ($Perspective) { $arguments += '--dtm-spatial-perspective' }
+if ($Fallback) { $arguments += '--dtm-spatial-fallback' }
 
 Write-Host "Checkout: $root"
 Write-Host "Isolated profile: $profileDir"
