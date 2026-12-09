@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import stat
@@ -254,8 +255,9 @@ def find_makeappx(given: str | None) -> Path:
     located = shutil.which("makeappx.exe")
     if located:
         return Path(located)
-    roots = [Path(r"C:\Program Files (x86)\Windows Kits\10\bin"),
-             Path(r"C:\Program Files\Windows Kits\10\bin")]
+    roots = [Path(os.environ[key]) / "Windows Kits/10/bin"
+             for key in ("ProgramFiles(x86)", "ProgramW6432", "ProgramFiles")
+             if os.environ.get(key)]
     options = [p for root in roots if root.exists() for p in root.glob("*/x64/makeappx.exe")]
     if options:
         return sorted(options, reverse=True)[0]
