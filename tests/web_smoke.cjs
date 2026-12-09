@@ -7,10 +7,12 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
 (async () => {
   const [url, output] = process.argv.slice(2);
   assert(url.startsWith('http://127.0.0.1:'), 'Only local release testing is allowed');
+  const programFiles = process.env.ProgramW6432 || process.env.ProgramFiles;
+  const edgeRoots = [process.env['ProgramFiles(x86)'], programFiles].filter(Boolean);
   const candidates = [process.env.BROWSER_EXECUTABLE,
-    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-    'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-    'C:/Program Files/Google/Chrome/Application/chrome.exe', chromium.executablePath()].filter(Boolean);
+    ...edgeRoots.map(root => path.join(root, 'Microsoft', 'Edge', 'Application', 'msedge.exe')),
+    programFiles && path.join(programFiles, 'Google', 'Chrome', 'Application', 'chrome.exe'),
+    chromium.executablePath()].filter(Boolean);
   const executablePath = candidates.find(p => fs.existsSync(p));
   assert(executablePath, 'Install/configure a supported browser before runtime validation');
   const browser = await chromium.launch({ executablePath, headless: true,
