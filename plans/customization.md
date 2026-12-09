@@ -1,6 +1,6 @@
 # Customization: inventory, wearables and furniture (proposal)
 
-Status: **Approved by the owner 2026-12-03: head, face, neck and back slots; the existing vault placeholder hat; the proposed reaction rules for the prototype, subject to visual review; deformation, layering and both renderers; C1 first, with the wardrobe UI and final furniture placement deferred until reviewed; no waiting for original art. C1 implemented on `claude/customization-plan` (PR #83, stacked on #81), awaiting visual review.**
+Status: **Approved by the owner 2026-12-03: head, face, neck and back slots; the existing vault placeholder hat; the proposed reaction rules for the prototype, subject to visual review; deformation, layering and both renderers; C1 first, with the wardrobe UI and final furniture placement deferred until reviewed; no waiting for original art. C1 implemented on `claude/customization-plan` (PR #83, stacked on #81), awaiting visual review.** **C1 merged 2026-12-08 (#83, `3e8d797`). C2 design approved by the owner 2026-12-08 (all six recommended decisions) and implemented with C2b on `claude/customization-c2-design` (PR #87), in review.**
 Base: `origin/main` at `f487c84`. Workstream 3 of 3; roadmap tasks T12, T14 and T15 (features
 F12, F14, F15). Object-dependent activities (T13, F13) and modular anatomy beyond one prototype
 part are out of scope here.
@@ -144,3 +144,151 @@ Owner decision: C1 is approved technically, not artistically; final placement, s
 - **Rigid and deformable modes:** `deform` follows the body's squash, stretch and tilt (authored: child of `Breathing`). `rigid`, the default and the hat's setting, sits on the deformed anchor point and follows tilt but keeps its own scale (authored: sibling of `Breathing`, placed from its transform each pose). Both renderers use the same `placement()` function.
 - **No hardcoded positions:** slot anchors and draw order moved from code to `assets/customization/slots.json` (`head` uses the top of the current body outline).
 - **Evidence:** `customization_attachments` 3,000 checks, now including: hats default to rigid, rigid placement keeps its scale through FLATTEN, deform placement equals body transform × fit, offset/rotation/scale applied around the pivot, invalid fits refused, slot anchors read from data. The hat scenario still passes. The refreshed review board shows the rigid hat keeping its shape on the flattened body and in the Stretch idle. The blob.gd hooks are unchanged, so hat-less rendering stays byte-identical.
+
+## C2 design: catalog, inventory, equipment and the `customization` save section (proposal, 2026-12-08)
+
+Status: **approved 2026-12-08 (all six recommended decisions: `Customization` autoload; register at startup; `items.json` under `assets/customization/`; C2b now; asset gate with C5; first item `hat-stock-demo`). Implemented; see the implementation record below.** Base: `origin/main` at `3e8d797` (#81–#83 merged). Depends on `SaveStore` (#82) and C1 attachments (#83); restart evidence comes from the scenario `restart` step ([PR #86](https://github.com/miguelxhubgitty/dont-touch-me/pull/86)).
+
+Player-visible behavior: **none.** There is still no wardrobe UI and no unlock source, so a player cannot own or wear anything; nothing is registered with `SaveStore` until something is granted, so the current game still creates no save file. Out of scope: wardrobe UI (C3), furniture placement (C4), accessory artwork and fit (art track, C5).
+
+### Current behavior (source)
+
+| Area | Source | Consequence for C2 |
+|---|---|---|
+| Visual equip | `blob.gd` `equip_attachment(slot, asset_id)` / `unequip_attachment(slot)`; `attachments.gd` | Takes an `asset_id`, not an item. Used only by tests and the `equip` scenario step. C2 keeps it as the presentation layer |
+| Asset lookup | `asset_catalog.gd` `resolve()`: reads `asset_map.json`; refuses `shippable: false` outside debug builds | A placeholder item can exist in data but must be unavailable in a release build |
+| Slots | `slots.json`: `head`, `face`, `neck`, `back` | The single source for wearable slot names |
+| Save | `save_store.gd` `register(name, version, default, validate, migrate)`, `set_section()`; writes coalesced (0.9 s) and on close, pause, focus-out | A section that fails `validate` is set aside as `<name>.unreadable` and the feature starts empty, so the validator must check **types**, not catalog membership |
+| Autoload names | `scenario_runner.gd` preloads `main.tscn` at compile time, before autoloads exist (found while building #86: `SaveStore` is not an identifier there) | Game scripts must reach autoloads with `get_node_or_null("/root/<Name>")`, or every test that preloads the scene fails to compile |
+
+### Data
+
+`assets/customization/items.json` (new; beside `asset_map.json` and `slots.json`, so one export rule covers all three):
+
+```json
+{
+  "version": 1,
+  "items": {
+    "hat-stock-demo": {"kind": "wearable", "slot": "head", "asset_id": "wear-hat-demo", "tags": ["hat", "placeholder"]}
+  }
+}
+```
+
+- `id`: lowercase letters, digits and hyphens; stable forever once shipped (saves refer to it).
+- `kind`: `wearable` only in C2. `furniture` is reserved for C4 and refused until then.
+- `slot` must exist in `slots.json`; `asset_id` must be a string (it need not resolve: art never blocks logic).
+- An item is **available** in a build when its asset resolves there. Placeholders are therefore available in debug and test builds and unavailable in release builds.
+
+Save section `customization`, version 1:
+
+```text
+{"owned": {item_id: count 1..99}, "equipped": {slot: item_id}, "placed": {}}
+```
+
+`placed` is reserved for C4 (always `{}` in C2) so C4 needs no migration.
+
+### Logic (pure, no nodes or textures)
+
+`scripts/customization/item_catalog.gd` (static, like `asset_catalog.gd`) and `scripts/customization/inventory.gd` (RefCounted; state in, state out):
+
+```text
+validate_section(data) -> bool:            # types only; unknown ids and slots are allowed
+    data is Dictionary with exactly owned, equipped, placed
+    owned: text keys -> whole numbers 1..99
+    equipped: text keys -> text values
+    placed: Dictionary (must be empty until C4)
+
+grant(state, id, n = 1) -> result:         # test fixtures only in C2; unlocks (T02) later
+    refuse unknown id or n < 1;  owned[id] = min(owned.get(id, 0) + n, 99)
+
+equip(state, id) -> result:
+    refuse: unknown id, not wearable, not owned, not available in this build
+    equipped[item.slot] = id               # replaces whatever was in that slot
+
+unequip(state, slot) -> result:  erase equipped[slot] if present
+
+visible_equipment(state) -> {slot: asset_id}:
+    for slot, id in equipped: include only if id is known, owned, its slot still matches,
+    and it is available in this build. Everything else stays in the data, unshown.
+```
+
+Results are a small enum (`OK`, `UNKNOWN_ITEM`, `NOT_OWNED`, `WRONG_KIND`, `UNAVAILABLE`, `BAD_COUNT`) so C3 can show messages without parsing text. Unknown items and slots from a newer or older catalog are **never removed** by any operation; only an explicit `unequip(slot)` removes that one key.
+
+### Owner of the state, persistence and restore
+
+Recommended: a second autoload, `Customization` (`scripts/customization/customization.gd`), listed after `SaveStore`.
+
+```text
+_ready():
+    store = get_node("/root/SaveStore")
+    state = store.register("customization", 1, DEFAULT, Inventory.validate_section)
+    emit equipment_changed(Inventory.visible_equipment(state))
+
+grant / equip / unequip(...):
+    result = Inventory.<op>(state, ...)
+    if result == OK:
+        store.set_section("customization", state)     # write coalesced; close/pause flush
+        if equipment changed: emit equipment_changed(visible_equipment(state))
+    return result
+
+blob.gd _ready (about 6 lines):
+    customization = get_node_or_null("/root/Customization")
+    if customization: connect equipment_changed -> _apply_equipment; _apply_equipment(customization.visible())
+_apply_equipment(visible):
+    for slot in slots: equip_attachment(slot, visible[slot]) if present, else unequip_attachment(slot)
+```
+
+- **No save file for players yet:** `register` alone writes nothing; the file appears only after a `grant`, which C2 offers to tests only. (Alternative if preferred: register lazily on the first grant.)
+- **Why an autoload rather than state inside `blob.gd`:** the C3 wardrobe panel and future unlocks (T02) need the same state from outside the blob, and the blob is re-created by tests. The cost is one more autoload line in `project.godot`; the alternative keeps everything in `blob.gd` and moves it later.
+- Restore happens on launch through the same signal, so the restart scenario covers "equipped item reappears after relaunch".
+
+### Production JSON export requirements
+
+Checked on `3e8d797` (2026-12-08):
+
+1. **What ships today.** A throwaway `--export-pack "Windows"` (zip format, discarded afterwards) contains `assets/customization/asset_map.json`, `slots.json` and `audio/blob_events.json`, each **byte-identical** to the source, and nothing under `tests/` (so the placeholder PNG does not ship). Godot 4.7.2 treats `.json` as a resource, so `export_filter="all_resources"` already exports it; the earlier review note that customization JSON "will need" `include_filter` entries is not required for the current engine, but the release tooling neither declares nor checks these files.
+2. **Precedent.** `audio/blob_events.json` is listed explicitly in every preset's `include_filter`, enforced by `release/tools/release.py` `audio_export_filters()` (also for the Web, Linux and macOS presets it generates) and checked inside the built pack by `inspect_audio_pack()`, with `tests/test_audio_export.py` and `tests/workflow.ps1` guarding the policy. `apply_aesthetics.ps1` keeps existing include entries.
+3. **Requirement for C2 (recommended):** treat customization data the same way as the audio map:
+   - add `assets/customization/*.json` to every preset's `include_filter` on `main` (five presets today; the release branch adds Web, Linux and macOS);
+   - generalize the include rule in `release.py` (a small `RUNTIME_DATA` list next to `AUDIO_MAP`) so generated presets get it too, and add a pack check that each runtime data file is present and byte-identical;
+   - extend the existing `test_committed_presets_match_generated_policy` test and the `workflow.ps1` assertion.
+   This touches release tooling on `main` (not a release branch) and is listed separately (C2b) so it can be approved or deferred on its own.
+4. **Placeholders in release builds.** `asset_catalog.gd` refuses `shippable: false` assets outside debug builds, so a placeholder item is unavailable there and `visible_equipment()` hides it; the data and any saved ownership survive. `validate_asset_gate.py --mode release` fails while `asset_map.json` holds a placeholder entry, and no release tool runs that gate today. Before C5 ships the first approved item, the release pipeline should run the gate restricted to assets referenced by available items (decision 5).
+5. **Web and mobile.** `user://save.json` lives in IndexedDB (Web) and the app sandbox (Android, iOS). Persistence there stays a manual release check; the restart scenarios cover desktop only.
+
+### Tests (C2)
+
+- New suite `tests/customization_inventory.gd` (`fast`): catalog validation (ids, kinds, slots, duplicates, bad JSON), every operation and result code, unknown ids kept, count cap, `visible_equipment` with unknown, unowned, slot-mismatched and unavailable items, validator accepts unknown ids but rejects wrong types, a release-build simulation where placeholders are unavailable.
+- Scenario runner: new steps `own: <item_id>`, `wear: <item_id>`, `take_off: <slot>` (through `Customization`, so they persist) and fields `owned`, `equipped`; the C1 `equip`/`unequip` steps stay for visual-only checks.
+- Scenario `customization_restart` (`fast`, `save`): own and wear the hat; `restart: quit`; the hat is on (`attachments` has `head`, `equipped` is `{head: hat-stock-demo}`); take it off; `restart: background`; still off and still owned; plus a `save_fixture` with an unknown item and a newer-catalog slot that survive a relaunch and a write untouched.
+- Regression: `fast`, `animation` (both renderers; hat-less rendering byte-identical) and the existing hit suites with the hat worn.
+- Export (if C2b approved): `python` suite (`test_audio_export.py` extended) and `workflow`; one throwaway pack export showing the three JSON files present and byte-identical.
+
+### Acceptance
+
+1. With nothing granted, the game creates no save file and renders exactly as `main`.
+2. Granted and worn items persist across quit, background and relaunch; a forced stop loses at most the last 0.9 s of changes.
+3. Unknown, newer and unavailable items are never removed and never shown.
+4. No wardrobe UI, unlock source, furniture placement or new artwork.
+
+### Open decisions for the owner
+
+1. `Customization` autoload (recommended) or state owned by `blob.gd`.
+2. Register the section at startup (recommended; still writes nothing) or lazily on the first grant.
+3. `items.json` under `assets/customization/` (recommended, one export rule) or `data/items.json` as first sketched above.
+4. C2b release-tooling rule and pack check now (recommended) or when C5 ships the first approved item.
+5. Asset gate in the release pipeline: add with C5 (recommended), scoped to assets referenced by available items.
+6. First item id: `hat-stock-demo` (placeholder) — any naming convention you prefer for shipped items.
+
+### C2 implementation record (2026-12-08)
+
+- **Item definitions:** `assets/customization/items.json` (one item, `hat-stock-demo` → `wear-hat-demo` on `head`) read by `scripts/customization/item_catalog.gd`, which knows nothing about assets, slots' positions or ownership. Bad entries are skipped and listed in `problems`.
+- **Inventory rules:** `scripts/customization/inventory.gd`, pure static functions over the saved data. It takes `lookup(id)` and `available(id)` callables instead of reading any catalog, so tests run it against a fake catalog.
+- **Attachment settings:** unchanged (`asset_catalog.gd`, `asset_map.json`, `slots.json`, `attachments.gd`).
+- **Autoload `Customization`** (`scripts/customization/customization.gd`, after `SaveStore` in `project.godot`) joins the three: availability = slot exists in `slots.json` and the asset resolves for that slot in this build. It reads and writes only through `SaveStore`, so it lives inside whatever `user://` the run has. `blob.gd` gains `_connect_customization()` and `_apply_equipment()` (reached by `/root/Customization` path), and touches attachments only when a slot's asset changes, so a hat-less blob is unchanged.
+- **Preserving data (deviation approved by the owner 2026-12-08):** the section validator checks only the three containers, not each entry, so one odd entry from a newer game cannot set the whole inventory aside; odd entries are kept and judged when used. `grant` refuses (`BAD_DATA`) rather than overwrite a count it cannot read. Extra keys in the section are kept. A section with broken containers is still kept whole as `customization.unreadable` by `SaveStore`.
+- **Refused saves (review fix, 2026-12-08):** `grant`, `equip` and `unequip` work on a copy and keep it only when `SaveStore` will write it: saving is enabled and `set_section()` accepts it. Otherwise they return `SAVE_REFUSED` and change nothing in memory, emit no `equipment_changed` and leave the file untouched. This covers a `customization` section written by a newer game version (read-only; other sections still save and it is written back unchanged), a whole save file from a newer schema (nothing read or written), a failed or blocked write, and no `SaveStore`. The C2 version ignored `set_section()`'s result, so these changes looked successful and were lost on the next launch.
+- **C2b export:** every preset's `include_filter` lists `assets/customization/*.json`; `release/tools/release.py` `RUNTIME_DATA` makes `audio_export_filters()` keep it (also for generated Web, Linux and macOS presets) and `inspect_audio_pack()` now requires each customization JSON in the pack, byte-identical, recording `runtime_data_sha256`. `validate_package.gd` and `tests/workflow.ps1` check the filter; `tests/test_audio_export.py` covers missing and stale files.
+- **Tests:** `customization_inventory` (90 checks, `fast`); scenarios `customization_restart` and `customization_newer_save` (newer section and newer schema through the autoload, across relaunches; steps take an optional `expect` result) (`fast`, 5 relaunches) with steps `own`, `wear`, `take_off` (restart fixtures only, since they are saved) and fields `owned`, `equipped`; synthetic save `tests/scenarios/saves/customization_future`.
+- **Evidence (Windows, Godot 4.7.2):** `fast` (10 suites + 6 scenarios), `animation` (23, both renderers, hat-less renders byte-identical), `audio` (11), `release`, `fingerprints`, `python` and `workflow` pass; `customization_restart -Repeat 3` deterministic. Mutations caught: a stricter per-entry validator (scenario step 18), no blob connection (step 4), no `set_section` (suite), no availability check (suite). Throwaway `--export-pack` for Windows and Android passed the real `inspect_audio_pack()`: the three JSON files ship unchanged and nothing from `tests/` ships. Isolation probe: with a mismatched profile, `customization_inventory`, `scenario_runner` and `profile_guard` exit 1 and a seeded `save.json`/`save.json.tmp` stay untouched (only Godot's own `logs` folder appears).
+- **Not verified:** a release (non-debug) build, where the placeholder hat must be unavailable and hidden (covered by the rule and a fake-catalog test, not by running a release template); macOS; Web and mobile persistence (manual release checks).

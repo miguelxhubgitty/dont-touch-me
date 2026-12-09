@@ -62,6 +62,8 @@ class AudioApprovalTests(unittest.TestCase):
         new_preset = 'include_filter="THIRD_PARTY_NOTICES.txt"\nexclude_filter="tests/*"\n'
         filters = release.audio_export_filters(new_preset)
         self.assertIn('audio/blob_events.json', filters)
+        self.assertIn('assets/customization/*.json', filters)
+        self.assertEqual(release.audio_export_filters(filters), filters)
         self.assertIn('audio/prototypes/*', filters)
         self.assertIn('audio/voice/puppy_real_3.ogg.import', filters)
         self.assertNotIn('audio/voice/puppy_real_1.ogg', filters)
@@ -72,7 +74,7 @@ class AudioPackTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.path = Path(self.temp.name) / 'audio.zip'
-        self.files = {name: (ROOT / name).read_bytes() for name in (release.AUDIO_MAP, release.NOTICES)}
+        self.files = {name: (ROOT / name).read_bytes() for name in (release.AUDIO_MAP, release.NOTICES, *release.runtime_data_files())}
         for stream in release.approved_audio():
             payload = f'.godot/imported/{Path(stream).name}.sample'
             self.files[stream + '.import'] = f'[remap]\npath="res://{payload}"\n'.encode('utf-8')
@@ -113,6 +115,21 @@ class AudioPackTests(unittest.TestCase):
         self.files[release.AUDIO_MAP] = b'{}'
         with self.assertRaisesRegex(RuntimeError, 'stale packaged file'):
             self.pack()
+
+    def test_customization_data_must_ship_unchanged(self):
+        names = release.runtime_data_files()
+        self.assertEqual(names, ['assets/customization/asset_map.json', 'assets/customization/items.json', 'assets/customization/slots.json'])
+        self.assertEqual(set(self.pack()['runtime_data_sha256']), set(names))
+        for name in names:
+            with self.subTest(name=name):
+                original = self.files[name]
+                self.files[name] = b'{}'
+                with self.assertRaisesRegex(RuntimeError, 'stale packaged file: ' + name):
+                    self.pack()
+                del self.files[name]
+                with self.assertRaisesRegex(RuntimeError, 'stale packaged file: ' + name):
+                    self.pack()
+                self.files[name] = original
 
 
 class AudioReceiptTests(unittest.TestCase):

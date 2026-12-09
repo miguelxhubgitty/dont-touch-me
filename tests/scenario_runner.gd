@@ -18,9 +18,13 @@ const MAX_STEPS := 400
 const OPS := ["==", "!=", "<", "<=", ">", ">=", "in", "has", "lacks"]
 const FIELDS := ["tick", "idle_time", "stage", "special_idle", "asleep", "annoyance", "tier", "streak",
 	"reaction", "reaction_active", "elapsed", "body_x", "body_y", "scale_x", "scale_y", "angle",
-	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled"]
+	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled", "owned", "equipped"]
 const ACTIONS := ["ticks", "until", "poke", "arm_idle", "assert", "capture", "viewport", "label", "equip", "unequip",
-	"save_probe", "save_wait", "save_fixture", "restart"]
+	"save_probe", "save_wait", "save_fixture", "restart", "own", "wear", "take_off"]
+## Player inventory steps go through the Customization autoload and are saved, so they are allowed
+## only in restart fixtures, whose segments run in their own processes and start from no save.
+const Inventory := preload("res://scripts/customization/inventory.gd")
+const INVENTORY_ACTIONS := ["own", "wear", "take_off"]
 ## How a segment ends before the next process starts:
 ## quit: the window close request a player sends (every node is notified, then a normal exit);
 ## background: the mobile app is paused, then the OS ends it without further notice;
@@ -47,6 +51,7 @@ var segment := -1
 var restart_mode := ""
 ## The game's SaveStore autoload (autoload names are not script identifiers in a --script run).
 var store: Node
+var customization: Node
 
 func _initialize() -> void:
 	if not profile_is_isolated():
@@ -63,6 +68,7 @@ func fail(message: String) -> void:
 func run() -> void:
 	audio_cleanup.attach(self)
 	store = root.get_node("SaveStore")
+	customization = root.get_node("Customization")
 	var ids: Array[String] = []
 	var repeat := 1
 	for arg in OS.get_cmdline_user_args():
@@ -243,6 +249,8 @@ func validate_fixture(data, id: String) -> String:
 			return "step %d: %s" % [index + 1, problem]
 		if steps[index].has("save_fixture") and (index + 1 == steps.size() or not steps[index + 1].has("restart")):
 			return "step %d: save_fixture must be followed by restart (the files are what the next launch finds)" % [index + 1]
+		if INVENTORY_ACTIONS.any(func(action): return steps[index].has(action)) and not steps.any(func(step): return step.has("restart")):
+			return "step %d: own, wear and take_off are saved, so they need a restart fixture (each segment is its own process)" % [index + 1]
 		if steps[index].has("restart") and index + 1 == steps.size():
 			return "step %d: restart must be followed by the steps that check the relaunched game" % [index + 1]
 	return ""
@@ -256,7 +264,7 @@ func validate_step(step) -> String:
 	if kinds.size() != 1: return "needs exactly one action (%s)" % ", ".join(ACTIONS)
 	var kind: String = kinds[0]
 	for key in step:
-		if key != kind and key not in {"until": ["max_ticks"], "poke": ["offset", "input"], "arm_idle": ["at"], "equip": ["slot"]}.get(kind, []):
+		if key != kind and key not in {"until": ["max_ticks"], "poke": ["offset", "input"], "arm_idle": ["at"], "equip": ["slot"], "own": ["expect"], "wear": ["expect"], "take_off": ["expect"]}.get(kind, []):
 			return "unknown key '%s' for %s" % [key, kind]
 	match kind:
 		"ticks": return "" if is_count(step.ticks, 1, MAX_TICKS) else "ticks must be 1..%d" % MAX_TICKS
@@ -284,6 +292,10 @@ func validate_step(step) -> String:
 			if not SAVE_FILES.any(func(file): return FileAccess.file_exists(SAVE_DIR + step.save_fixture + "/" + file)):
 				return "save fixture '%s' has none of %s in %s" % [step.save_fixture, ", ".join(SAVE_FILES), SAVE_DIR + step.save_fixture]
 		"restart": return "" if step.restart in RESTART_MODES else "restart must be one of %s" % ", ".join(RESTART_MODES)
+		"own", "wear", "take_off":
+			if step.has("expect") and not Inventory.Result.has(str(step.expect)): return "expect must be one of " + ", ".join(Inventory.Result.keys())
+			if kind == "take_off": return "" if step.take_off in Blob.Attachments.AssetCatalog.slots() else "take_off needs a slot"
+			return "" if typeof(step[kind]) == TYPE_STRING and step[kind] != "" else "%s needs an item id" % kind
 	return ""
 
 func validate_conditions(conditions) -> String:
@@ -427,6 +439,23 @@ func do_step(fixture: Dictionary, step: Dictionary) -> String:
 		record("save_fixture %s (synthetic files)" % step.save_fixture)
 	elif step.has("restart"):
 		record("restart %s" % step.restart)
+	elif step.has("own") or step.has("wear") or step.has("take_off"):
+		var result: int
+		var action: String
+		if step.has("own"):
+			result = customization.grant(step.own)
+			action = "own " + step.own
+		elif step.has("wear"):
+			result = customization.equip(step.wear)
+			action = "wear " + step.wear
+		else:
+			result = customization.unequip(step.take_off)
+			action = "take_off " + step.take_off
+		var expected: String = step.get("expect", "OK")
+		var got: String = Inventory.Result.keys()[result]
+		if got != expected:
+			return "%s: expected %s, got %s" % [action, expected, got]
+		record(action if got == "OK" else "%s -> %s" % [action, got])
 	elif step.has("viewport"):
 		view.size = Vector2i(int(step.viewport[0]), int(step.viewport[1]))
 		actor._resize() # The manual actor does not run _process, which normally calls this.
@@ -491,7 +520,13 @@ func value_of(field: String):
 		"save_notice": return store.notice
 		"save_files": return save_files()
 		"saving_enabled": return store.saving_enabled
+		"owned": return as_json(customization.data.owned)
+		"equipped": return as_json(customization.data.equipped)
 	return null
+
+## Saved data as fixture JSON would hold it (whole numbers are floats there), for == comparisons.
+func as_json(value):
+	return JSON.parse_string(JSON.stringify(value))
 
 ## JSON numbers are floats; recorded values are rounded to 4 decimals, so numbers match within that.
 func same(a, b) -> bool:

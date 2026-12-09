@@ -55,6 +55,8 @@ func _initialize() -> void:
 			continue
 		check(str(presets.get_value(section, "exclude_filter")).contains("release/*"), "release material excluded from game")
 		check(str(presets.get_value(section, "include_filter")).contains("THIRD_PARTY_NOTICES.txt"), "license notices included")
+		if FileAccess.file_exists("res://assets/customization/items.json"):
+			check(str(presets.get_value(section, "include_filter")).contains("assets/customization/*.json"), "customization data included")
 		if FileAccess.file_exists("res://assets/fonts/OFL-Space-Grotesk.txt"):
 			check(str(presets.get_value(section, "include_filter")).contains("assets/fonts/OFL-Space-Grotesk.txt"), "Space Grotesk license included")
 	check(not presets.get_value("preset.2.options", "package/signed"), "AAB preparation cannot claim a production signature")

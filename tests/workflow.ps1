@@ -81,6 +81,9 @@ try {
         if (Test-Path -LiteralPath 'release/audio-manifest.json') {
             Assert-Workflow ($appliedPresets.Contains('audio/blob_events.json')) 'Runtime event map remains included'
         }
+        if (Test-Path -LiteralPath 'assets/customization/items.json') {
+            Assert-Workflow ($appliedPresets.Contains('assets/customization/*.json')) 'Customization data remains included'
+        }
         Assert-Workflow (-not (Invoke-Git -Arguments @('diff', '--name-only', 'HEAD', '--', 'release/assets', 'release/assets-inventory.json'))) 'No old captures/manifests copied or regenerated'
         Assert-Workflow (-not (Invoke-Git -Arguments @('diff', '--name-only', $aesthetic, '--', 'assets/fonts', 'assets/typography', 'scripts/typography.gd'))) 'Approved font, phrase and runtime resources preserved'
         Invoke-Git -Arguments @('diff', '--cached', '--check')
