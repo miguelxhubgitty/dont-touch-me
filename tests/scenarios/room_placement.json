@@ -7,9 +7,10 @@
   "steps": [
     {"own": "hat-stock-demo"},
     {"own": "stool-stock-demo"},
-    {"wear": "hat-stock-demo"},
     {"settings": "open"},
     {"settings": "room"},
+    {"assert": [["intro_visible", "==", false]]},
+    {"wear": "hat-stock-demo"},
     {"room_tap": "stool-stock-demo"},
     {"assert": [["placed", "==", {"floor_left": "stool-stock-demo"}], ["room_fits", "==", true], ["attachments", "==", ["head"]], ["annoyance", "==", 0]]},
     {"capture": "portrait"},

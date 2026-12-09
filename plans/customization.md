@@ -430,3 +430,14 @@ placement. Unknown values are preserved, and refusal leaves the view and data un
 
 The combined launcher seeds the existing stock hat and stool in its isolated debug profile.
 The stool hash matches the stock vault placeholder. It remains a test asset.
+
+### C4 visual revision for manual review
+
+Wardrobe and Furniture have separate bottom controls and open upward. The gear and speaker
+remain at the top, with a crossed-out speaker when muted. The developer meter retains its
+own space below the customization controls. The game title stays clear when customization opens.
+
+The existing stool is sized against the blob's resting width and shares its orthographic
+ground and shadow color. Its size cap on narrow screens, lateral position, artwork bounds,
+foot anchor, and shadow dimensions are adjustable in `assets/customization/room_layout.json`.
+The floor projection reuses the existing blob baseline and leaves movement and hit testing intact.

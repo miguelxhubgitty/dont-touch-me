@@ -2,6 +2,7 @@ extends Node2D
 ## One clock owns every pose. No asynchronous reactions or overlapping tweens.
 const AudioManager = preload("res://scripts/audio_manager.gd")
 const WardrobeMenu = preload("res://scripts/customization/wardrobe_menu.gd")
+const RoomFloor = preload("res://scripts/room_floor.gd")
 const DeveloperAnnoyanceMeter = preload("res://scripts/developer_annoyance_meter.gd")
 const CustomizationHooks = preload("res://scripts/customization/customization.gd")
 const Attachments = preload("res://scripts/customization/attachments.gd")
@@ -114,7 +115,7 @@ var bubble := ""
 var bubble_alpha := 0.0
 var touch_flash := 0.0
 var intro_alpha := 1.0
-var wardrobe_panel: Control
+var customization_settings: Button
 var last_size := Vector2.ZERO
 var font: Font
 var audio_manager: Node
@@ -156,7 +157,7 @@ func _resize() -> void:
 		audio_manager.cancel_reaction()
 	# A resize cancels the current motion cleanly, including offscreen escape.
 	jump_returning = false
-	anchor = Vector2(size.x * 0.5, size.y * 0.58)
+	anchor = Vector2(size.x * 0.5, RoomFloor.baseline(size.y))
 	origin = anchor
 	destination = anchor
 	reaction = Reaction.NONE
@@ -729,11 +730,13 @@ func _add_wardrobe(settings_button) -> void:
 	var menu := WardrobeMenu.new()
 	menu.setup(customization, settings_button)
 	settings_button.add_menu("Wardrobe", menu, menu.has_items)
-	wardrobe_panel = menu
-	menu.visibility_changed.connect(queue_redraw)
+	customization.placement_changed.connect(settings_button.refresh_customization_entries)
+	customization_settings = settings_button
+	settings_button.panel.visibility_changed.connect(queue_redraw)
 
 func _show_intro() -> bool:
-	return intro_alpha > 0.0 and attachments == null and (wardrobe_panel == null or not wardrobe_panel.is_visible_in_tree())
+	var customization_open: bool = customization_settings != null and customization_settings.panel.visible and customization_settings.panel_anchor != customization_settings
+	return intro_alpha > 0.0 and attachments == null and not customization_open
 
 ## visible: slot -> asset_id. Leaves slots alone that already show the right asset.
 func _apply_equipment(visible: Dictionary) -> void:
@@ -820,7 +823,7 @@ func _draw() -> void:
 		_text_center("Don't Touch Me", Vector2(last_size.x * 0.5, last_size.y * 0.25 - 42), 40, Color(INK, intro_alpha))
 		_text_center("(especially the little one)", Vector2(last_size.x * 0.5, last_size.y * 0.84), 19, Color(MUTED, intro_alpha * 0.8))
 	var height := maxf(0.0, anchor.y - body_position.y)
-	_ellipse(Vector2(body_position.x, anchor.y + 5), Vector2(111.0 - minf(height * 0.2, 45), 13), Color(0.35, 0.31, 0.24, 0.075))
+	_ellipse(Vector2(body_position.x, anchor.y + RoomFloor.SHADOW_DROP), Vector2(111.0 - minf(height * 0.2, 45), 13), RoomFloor.SHADOW_COLOR)
 	draw_set_transform(body_position, body_angle, _fallback_body_scale())
 	if attachments != null:
 		attachments.draw_fallback(self, true)

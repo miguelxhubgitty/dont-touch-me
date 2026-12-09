@@ -1,0 +1,11 @@
+{
+  "floor_left": {
+    "lateral_fraction": 0.18,
+    "scale": 1.62,
+    "max_viewport_width_fraction": 0.306,
+    "ground_anchor": [128, 236],
+    "art_bounds": [55, 121, 147, 115],
+    "shadow_width_fraction": 0.41,
+    "shadow_depth_fraction": 0.06
+  }
+}

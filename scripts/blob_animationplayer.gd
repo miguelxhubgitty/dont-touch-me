@@ -307,7 +307,7 @@ func _draw() -> void:
 		_text_center("Don't Touch Me", Vector2(last_size.x*.5,last_size.y*.25-42),40,Color(INK,intro_alpha))
 		_text_center("(especially the little one)",Vector2(last_size.x*.5,last_size.y*.84),19,Color(MUTED,intro_alpha*.8))
 	var height := maxf(0, anchor.y-body_position.y)
-	_ellipse(Vector2(body_position.x,anchor.y+5),Vector2(111-minf(height*.2,45),13),Color(.35,.31,.24,.075))
+	_ellipse(Vector2(body_position.x, anchor.y + RoomFloor.SHADOW_DROP), Vector2(111 - minf(height * 0.2, 45), 13), RoomFloor.SHADOW_COLOR)
 	if spike_extension > 0.0:
 		draw_set_transform(body_position, breathing.rotation, breathing.scale)
 		_draw_puffer_spikes(idle_outline)

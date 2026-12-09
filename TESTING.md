@@ -7,7 +7,7 @@ The launcher prints the profile and save paths before starting Godot.
 
 For C4 use `pwsh -File tests/playtest.ps1 -Feature combined` from the checkout.
 This seeds the stock hat and stool in its isolated debug profile and turns on the
-developer annoyance meter. Open **Settings → Wardrobe** or **Settings → Room**.
+developer annoyance meter. Use **Wardrobe** and **Furniture** at the bottom.
 Use `tests/run.ps1 -Scenario room_placement -Render` for the two orientation captures.
 
 ## Development test runner

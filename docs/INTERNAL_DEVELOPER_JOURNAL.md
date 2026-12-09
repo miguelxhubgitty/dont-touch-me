@@ -646,3 +646,9 @@ The restart fixture also keeps the worn hat in place while removing furniture.
 The first rendered review showed the authored renderer still drew the title over the hat.
 It now uses the same title visibility check as the fallback renderer. Neither attachment
 coordinates nor movement rules changed.
+
+The visual follow-up separates the gear and speaker from the two bottom customization controls.
+The first upward Furniture panel obscured part of the blob in landscape, so its choices now sit
+side by side. The stock stool's measured artwork bounds exclude transparent padding when
+calculating its size and foot anchor. Both shadows share the original blob floor baseline.
+The developer meter remains below the controls. Review captures use the existing placeholders.

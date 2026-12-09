@@ -497,7 +497,7 @@ func wardrobe_entry() -> Button:
 	return settings_entry("Wardrobe")
 
 func settings_entry(title: String) -> Button:
-	for child in settings_button().settings_menu.get_children():
+	for child in actor.get_node("SoundHUD/CustomizationBar").get_children():
 		if child is Button and child.text == title:
 			return child
 	return null
@@ -518,7 +518,7 @@ func tap_settings(step: Dictionary) -> String:
 		match step.settings:
 			"open", "close": button = settings_button()
 			"wardrobe": button = wardrobe_entry()
-			"room": button = settings_entry("Room")
+			"room": button = settings_entry("Furniture")
 			"back":
 				var open_menu = room().menu if room().menu.visible else wardrobe_menu()
 				for child in open_menu.get_children():
@@ -535,6 +535,10 @@ func tap_settings(step: Dictionary) -> String:
 		touch.pressed = down
 		view.push_input(touch, true)
 	await process_frame
+	if step.get("settings") in ["wardrobe", "room"]:
+		await process_frame
+		if settings_button().panel.get_global_rect().end.y > button.get_global_rect().position.y:
+			return "customization panel did not open above its HUD control"
 	return ""
 
 func advance_ticks(count: int) -> void:
@@ -604,7 +608,7 @@ func value_of(field: String):
 			if sprite.texture == null: return false
 			var bounds := sprite.get_global_transform_with_canvas() * sprite.get_rect()
 			var viewport := Rect2(Vector2.ZERO, Vector2(view.size))
-			return viewport.encloses(bounds) and (not room().menu.is_visible_in_tree() or viewport.encloses(room().menu.get_global_rect()))
+			return viewport.encloses(bounds) and is_equal_approx(sprite.position.y, actor.anchor.y + 5.0) and (not room().menu.is_visible_in_tree() or viewport.encloses(room().menu.get_global_rect()))
 	return null
 
 ## Saved data as fixture JSON would hold it (whole numbers are floats there), for == comparisons.

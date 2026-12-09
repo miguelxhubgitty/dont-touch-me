@@ -3,7 +3,8 @@ extends Node2D
 
 const AssetCatalog := preload("res://scripts/customization/asset_catalog.gd")
 const WardrobeMenu := preload("res://scripts/customization/wardrobe_menu.gd")
-const FLOOR_ANCHOR := Vector2(0.21, 0.72)
+const RoomFloor := preload("res://scripts/room_floor.gd")
+const LAYOUT_PATH := "res://assets/customization/room_layout.json"
 
 var customization: Node
 var settings: Button
@@ -12,14 +13,21 @@ var menu := VBoxContainer.new()
 var row := HFlowContainer.new()
 var notice := Label.new()
 var tiles: Dictionary = {}
+var layout: Dictionary
+var shadow_radii := Vector2.ZERO
 
 func _ready() -> void:
 	sprite.centered = false
-	sprite.scale = Vector2.ONE * 0.42
+	sprite.region_enabled = true
+	layout = JSON.parse_string(FileAccess.get_file_as_string(LAYOUT_PATH)).floor_left
+	var bounds: Array = layout.art_bounds
+	sprite.region_rect = Rect2(bounds[0], bounds[1], bounds[2], bounds[3])
+	sprite.offset = sprite.region_rect.position - Vector2(layout.ground_anchor[0], layout.ground_anchor[1])
 	add_child(sprite)
 	menu.hide()
 	add_child(menu)
 	menu.add_child(notice)
+	row.custom_minimum_size.x = 225.0
 	menu.add_child(row)
 	get_viewport().size_changed.connect(_position_sprite)
 	_setup.call_deferred()
@@ -37,19 +45,30 @@ func _setup() -> void:
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice.custom_minimum_size.x = 234
 	remove_child(menu)
-	settings.add_menu("Room", menu, func(): return not customization.furniture_options().is_empty())
+	settings.add_menu("Furniture", menu, func(): return not customization.furniture_options().is_empty())
 	menu.visibility_changed.connect(func(): if menu.visible: _refresh_menu())
 	customization.placement_changed.connect(_sync_sprite)
 	_sync_sprite()
 
 func _position_sprite() -> void:
-	sprite.position = get_viewport_rect().size * FLOOR_ANCHOR
+	var size := get_viewport_rect().size
+	var scale_factor := minf(layout.scale, size.x * float(layout.max_viewport_width_fraction) / sprite.region_rect.size.x)
+	sprite.scale = Vector2.ONE * scale_factor
+	var width := sprite.region_rect.size.x * scale_factor
+	var x := maxf(size.x * float(layout.lateral_fraction), -sprite.offset.x * scale_factor + 18.0)
+	sprite.position = Vector2(x, RoomFloor.ground(size.y))
+	shadow_radii = width * Vector2(layout.shadow_width_fraction, layout.shadow_depth_fraction)
+	queue_redraw()
+
+func _draw() -> void:
+	if sprite.texture == null:
+		return
+	draw_set_transform(sprite.position, 0.0, shadow_radii)
+	draw_circle(Vector2.ZERO, 1.0, RoomFloor.SHADOW_COLOR)
 
 func _sync_sprite() -> void:
 	var asset := _asset(customization.visible_placement())
 	sprite.texture = asset.get("texture")
-	if sprite.texture != null:
-		sprite.offset = -asset.pivot
 	_position_sprite()
 
 func _asset(id: String) -> Dictionary:

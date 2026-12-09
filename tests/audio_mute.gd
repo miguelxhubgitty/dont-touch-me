@@ -39,7 +39,7 @@ func run() -> void:
 	var game := add_game(viewport)
 	var button: Button = game.get_node("SoundHUD/SoundButton")
 	var point := button.get_global_rect().get_center()
-	check(game.audio_manager.muted and button.text == "Sound Off", "first launch is muted")
+	check(game.audio_manager.muted and button.tooltip_text == "Sound Off" and button.icon != null, "first launch shows the muted speaker")
 	check(button.get_global_rect().end.x <= viewport.size.x and button.position.x >= 0, "portrait button fits")
 	viewport.size = Vector2i(1280, 720)
 	await process_frame
