@@ -95,10 +95,10 @@ func run() -> void:
 	check(room.preview != null and not room.candidate_valid, "overlapping drop previews invalid")
 	mouse(view, bed_point - Vector2(0, 20), false)
 	check(custom.visible_room() == saved, "overlapping drop keeps saved layout")
-	for blocked: Vector2 in [Vector2(145, 365), Vector2(145, 440), Vector2(25, 1040), Vector2(360, 490), Vector2(180, 1208)]:
+	for blocked: Vector2 in [Vector2(145, 365), Vector2(145, 440), Vector2(25, 1040), Vector2(180, 1208)]:
 		mouse(view, stool_point - Vector2(0, 20), true)
 		motion(view, blocked - Vector2(0, 20))
-		check(room.preview != null and not room.candidate_valid and room.preview.modulate.g < 0.4, "wall, seam, edge, window or HUD violation turns preview red")
+		check(room.preview != null and not room.candidate_valid and room.preview.modulate.g < 0.4, "wall, seam, edge or HUD violation turns preview red")
 		mouse(view, blocked - Vector2(0, 20), false)
 		check(custom.visible_room() == saved, "boundary violation never commits")
 	mouse(view, stool_point - Vector2(0, 20), true)
@@ -121,6 +121,32 @@ func run() -> void:
 	check(room.preview == null and custom.visible_room() == saved, "cancelled preview leaves the layout unchanged")
 	check(room.room_geometry != null and room.placement_area(Vector2(view.size)).position.y > 430.0,
 		"room geometry and editor use the same wall and floor boundary")
+	var floor_area: Rect2 = room.placement_area(Vector2(view.size))
+	var spatial_floor: Rect2 = actor.spatial.bounds(actor.last_size)
+	check(Blob.SpatialMovement.project_ground(spatial_floor.position, actor.last_size).is_equal_approx(floor_area.position)
+		and Blob.SpatialMovement.project_ground(spatial_floor.end, actor.last_size).is_equal_approx(floor_area.end),
+		"navigation reaches all four visible floor edges")
+	move_piece(view, room, stool, Vector2(360, floor_area.position.y + 18.0))
+	check(room.pieces[stool].valid, "stool can stand directly against the back wall in front of the reserved window")
+	var old_floor: Vector2 = actor.spatial.ground_point(actor)
+	move_piece(view, room, stool, actor.anchor)
+	var relocated: Vector2 = actor.spatial.ground_point(actor)
+	check(actor.spatial.navigation.segment_clear(relocated, relocated), "placing beneath the standing blob moves it to clear floor")
+	check(absf(old_floor.distance_to(relocated) - 27.05) < 0.2 and actor.successful_poke_streak == 0, "relocation uses the nearest clear edge without a poke")
+	move_piece(view, room, stool, stool_point)
+	var normalized_stool: Vector2 = stool_point / Vector2(view.size)
+	room.room_layout.items[StockStool].surface = "wall"
+	check(custom.save_room_placement(stool, StockStool, Vector2(0.18, 0.27)) == 0, "set a test wall decoration")
+	tick(actor)
+	check(room.pieces[stool].valid and room.pieces[stool].z_index < room.pieces[bed].z_index
+		and room.pieces[stool].z_index < actor.z_index and room.navigation_footprints().size() == 1,
+		"wall decoration draws behind floor objects and never blocks the floor")
+	room.room_layout.items[StockStool].erase("surface")
+	check(custom.save_room_placement(stool, StockStool, normalized_stool) == 0, "restore stock floor piece")
+	actor.spatial.depth = 0.0
+	actor.set_spatial_ground(Blob.SpatialMovement.project_ground(Vector2.ZERO, actor.last_size))
+	actor._update_pose()
+	saved = custom.visible_room()
 	var actor_screen: Vector2 = actor.get_global_transform_with_canvas() * (actor.body_position + Vector2(0, -70))
 	mouse(view, actor_screen, true)
 	mouse(view, actor_screen, false)
@@ -188,6 +214,19 @@ func run() -> void:
 	move_piece(view, room, bed, Vector2(509, 1098))
 	room._finish_arrange()
 	check(actor.spatial.activity.phase == Activity.Phase.EXIT and actor.spatial.activity.support == support, "moving during entry settles from current height")
+	for frame in range(60):
+		tick(actor)
+	var floor_hit: Vector2 = actor.get_global_transform_with_canvas() * (actor.body_position + Vector2(0, -70))
+	check(actor.touch_at(floor_hit), "normal poke begins a fresh idle window")
+	for frame in range(125):
+		tick(actor)
+	room._enter_arrange()
+	move_piece(view, room, bed, Vector2(408, 1130))
+	room._finish_arrange()
+	arm_sleep(actor)
+	check(wait_for_sleep(actor), "bed works at a depth beyond the former walking limit")
+	check(actor.spatial.activity.landing.y > (0.8 - Blob.RoomFloor.BASELINE_FRACTION) * actor.spatial.ROOM_HEIGHT,
+		"sleep approach uses a floor anchor beyond the old depth limit")
 	view.free()
 	await process_frame
 	await cleanup.finish(self, 1 if failures else 0)

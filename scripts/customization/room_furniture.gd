@@ -23,7 +23,7 @@ class RoomGeometry extends Node2D:
 	func _draw() -> void:
 		var size := get_viewport_rect().size
 		var geometry: Dictionary = room.room_layout.room
-		var floor := RoomFloor.floor_rect(size, geometry)
+		var floor: Rect2 = room.placement_area(size)
 		var back := Color(geometry.floor_back_color)
 		var front := Color(geometry.floor_front_color)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(geometry.wall_color))
@@ -31,10 +31,9 @@ class RoomGeometry extends Node2D:
 			floor.end, Vector2(floor.position.x, floor.end.y)]), PackedColorArray([back, back, front, front]))
 		draw_line(floor.position, Vector2(floor.end.x, floor.position.y), Color(geometry.seam_color), 2.0)
 		if room.arranging:
-			var usable: Rect2 = room.placement_area(size)
-			if usable.has_area():
-				draw_rect(usable, Color(0.27, 0.50, 0.36, 0.10))
-				draw_rect(usable, Color(0.27, 0.50, 0.36, 0.44), false, 2.0)
+			if floor.has_area():
+				draw_rect(floor, Color(0.27, 0.50, 0.36, 0.10))
+				draw_rect(floor, Color(0.27, 0.50, 0.36, 0.44), false, 2.0)
 
 class Piece extends Sprite2D:
 	var key := ""
@@ -77,6 +76,7 @@ var grab_offset := Vector2.ZERO
 var grab_start := Vector2.ZERO
 var candidate := Vector2.ZERO
 var candidate_valid := false
+var candidate_relocation := Vector2.INF
 var add_buttons: Dictionary = {}
 
 func _ready() -> void:
@@ -130,19 +130,19 @@ func _project_piece(piece: Piece, size: Vector2) -> void:
 	var x := maxf(size.x * float(placement.lateral_fraction), -piece.offset.x * fit * spatial_max_scale + 18.0)
 	piece.position = Vector2(x, size.y * float(zone.ground_fraction)) if anchor == null else Vector2(anchor[0], anchor[1]) * size
 	var ground := SpatialMovement.ground_from_view(piece.position, size)
-	var factor := fit * (movement.room_scale(ground.y, size) if movement != null else 1.0)
+	var factor := fit * (movement.room_scale(ground.y, size) if movement != null and not _wall_piece(piece) else 1.0)
 	piece.scale = Vector2.ONE * factor
 	piece.valid = _fits_placement(piece, size)
 	piece.visible = piece.valid or arranging
 	piece.modulate = Color.WHITE if piece.valid else Color(1.0, 0.39, 0.39, 0.62)
-	piece.z_index = (1 if ground.y >= 0.0 else -1) * clampi(int(layout.render_order), 1, 64)
+	piece.z_index = -1100 if _wall_piece(piece) else (1 if ground.y >= 0.0 else -1) * clampi(int(layout.render_order), 1, 64)
 	if piece.shadow != null:
 		piece.shadow.radii = piece.region_rect.size.x * Vector2(layout.shadow_width_fraction, layout.shadow_depth_fraction)
 		piece.shadow.queue_redraw()
 
 func _fit_scale(piece: Piece, size: Vector2) -> float:
 	var cap := size.x * float(piece.layout.max_viewport_width_fraction) / piece.region_rect.size.x
-	return minf(float(piece.layout.scale), cap / spatial_max_scale)
+	return minf(float(piece.layout.scale), cap / (1.0 if _wall_piece(piece) else spatial_max_scale))
 
 func _window_rect(size: Vector2) -> Rect2:
 	var reserve: Array = room_layout.window_reserve
@@ -151,6 +151,9 @@ func _window_rect(size: Vector2) -> Rect2:
 func _art_rect(piece: Piece) -> Rect2:
 	return piece.transform * piece.get_rect()
 
+func _wall_piece(piece: Piece) -> bool:
+	return piece.layout.get("surface", "floor") == "wall"
+
 func placement_area(size: Vector2) -> Rect2:
 	return RoomFloor.floor_rect(size, room_layout.room).intersection(_art_safe_area(size))
 
@@ -158,22 +161,29 @@ func _art_safe_area(size: Vector2) -> Rect2:
 	return Rect2(0.0, HUD_TOP, size.x, maxf(0.0, size.y - HUD_TOP - HUD_BOTTOM))
 
 func _fits_placement(piece: Piece, size: Vector2, editor_hud := false) -> bool:
-	# Current stock props stand on the floor. Their silhouettes may rise in front of the wall.
-	var floor := _footprint(piece, size)
-	var floor_top := SpatialMovement.project_ground(floor.position, size)
-	var footprint := Rect2(floor_top, SpatialMovement.project_ground(floor.end, size) - floor_top)
 	var art := _art_rect(piece)
-	if movement != null:
+	var wall := _wall_piece(piece)
+	if movement != null and not wall:
 		var depth := SpatialMovement.ground_from_view(piece.position, size).y
 		var factor := _fit_scale(piece, size) * maxf(1.0, movement.room_scale(depth, size, true))
 		art = Transform2D(0.0, Vector2.ONE * factor, 0.0, piece.position) * piece.get_rect()
-	var window := _window_rect(size)
-	if not placement_area(size).encloses(footprint) or not _art_safe_area(size).encloses(art) or window.intersects(art) or window.intersects(footprint):
+	var footprint := Rect2()
+	if wall:
+		var back := RoomFloor.floor_rect(size, room_layout.room).position.y
+		if art.end.y > back or _window_rect(size).intersects(art):
+			return false
+	else:
+		var floor := _footprint(piece, size)
+		var floor_top := SpatialMovement.project_ground(floor.position, size)
+		footprint = Rect2(floor_top, SpatialMovement.project_ground(floor.end, size) - floor_top)
+		if not placement_area(size).grow(0.01).encloses(footprint):
+			return false
+	if not _art_safe_area(size).encloses(art):
 		return false
 	if editor_hud and arrange_panel != null and arrange_panel.visible:
 		var panel := arrange_panel.get_global_rect()
 		panel.position.x += (size.x - get_viewport_rect().size.x) * 0.5
-		if panel.intersects(art) or panel.intersects(footprint):
+		if panel.intersects(art) or (not wall and panel.intersects(footprint)):
 			return false
 	return true
 
@@ -184,14 +194,14 @@ func spatial_approach() -> Dictionary:
 func navigation_id() -> String:
 	var ids := PackedStringArray()
 	for piece: Piece in pieces.values():
-		if piece.valid:
+		if piece.valid and not _wall_piece(piece):
 			ids.append(piece.key + "/" + piece.record.item)
 	return "|".join(ids)
 
 func navigation_footprints() -> Array[Rect2]:
 	var occupied: Array[Rect2] = []
 	for piece: Piece in pieces.values():
-		if piece.valid:
+		if piece.valid and not _wall_piece(piece):
 			occupied.append(_footprint(piece, get_viewport_rect().size))
 	return occupied
 
@@ -203,7 +213,7 @@ func _footprint(piece: Piece, size: Vector2) -> Rect2:
 func spatial_approaches() -> Array[Dictionary]:
 	var anchors: Array[Dictionary] = []
 	for piece: Piece in pieces.values():
-		if not piece.valid:
+		if not piece.valid or _wall_piece(piece):
 			continue
 		var ground := SpatialMovement.ground_from_view(piece.position, get_viewport_rect().size)
 		var configured: Array = piece.layout.get("approaches", [])
@@ -246,7 +256,7 @@ func set_spatial_projection(max_scale: float, spatial: SpatialMovement) -> void:
 	if room_geometry == null:
 		room_geometry = RoomGeometry.new()
 		room_geometry.room = self
-		room_geometry.z_index = -120
+		room_geometry.z_index = -1200
 		room_geometry.z_as_relative = false
 		add_child(room_geometry)
 	_position_pieces()
@@ -255,7 +265,7 @@ func set_spatial_projection(max_scale: float, spatial: SpatialMovement) -> void:
 
 func sync_spatial_display(actor_ground_row: float, spatial: SpatialMovement, occupant_id := "") -> void:
 	var size := get_viewport_rect().size
-	var ordered: Array = pieces.values()
+	var ordered: Array = pieces.values().filter(func(piece): return not _wall_piece(piece))
 	ordered.sort_custom(func(a: Piece, b: Piece):
 		return a.key < b.key if is_equal_approx(a.position.y, b.position.y) else a.position.y < b.position.y)
 	for index in range(ordered.size()):
@@ -276,9 +286,10 @@ func _sync_sprite() -> void:
 		var piece := _make_piece(key, records[key])
 		if piece == null:
 			continue
-		piece.shadow = GroundShadow.new()
-		piece.shadow.z_index = -1
-		piece.add_child(piece.shadow)
+		if not _wall_piece(piece):
+			piece.shadow = GroundShadow.new()
+			piece.shadow.z_index = -1
+			piece.add_child(piece.shadow)
 		add_child(piece)
 		pieces[key] = piece
 	_position_pieces()
@@ -473,33 +484,47 @@ func _update_drag(point: Vector2) -> void:
 	arrange_note.text = "Release to place" if candidate_valid else "This position is blocked"
 
 func _valid_preview() -> bool:
+	candidate_relocation = Vector2.INF
 	if not customization.can_change():
 		return false
 	var live_size := get_viewport_rect().size
 	var actor = get_parent()
-	var live := _footprint(preview, live_size).grow(movement.navigation.CLEARANCE)
-	# The base ground position is also the previous landing point during entry/sleep.
-	var floor := movement.ground_point(actor)
-	var releasing_sleeper: bool = actor.asleep and selected == movement.activity.id
-	if live.has_point(floor) or (not releasing_sleeper and live.has_point(floor + movement.activity.offset)):
-		return false
+	var wall := _wall_piece(preview)
 	for size: Vector2 in [live_size] + REVIEW_SIZES:
 		_project_piece(preview, size)
 		var valid := _fits_placement(preview, size, true)
-		var occupied := _footprint(preview, size)
+		var occupied := Rect2() if wall else _footprint(preview, size)
 		for piece: Piece in pieces.values():
-			if piece.key == selected:
+			if piece.key == selected or _wall_piece(piece) != wall:
 				continue
 			# Evaluate the saved projection without moving the visible scene.
 			var projected := _make_piece(piece.key, piece.record)
 			_project_piece(projected, size)
-			if occupied.intersects(_footprint(projected, size)):
+			if (_art_rect(preview).intersects(_art_rect(projected)) if wall else occupied.intersects(_footprint(projected, size))):
 				valid = false
 			projected.free()
 		if not valid:
 			_project_piece(preview, live_size)
 			return false
 	_project_piece(preview, live_size)
+	if wall:
+		return true
+	var live := _footprint(preview, live_size).grow(movement.navigation.CLEARANCE + movement.navigation.CONTACT_GAP * 0.5)
+	var floor := movement.ground_point(actor)
+	var phase := movement.activity.phase
+	var using_furniture: bool = phase in [movement.FurnitureActivity.Phase.ENTRY, movement.FurnitureActivity.Phase.SLEEP, movement.FurnitureActivity.Phase.EXIT]
+	if using_furniture:
+		# A bed edit may release its sleeper, but must leave the old landing clear.
+		return not live.has_point(floor) and (selected == movement.activity.id or not live.has_point(floor + movement.activity.offset))
+	if live.has_point(floor):
+		if actor.asleep or actor.reaction != 0 or actor.jump_returning:
+			return false
+		var occupied: Array[Rect2] = [_footprint(preview, live_size)]
+		for piece: Piece in pieces.values():
+			if piece.key != selected and piece.valid and not _wall_piece(piece):
+				occupied.append(_footprint(piece, live_size))
+		candidate_relocation = movement.navigation.nearest_free(floor, movement.bounds(live_size), occupied)
+		return candidate_relocation.is_finite()
 	return true
 
 func _end_drag(point: Vector2, cancelled := false) -> void:
@@ -507,6 +532,8 @@ func _end_drag(point: Vector2, cancelled := false) -> void:
 		_update_drag(point)
 		if candidate_valid:
 			if customization.save_room_placement(selected, preview.record.item, candidate) == 0:
+				if candidate_relocation.is_finite():
+					movement.relocate_from_placement(get_parent(), candidate_relocation)
 				pending_item = ""
 				arrange_note.text = "Placement saved"
 			else:

@@ -9,8 +9,6 @@
     "seam_color": "#CBC0AF"
   },
   "spatial": {
-    "walk_rows": [0.39, 0.8],
-    "side_margin": 153.0,
     "max_elevation": 144.0,
     "scale_range": [0.85, 1.15]
   },

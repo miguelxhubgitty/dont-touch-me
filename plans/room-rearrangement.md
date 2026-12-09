@@ -10,7 +10,9 @@ The translucent preview turns green for a valid drop and red for a blocked one. 
 
 ## Manual review corrections
 
-The room backdrop is temporary geometry in the spatial playtest. A low-contrast wall meets a shaded floor at the configured back edge. The floor rectangle uses the same projected canvas as X/Z movement, perspective scale and footprints. In Arrange, the green outline shows the usable floor after HUD insets. Any floor anchor is eligible if its whole footprint fits that area and its art clears the HUD, reserved window and viewport edge. A silhouette can rise in front of the wall while its footprint remains on the floor. The wall has no placement surface for the current furniture.
+The room backdrop is temporary geometry in the spatial playtest. A low-contrast wall meets the shaded floor at the configured back edge. The visible floor, navigation bounds and green Arrange guide share the same rectangle after HUD insets. Furniture footprints can touch the back wall. Floor silhouettes may pass in front of the reserved window area while their footprints stay on the floor. Only catalog entries explicitly configured for the wall can use it; wall objects draw behind the blob and floor furniture and contribute no navigation footprint.
+
+Dropping a piece over the standing blob moves it to the nearest clear ground point after the save accepts. The drop still has to clear other furniture. An occupied bed retains its approved startled wake and previous safe landing; the editor rejects a drop that would block that landing. Bed approach and entry anchors use the placement's current position at any depth.
 
 Both the projected furniture art and the full ground footprint must fit inside one placement band, clear of the screen edges, HUD and reserved window. Preview validation checks the supported orientations and the larger of perspective and orthographic art sizes. Previously saved placements that fail the stricter bounds stay in the save and can be recovered as red pieces in Arrange.
 

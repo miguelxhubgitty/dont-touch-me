@@ -121,16 +121,9 @@ static func ground_from_view(point: Vector2, viewport: Vector2) -> Vector2:
 	return Vector2(point.x - viewport.x * 0.5, (point.y - Floor.baseline(viewport.y)) * ROOM_HEIGHT / viewport.y)
 
 func bounds(viewport: Vector2) -> Rect2:
-	var margin := float(layout.side_margin)
-	margin *= maxf(1.0, float(layout.scale_range[1]))
-	var plane := Floor.floor_rect(viewport, furniture.room_layout.room)
-	var rows: Array = layout.walk_rows
-	var left := minf(plane.get_center().x, plane.position.x + margin)
-	var right := maxf(plane.get_center().x, plane.end.x - margin)
-	var back := maxf(plane.position.y, float(rows[0]) * viewport.y)
-	var front := maxf(back, minf(plane.end.y, float(rows[1]) * viewport.y))
-	var start := ground_from_view(Vector2(left, back), viewport)
-	return Rect2(start, ground_from_view(Vector2(right, front), viewport) - start)
+	var plane: Rect2 = furniture.placement_area(viewport)
+	var start := ground_from_view(plane.position, viewport)
+	return Rect2(start, ground_from_view(plane.end, viewport) - start)
 
 func room_scale(at_depth: float, viewport: Vector2, measure_perspective := false) -> float:
 	if not perspective and not measure_perspective:
@@ -138,7 +131,15 @@ func room_scale(at_depth: float, viewport: Vector2, measure_perspective := false
 	var area := bounds(viewport)
 	var limit := area.position.y if at_depth < 0.0 else area.end.y
 	var scale_limit := float(layout.scale_range[0 if at_depth < 0.0 else 1])
+	if is_zero_approx(limit):
+		return 1.0
 	return lerpf(1.0, scale_limit, clampf(at_depth / limit, 0.0, 1.0))
+
+func relocate_from_placement(actor: Node2D, point: Vector2) -> void:
+	depth = point.y
+	actor.set_spatial_ground(project_ground(point, actor.last_size))
+	actor._update_pose()
+	actor.queue_redraw()
 
 func reset() -> void:
 	depth = 0.0
