@@ -606,10 +606,12 @@ func value_of(field: String):
 		"room_order": return room().sprite.z_index
 		"room_fits":
 			var sprite: Sprite2D = room().sprite
-			if sprite.texture == null: return false
+			if sprite.texture == null or not sprite.visible: return false
 			var bounds := sprite.get_global_transform_with_canvas() * sprite.get_rect()
 			var viewport := Rect2(Vector2.ZERO, Vector2(view.size))
-			return viewport.encloses(bounds) and is_equal_approx(sprite.position.y, actor.anchor.y + 5.0) and (not room().menu.is_visible_in_tree() or viewport.encloses(room().menu.get_global_rect()))
+			var ground_fraction := sprite.position.y / viewport.size.y
+			var in_zone := ground_fraction < 0.47 if sprite.z_index < 0 else ground_fraction > 0.64
+			return in_zone and viewport.encloses(bounds) and (not room().menu.is_visible_in_tree() or viewport.encloses(room().menu.get_global_rect()))
 	return null
 
 ## Saved data as fixture JSON would hold it (whole numbers are floats there), for == comparisons.

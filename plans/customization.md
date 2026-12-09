@@ -447,16 +447,19 @@ The floor projection reuses the existing blob baseline and leaves movement and h
 The floor slot supplies the horizontal anchor. Each item defines its measured art region,
 foot anchor in source pixels, size for its intended use, horizontal width cap, interaction offset
 in room coordinates, and visual render order in `assets/customization/room_layout.json`.
-Negative order draws behind the blob and positive order draws in front. The shadow remains on
-the shared orthographic ground line in either case. The smaller stock stool is still sized as
-a seat. The current placement is background; foreground placement is a supported data setting.
+The owner's annotated portrait reference defines a clear middle travel band between the red
+lines. Room anchors sit in the green zone above or below it. The upper zone draws behind the
+blob and reserves its center for a future window. The lower zone draws in front, including
+when silhouettes overlap. Each shadow follows its prop's foot on the same orthographic room
+projection. The smaller stock stool is sized as a seat in the lower zone. No window is drawn.
 Furniture remains decorative, with no collision shapes, input handlers, or movement axis.
 The interaction offset is reserved for the proposal below.
 
 ### Autonomous furniture activities (proposal)
 
 **Visible behavior.** When the existing scheduler is ready for sleep, a suitable placed chair
-or bed can provide an optional sleep location. The blob approaches it on the current horizontal
+or bed can provide an optional sleep location. A stool does not imply a sleep capability.
+An activity depends on the furniture's purpose and the clips it supports. The blob approaches it on the current horizontal
 movement plane, enters a supported pose, sleeps, then exits. With an empty room or no suitable
 prop, the existing sleep behavior continues.
 

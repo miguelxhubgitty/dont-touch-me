@@ -658,3 +658,8 @@ capture and 218 px in landscape. Fit and visual draw order are item data. A test
 places the stool in front of the blob and overlaps its silhouette, then sends a real poke.
 Neither that case nor background placement introduces collision or a movement axis.
 Autonomous chair or bed activities remain in the design section for review.
+
+The annotated layout moves placement anchors out of the horizontal travel band. The upper
+zone draws behind the blob, the lower zone draws in front, and the upper center is reserved
+for a future window. The stock stool is smaller and placed in the lower zone. Tests switch
+to an upper anchor and also overlap a lower stool with the blob to exercise input through it.

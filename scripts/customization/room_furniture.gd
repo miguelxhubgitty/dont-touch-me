@@ -54,16 +54,26 @@ func _position_sprite() -> void:
 		queue_redraw()
 		return
 	var size := get_viewport_rect().size
+	var placement: Dictionary = item_layout.placement
+	var zone: Dictionary = room_layout.zones[placement.zone]
 	var scale_factor := minf(item_layout.scale, size.x * float(item_layout.max_viewport_width_fraction) / sprite.region_rect.size.x)
 	sprite.scale = Vector2.ONE * scale_factor
 	var width := sprite.region_rect.size.x * scale_factor
-	var x := maxf(size.x * float(room_layout.slots.floor_left.lateral_fraction), -sprite.offset.x * scale_factor + 18.0)
-	sprite.position = Vector2(x, RoomFloor.ground(size.y))
+	var x := maxf(size.x * float(placement.lateral_fraction), -sprite.offset.x * scale_factor + 18.0)
+	sprite.position = Vector2(x, size.y * float(zone.ground_fraction))
+	var band: Array = room_layout.movement_band
+	var reserve: Array = room_layout.window_reserve
+	var window := Rect2(Vector2(reserve[0], reserve[1]) * size, Vector2(reserve[2], reserve[3]) * size)
+	var art := sprite.transform * sprite.get_rect()
+	var in_zone: bool = zone.ground_fraction < band[0] if placement.zone == "upper" else zone.ground_fraction > band[1]
+	sprite.visible = in_zone and not art.intersects(window)
+	# Order within each zone is item data; the zone determines which side of the blob draws.
+	sprite.z_index = int(zone.depth_sign) * clampi(int(item_layout.render_order), 1, 64)
 	shadow_radii = width * Vector2(item_layout.shadow_width_fraction, item_layout.shadow_depth_fraction)
 	queue_redraw()
 
 func _draw() -> void:
-	if sprite.texture == null:
+	if sprite.texture == null or not sprite.visible:
 		return
 	draw_set_transform(sprite.position, 0.0, shadow_radii)
 	draw_circle(Vector2.ZERO, 1.0, RoomFloor.SHADOW_COLOR)
@@ -77,9 +87,6 @@ func _sync_sprite() -> void:
 		sprite.region_rect = Rect2(bounds[0], bounds[1], bounds[2], bounds[3])
 		var foot: Array = item_layout.ground_anchor
 		sprite.offset = sprite.region_rect.position - Vector2(foot[0], foot[1])
-		# Negative draws behind the blob; positive draws over it. The shadow stays
-		# on this node's floor layer. Neither node participates in collision or input.
-		sprite.z_index = int(item_layout.render_order)
 	_position_sprite()
 
 func _asset(id: String) -> Dictionary:
