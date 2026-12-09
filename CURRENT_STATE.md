@@ -15,6 +15,10 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 ## Recent integrations and review queue
 
+- The occupied-bed resize fix is in review. In the isolated spatial playtest, changing
+  viewport size keeps a sleeping blob on the same bed when its landing still fits.
+  See [the room playtest](plans/room-rearrangement.md).
+
 - The isolated combined playtest has an Arrange mode for mouse and touch placement of multiple owned furniture pieces. SaveStore persists each position. See [the room playtest](plans/room-rearrangement.md).
 
 - The isolated combined playtest now has one temporary bed using the existing furniture slot. Wandering and furniture approaches route around occupied floor space, and the bed selects the shortest reachable entry. Press N to view navigation. See [bed sleep activity](plans/bed-sleep-activity.md).

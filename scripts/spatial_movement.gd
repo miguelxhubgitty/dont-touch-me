@@ -83,6 +83,7 @@ var help := Label.new()
 var title := Decoration.new()
 var shadow := Decoration.new()
 var status := ""
+var displayed_viewport := Vector2.ZERO
 
 func setup(actor: Node2D, room: Node2D, hud: CanvasLayer) -> void:
 	furniture = room
@@ -149,9 +150,37 @@ func reset() -> void:
 	status = ""
 	walking = false
 	walk_hop = 0.0
-	activity.reset()
 	route_path.clear()
 	_defer_wander()
+	var actor := furniture.get_parent() as Node2D
+	if activity.phase == FurnitureActivity.Phase.SLEEP and actor.last_size != displayed_viewport:
+		_resize_sleeping_position(actor)
+	else:
+		activity.reset()
+
+func _resize_sleeping_position(actor: Node2D) -> void:
+	var viewport: Vector2 = actor.last_size
+	# The actor resize can run before the room's viewport notification.
+	furniture._position_pieces()
+	var target: Dictionary = furniture.sleep_target(self, activity.anchor_name, activity.id)
+	var limits := bounds(viewport)
+	var landing := Vector2.ZERO
+	if target.get("item", "") == activity.item and limits.grow(0.01).has_point(target.point) \
+			and navigation.segment_clear(target.point, target.point):
+		landing = target.point
+		activity.landing = landing
+		activity.offset = target.mattress - landing
+		activity.support = target.height
+		status = "Sleeping in bed"
+	else:
+		var piece = furniture.pieces.get(activity.id)
+		var origin: Vector2 = ground_from_view(piece.position, viewport) if piece != null else Vector2.ZERO
+		var free := RoomNavigation.nearest_free(origin, limits, navigation.footprints)
+		if free.is_finite():
+			landing = free
+		activity.reset()
+	depth = landing.y
+	actor.set_spatial_ground(project_ground(landing, viewport))
 
 func on_poke() -> void:
 	if not target_id.is_empty():
@@ -350,6 +379,7 @@ func _wander_step(ground: Vector2, area: Rect2, idle_seconds: float, delta: floa
 	return ground
 
 func sync_display(actor: Node2D) -> void:
+	displayed_viewport = actor.last_size
 	var factor := room_scale(depth + activity.offset.y, actor.last_size)
 	var pivot := Vector2(actor.body_position.x, actor.anchor.y)
 	display_ground_offset = Vector2(activity.offset.x, activity.offset.y * actor.last_size.y / ROOM_HEIGHT)

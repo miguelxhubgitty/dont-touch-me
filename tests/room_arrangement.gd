@@ -185,6 +185,25 @@ func run() -> void:
 		if actor.asleep:
 			break
 	check(actor.asleep and actor.spatial.activity.phase == Activity.Phase.SLEEP, "replanned approach reaches mattress")
+	var resting_time: float = actor.idle_time
+	var occupied_layout: Dictionary = custom.visible_room()
+	for dimensions: Vector2i in [Vector2i(2276, 1280), Vector2i(720, 1280)]:
+		view.size = dimensions
+		await process_frame
+		actor._resize()
+		var target: Dictionary = room.sleep_target(actor.spatial, actor.spatial.activity.anchor_name, bed)
+		check(actor.asleep and actor.spatial.activity.docked_id() == bed and not target.is_empty(),
+			"resizing keeps the sleeping blob attached to the same arranged bed")
+		if not target.is_empty():
+			var contact := Blob.SpatialMovement.project_ground(target.mattress, actor.last_size)
+			contact.y -= target.height * actor.spatial.room_scale(target.mattress.y, actor.last_size)
+			check((actor.get_global_transform_with_canvas() * actor.body_position).distance_to(contact) < 1.0,
+				"sleeping body meets the reprojected mattress on the first frame")
+		check(actor.idle_time == resting_time and custom.visible_room() == occupied_layout,
+			"resizing preserves the sleep clock and saved layout")
+		tick(actor)
+		check(actor.asleep and actor.spatial.activity.docked_id() == bed, "sleep remains attached on the next frame")
+		resting_time = actor.idle_time
 	check_startle(view, actor, room, bed, new_bed + Vector2(18, 0))
 	arm_sleep(actor)
 	check(wait_for_sleep(actor), "sleeps again after short move")
