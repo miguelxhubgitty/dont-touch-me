@@ -1,6 +1,12 @@
 {
   "movement_band": [0.47, 0.64],
   "window_reserve": [0.38, 0.12, 0.24, 0.21],
+  "spatial": {
+    "walk_rows": [0.39, 0.8],
+    "side_margin": 153.0,
+    "max_elevation": 144.0,
+    "scale_range": [0.85, 1.15]
+  },
   "zones": {
     "upper": {"ground_fraction": 0.43, "depth_sign": -1},
     "lower": {"ground_fraction": 0.72, "depth_sign": 1}
@@ -12,6 +18,7 @@
       "max_viewport_width_fraction": 0.279,
       "ground_anchor": [128, 236],
       "interaction_offset": [54, 0],
+      "approach_anchor": [108, 0],
       "art_bounds": [55, 121, 147, 115],
       "render_order": 1,
       "shadow_width_fraction": 0.41,

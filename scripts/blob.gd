@@ -100,6 +100,9 @@ var anchor := Vector2.ZERO
 var origin := Vector2.ZERO
 var destination := Vector2.ZERO
 var body_position := Vector2.ZERO
+const SpatialMovement := preload("res://scripts/spatial_movement.gd")
+var spatial: SpatialMovement
+var reaction_elevation := 0.0
 var body_scale := Vector2.ONE
 var body_angle := 0.0
 var eye_open := 1.0
@@ -148,8 +151,18 @@ func _ready() -> void:
 			var meter := DeveloperAnnoyanceMeter.new()
 			meter.read_annoyance = func(): return annoyance
 			hud.add_child(meter)
+	if "--dtm-spatial" in OS.get_cmdline_user_args() and CustomizationHooks.playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
+		_enable_spatial_playtest()
 	# On the initial launch only; respected by the saved mute preference.
 	audio_manager.play_event("user.game_start")
+
+func _enable_spatial_playtest() -> void:
+	var room := get_node_or_null("RoomFurniture")
+	var hud := get_node_or_null("SoundHUD") as CanvasLayer
+	if spatial == null and room != null and hud != null:
+		spatial = SpatialMovement.new()
+		spatial.setup(self, room, hud)
+		spatial.sync_display(self)
 
 func _resize() -> void:
 	var size := get_viewport_rect().size
@@ -167,7 +180,19 @@ func _resize() -> void:
 	if active_idle != SpecialIdle.NONE:
 		_interrupt_special_idle()
 	idle_handoff.clear()
+	if spatial != null:
+		spatial.reset()
 	_update_pose()
+	if spatial != null:
+		spatial.sync_display(self)
+
+func set_spatial_ground(point: Vector2) -> void:
+	var shift := point - anchor
+	anchor = point
+	origin = point
+	destination = point
+	if not idle_handoff.is_empty():
+		idle_handoff.position += shift
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -185,11 +210,19 @@ func _unhandled_input(event: InputEvent) -> void:
 			_handle_player_touch(event.position)
 	elif event is InputEventScreenTouch and event.pressed:
 		_handle_player_touch(event.position)
+	elif spatial != null and event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_F:
+				spatial.request_approach(self)
+				get_viewport().set_input_as_handled()
+			KEY_P:
+				spatial.perspective = not spatial.perspective
+				get_viewport().set_input_as_handled()
 
 func _handle_player_touch(point: Vector2) -> void:
 	if touch_at(point):
 		return
-	var box_hit := _box_hit(point)
+	var box_hit := _box_hit(_pointer_to_actor(point))
 	if box_hit == BoxHit.BLOCKED:
 		annoyance = clampf(annoyance - rng.randf_range(1.8, 3.6), 0.0, 100.0)
 		return
@@ -200,7 +233,14 @@ func _handle_player_touch(point: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	_resize()
-	advance(minf(delta, 0.1))
+	delta = minf(delta, 0.1)
+	if spatial != null:
+		var travel := Vector2(
+			int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)),
+			int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W)))
+		var lift := int(Input.is_physical_key_pressed(KEY_E)) - int(Input.is_physical_key_pressed(KEY_Q))
+		spatial.move(self, delta, travel, lift)
+	advance(delta)
 
 func advance(delta: float) -> void:
 	var free_contact := reaction == Reaction.JUMP and _free_jump_enabled() and elapsed < FREE_JUMP_FLIGHT and elapsed+delta >= FREE_JUMP_FLIGHT
@@ -243,6 +283,8 @@ func advance(delta: float) -> void:
 		idle_gaze = Vector2(rng.randf_range(-8, 8), rng.randf_range(-3, 3))
 		gaze_timer = rng.randf_range(1.8, 4.0)
 	_update_pose()
+	if spatial != null:
+		spatial.sync_display(self)
 	if free_contact and audio_manager != null:
 		audio_manager.play_event("jump.land", audio_manager.reaction_attenuation_db)
 	queue_redraw()
@@ -300,6 +342,12 @@ func _update_special_idle() -> void:
 			_interrupt_special_idle()
 		return
 	var latest := _stage_for(idle_time)
+	if spatial != null and spatial.walking and latest != IdleStage.ASLEEP and not asleep:
+		if active_idle != SpecialIdle.NONE:
+			_interrupt_special_idle()
+		idle_handoff.clear()
+		humming_squint = 0.0
+		return
 	# A fixture or caller can restore an already sleeping pose.
 	if asleep:
 		latest = IdleStage.ASLEEP
@@ -377,7 +425,11 @@ func _box_hit(point: Vector2) -> BoxHit:
 			return BoxHit.BLOCKED
 	return BoxHit.EXPOSED
 
+func _pointer_to_actor(point: Vector2) -> Vector2:
+	return get_global_transform_with_canvas().affine_inverse() * point if spatial != null else point
+
 func contains_touch(point: Vector2) -> bool:
+	point = _pointer_to_actor(point)
 	var prop_hit := _box_hit(point)
 	if prop_hit != BoxHit.EXPOSED:
 		return prop_hit == BoxHit.PEEK
@@ -388,6 +440,8 @@ func contains_touch(point: Vector2) -> bool:
 func touch_at(point: Vector2) -> bool:
 	if not contains_touch(point):
 		return false
+	if spatial != null:
+		spatial.on_poke()
 	if audio_manager != null:
 		audio_manager.register_click()
 	if successful_poke_streak == 0 or clock >= poke_streak_started_at + POKE_STREAK_SECONDS or idle_time >= POKE_STREAK_SECONDS:
@@ -436,7 +490,7 @@ func begin_reaction(which: int, touch: Vector2) -> void:
 	elapsed = 0.0
 	reaction = which
 	last_reaction = which
-	direction = 1.0 if touch.x <= origin.x else -1.0
+	direction = 1.0 if _pointer_to_actor(touch).x <= origin.x else -1.0
 	if which == Reaction.RECOIL:
 		var edge := last_size.x - 144.0 if direction > 0.0 else 144.0
 		recoil_travel = clampf((edge - origin.x) * direction, 0.0, 45.0)
@@ -610,6 +664,7 @@ func _apply_stage_idle_pose() -> void:
 
 func _update_pose() -> void:
 	body_position = anchor
+	reaction_elevation = 0.0
 	var breath := sin(clock * (1.6 if asleep else 2.3))
 	body_scale = Vector2(1.0 + breath * 0.018, 1.0 - breath * 0.022)
 	body_angle = 0.0
@@ -632,6 +687,12 @@ func _update_pose() -> void:
 	idle_scale_offset = Vector2.ZERO
 	idle_scale_factor = Vector2.ONE
 	if reaction == Reaction.NONE:
+		if spatial != null and spatial.walking:
+			body_scale = spatial.walk_shape()
+			gaze = spatial.walk_direction * Vector2(12.0, 6.0)
+			return
+		if spatial != null and spatial.wander == SpatialMovement.Wander.OBSERVE and active_idle == SpecialIdle.NONE:
+			gaze = spatial.walk_direction * Vector2(9.0, 4.5)
 		if not jump_returning:
 			_apply_stage_idle_pose()
 		body_scale = (body_scale + idle_scale_offset) * idle_scale_factor
@@ -688,10 +749,11 @@ func _update_pose() -> void:
 		Reaction.JUMP:
 			if _free_jump_enabled():
 				var flight := clampf(elapsed/FREE_JUMP_FLIGHT,0,1)
-				body_position = Vector2(lerpf(origin.x,destination.x,flight),origin.y-700*flight*(1-flight))
+				body_position = Vector2(lerpf(origin.x,destination.x,flight),origin.y)
+				reaction_elevation = 700*flight*(1-flight)
 			else:
 				body_position = origin.lerp(destination, _ease(t))
-				body_position.y -= sin(PI * t) * 175.0
+				reaction_elevation = sin(PI * t) * 175.0
 			body_scale += Vector2(-0.14, 0.22) * envelope
 			body_angle = direction * 0.18 * envelope
 		Reaction.SHAKE:
@@ -740,7 +802,7 @@ func _update_pose() -> void:
 			var hop := _ease((elapsed - 0.09) / 0.18) * (1.0 - _ease((elapsed - 0.27) / 0.36))
 			var toward_room := maxf(0.0, origin.x - 144.0 if direction > 0.0 else last_size.x - 144.0 - origin.x)
 			body_position.x += direction * (recoil_travel * hop - minf(9.0, toward_room) * anticipation)
-			body_position.y -= 18.0 * hop
+			reaction_elevation = 18.0 * hop
 			var landing := _ease((elapsed - 0.45) / 0.18) * (1.0 - _ease((elapsed - 0.63) / 0.27))
 			body_scale += Vector2(0.09, -0.09) * (anticipation + landing)
 			eye_open = lerpf(eye_open, 1.18, hop)
@@ -756,9 +818,10 @@ func _update_pose() -> void:
 			eye_open = minf(eye_open, lerpf(1.0, 0.27, tension))
 		Reaction.WAKE:
 			bubble = "I was DREAMING."
-			body_position.y -= sin(PI * minf(t * 2.0, 1.0)) * 100.0
+			reaction_elevation = sin(PI * minf(t * 2.0, 1.0)) * 100.0
 			body_scale += Vector2(-0.12, 0.24) * envelope
 			eye_open = 1.35 if t < 0.55 else 0.4
+	body_position.y -= reaction_elevation
 
 ## Equips a cosmetic item by asset_id (see assets/customization/asset_map.json). Test fixtures and
 ## scenarios only, for now; there is no player-facing wardrobe yet.
@@ -871,16 +934,23 @@ func _text_center(text: String, center: Vector2, size: int, color: Color, canvas
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	canvas.draw_string(font, center - Vector2(width * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
+func _draw_intro(canvas: CanvasItem) -> void:
+	if font != null and _show_intro():
+		_text_center("a little personal space, please.", Vector2(last_size.x * 0.5, last_size.y * 0.25), 23, Color(MUTED, intro_alpha), canvas)
+		_text_center("Don't Touch Me", Vector2(last_size.x * 0.5, last_size.y * 0.25 - 42), 40, Color(INK, intro_alpha), canvas)
+		_text_center("(especially the little one)", Vector2(last_size.x * 0.5, last_size.y * 0.84), 19, Color(MUTED, intro_alpha * 0.8), canvas)
+
+func _draw_ground_shadow(canvas: CanvasItem, extra_height := 0.0) -> void:
+	var height := maxf(0.0, anchor.y - body_position.y + extra_height)
+	var factor := scale.x if spatial != null else 1.0
+	_ellipse(Vector2(body_position.x, anchor.y + RoomFloor.SHADOW_DROP), Vector2(111.0 - minf(height * 0.2, 45), 13) * factor, RoomFloor.SHADOW_COLOR, canvas)
+
 func _draw() -> void:
 	if font == null:
 		return
-	# Restrained editorial title fades away after the first interaction.
-	if _show_intro():
-		_text_center("a little personal space, please.", Vector2(last_size.x * 0.5, last_size.y * 0.25), 23, Color(MUTED, intro_alpha))
-		_text_center("Don't Touch Me", Vector2(last_size.x * 0.5, last_size.y * 0.25 - 42), 40, Color(INK, intro_alpha))
-		_text_center("(especially the little one)", Vector2(last_size.x * 0.5, last_size.y * 0.84), 19, Color(MUTED, intro_alpha * 0.8))
-	var height := maxf(0.0, anchor.y - body_position.y)
-	_ellipse(Vector2(body_position.x, anchor.y + RoomFloor.SHADOW_DROP), Vector2(111.0 - minf(height * 0.2, 45), 13), RoomFloor.SHADOW_COLOR)
+	if spatial == null:
+		_draw_intro(self)
+		_draw_ground_shadow(self)
 	draw_set_transform(body_position, body_angle, _fallback_body_scale())
 	if attachments != null:
 		attachments.draw_fallback(self, true)
