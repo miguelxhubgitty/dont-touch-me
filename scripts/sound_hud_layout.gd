@@ -8,6 +8,7 @@ const MIN_DESKTOP_HEIGHT := 540
 @onready var sound: Button = $SoundButton
 @onready var volume: Button = $VolumeButton
 var customization_bar := HBoxContainer.new()
+var discovery: Node
 
 func _ready() -> void:
 	customization_bar.name = "CustomizationBar"
@@ -41,6 +42,8 @@ func _refresh() -> void:
 	_place(HudSafeArea.from_window(get_viewport(), get_window()) if _uses_safe_area() else viewport)
 
 func _place(safe_rect: Rect2) -> void:
+	if discovery != null:
+		discovery.position_notices(safe_rect)
 	var top := safe_rect.position.y + MARGIN
 	var side_margin := clampf((safe_rect.size.x - volume.size.x - sound.size.x) * 0.5, 0.0, MARGIN)
 	volume.position = Vector2(safe_rect.position.x + side_margin, top)

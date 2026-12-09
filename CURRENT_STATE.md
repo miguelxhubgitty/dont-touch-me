@@ -15,7 +15,9 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 ## Recent integrations and review queue
 
-- SaveStore profile locking is in review. Windows and Linux x86-64 source runs use an exclusive
+- The T02 review branch adds a muted first visit with three persistent handbook entries and one earned Nightcap. The [discovery playtest](plans/t02-discovery.md) runs in an isolated Windows or Linux x86-64 source profile.
+
+- [SaveStore profile locking](https://github.com/miguelxhubgitty/dont-touch-me/pull/95) is merged. Windows and Linux x86-64 source runs use an exclusive
   OS lock before reading or recovering a save. A second copy cannot write that profile. The
   [save-system plan](plans/save-system.md) records the desktop export and mobile/Web checks.
 

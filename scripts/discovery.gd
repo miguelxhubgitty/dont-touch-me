@@ -1,0 +1,287 @@
+extends Node
+## Observes normal room behavior and owns the handbook's saved receipts.
+
+const SECTION := "discoveries"
+const VERSION := 1
+const HUMMING := "humming"
+const SLEEPING := "sleeping"
+const SPACE := "personal-space"
+const NIGHTCAP := "nightcap"
+const INTRO_SEEN := "intro_seen"
+const SLEEP_SECONDS := 0.9
+const SPACE_SECONDS := 3.0
+const NOTICE_SECONDS := 3.6
+const NOTES := {
+	HUMMING: ["Humming", "While it's awake, watch its eyes and body.", "Three little bobs."],
+	SLEEPING: ["Sleeping", "Stay a while and see what it does when it gets tired.", "It gets there on its own. You earned a Nightcap."],
+	SPACE: ["Personal Space", "Give it a quiet moment while it's awake.", "A little room goes a long way."],
+}
+
+var actor
+var settings
+var store: Node
+var customization: Node
+var receipts: Dictionary
+var new_notes: Dictionary = {}
+var _read_new_notes := false
+var hum_requested := false
+var watching_hum := false
+var watching_space := false
+var quiet_seconds := 0.0
+var sleep_seconds := 0.0
+var focused := true
+
+var book := VBoxContainer.new()
+var handbook: Button
+var actions: Dictionary = {}
+var entries: Dictionary = {}
+var reading: Label
+var prompt := PanelContainer.new()
+var toast := PanelContainer.new()
+var message: Label
+var notices: Array[String] = []
+var notice_time := 0.0
+
+func setup(blob, controls) -> void:
+	actor = blob
+	settings = controls
+	store = get_node("/root/SaveStore")
+	customization = get_node("/root/Customization")
+	receipts = store.register(SECTION, VERSION, {}, validate)
+	_build_book()
+	_build_notices()
+	settings.panel.visibility_changed.connect(_panel_changed)
+
+static func validate(data) -> bool:
+	if not data is Dictionary:
+		return false
+	for id in NOTES:
+		if data.has(id):
+			var receipt = data[id]
+			if not receipt is Dictionary or id == SLEEPING and receipt.get("reward") != NIGHTCAP:
+				return false
+	return true
+
+func _build_book() -> void:
+	book.name = "DiscoveryHandbook"
+	_label(book, "Handbook").add_theme_font_size_override("font_size", 23)
+	for id in NOTES:
+		entries[id] = _label(book, "")
+		actions[id] = _button(book, "", _choose.bind(id))
+	reading = _label(book, "Reading the blob\nIf it pulls away or looks bothered, pause and let it settle.")
+	handbook = settings.add_menu("Handbook", book, func(): return true)
+	book.visibility_changed.connect(_book_changed)
+	_refresh_book()
+
+func _build_notices() -> void:
+	var hud: Node = settings.get_parent()
+	hud.discovery = self
+	var row := VBoxContainer.new()
+	prompt.add_child(row)
+	_label(row, "What does the blob do when you give it a little room?")
+	var buttons := HBoxContainer.new()
+	row.add_child(buttons)
+	_button(buttons, "Open Handbook", func(): handbook.pressed.emit())
+	_button(buttons, "Skip", _dismiss_prompt)
+	prompt.gui_input.connect(func(event):
+		if event is InputEventScreenTouch or event is InputEventScreenDrag:
+			prompt.accept_event())
+	hud.add_child(prompt)
+	prompt.visible = receipts.is_empty()
+	message = _label(toast, "")
+	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud.add_child(toast)
+	toast.hide()
+	hud.request_layout()
+
+func _dismiss_prompt() -> void:
+	if not prompt.visible:
+		return
+	prompt.hide()
+	var draft := receipts.duplicate(true)
+	draft[INTRO_SEEN] = true
+	if store.set_section(SECTION, draft):
+		receipts = draft
+
+func _label(parent: Control, caption: String) -> Label:
+	var label := Label.new()
+	label.text = caption
+	label.custom_minimum_size.x = 300.0
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(label)
+	return label
+
+func _button(parent: Control, caption: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size.y = 42.0
+	settings.connect_menu_button(button, action)
+	parent.add_child(button)
+	return button
+
+func position_notices(safe: Rect2) -> void:
+	for panel in [prompt, toast]:
+		panel.reset_size()
+		panel.position = Vector2(safe.get_center().x - panel.size.x * 0.5, safe.position.y + 81.0)
+
+func _refresh_book() -> void:
+	for id in NOTES:
+		var note: Array = NOTES[id]
+		var title: String = note[0] + (" (new)" if new_notes.has(id) else "")
+		entries[id].text = title + "\n" + note[2 if receipts.has(id) else 1]
+	actions[HUMMING].text = "Invite a hum" if receipts.has(HUMMING) else "Watch for a hum"
+	actions[SLEEPING].text = "View in Wardrobe"
+	actions[SLEEPING].visible = receipts.has(SLEEPING) and customization.count(NIGHTCAP) > 0
+	actions[SPACE].text = "Watch quietly"
+	actions[SPACE].visible = not receipts.has(SPACE)
+	reading.visible = receipts.has(SPACE)
+	handbook.text = "Handbook" if new_notes.is_empty() else "Handbook •"
+	settings.get_parent().request_layout()
+
+func _book_changed() -> void:
+	if book.is_visible_in_tree():
+		_dismiss_prompt()
+		_refresh_book()
+		(actions[HUMMING] as Button).grab_focus.call_deferred()
+	elif _read_new_notes:
+		new_notes.clear()
+		_refresh_book()
+		if not panel_open():
+			handbook.grab_focus.call_deferred()
+	_read_new_notes = book.is_visible_in_tree()
+
+func _panel_changed() -> void:
+	if settings.panel.visible:
+		cancel_observation()
+
+func panel_open() -> bool:
+	return settings.panel.visible
+
+func dismiss_book() -> void:
+	settings.panel.hide()
+	if handbook.visible:
+		handbook.grab_focus()
+
+func _choose(id: String) -> void:
+	dismiss_book()
+	match id:
+		HUMMING:
+			if actor.active_idle == actor.SpecialIdle.HUMMING or hum_requested:
+				return
+			if not _room_visible() or actor.asleep or actor.idle_time >= actor.SLEEP_AFTER or _busy():
+				_notice("Maybe later.")
+			else:
+				hum_requested = true
+		SPACE:
+			watching_space = true
+			quiet_seconds = 0.0
+		SLEEPING:
+			for button in settings.get_parent().customization_bar.get_children():
+				if button.text == "Wardrobe" and button.visible:
+					button.pressed.emit()
+					break
+
+func _room_visible() -> bool:
+	return focused and actor.is_visible_in_tree() and not panel_open()
+
+func _busy() -> bool:
+	return actor.reaction != actor.Reaction.NONE or actor.jump_returning \
+		or (actor.spatial != null and (actor.spatial.walking or actor.spatial.elevation > 0.0))
+
+func cancel_observation(left_room := false) -> void:
+	watching_hum = false
+	quiet_seconds = 0.0
+	sleep_seconds = 0.0
+	if left_room:
+		_decline_request()
+
+func _decline_request() -> void:
+	if hum_requested:
+		hum_requested = false
+		_notice("Maybe later.")
+
+func room_tapped(accepted: bool) -> void:
+	quiet_seconds = 0.0
+	if accepted:
+		watching_space = true
+		watching_hum = false
+		sleep_seconds = 0.0
+		_decline_request()
+
+func select_hum(eligible: bool) -> bool:
+	if not hum_requested or not eligible or not _room_visible() or _busy():
+		return false
+	hum_requested = false
+	return true
+
+func hum_started() -> void:
+	watching_hum = _room_visible()
+
+func hum_ended(completed: bool) -> void:
+	if completed and watching_hum and _room_visible():
+		record(HUMMING)
+	watching_hum = false
+
+func advance_observation(delta: float, was_asleep: bool) -> void:
+	if not _room_visible():
+		cancel_observation(not focused or not actor.is_visible_in_tree())
+		return
+	if actor.asleep or actor.idle_time >= actor.SLEEP_AFTER:
+		_decline_request()
+	if was_asleep and actor.asleep and not receipts.has(SLEEPING) and sleep_seconds < SLEEP_SECONDS:
+		sleep_seconds += delta
+		if sleep_seconds + 0.000001 >= SLEEP_SECONDS:
+			sleep_seconds = SLEEP_SECONDS
+			record(SLEEPING)
+	elif not actor.asleep:
+		sleep_seconds = 0.0
+	if watching_space and not receipts.has(SPACE):
+		quiet_seconds += delta
+		if quiet_seconds + 0.000001 >= SPACE_SECONDS and not actor.asleep and actor.annoyance <= 0.0 and not _busy():
+			watching_space = false
+			record(SPACE)
+
+func record(id: String) -> bool:
+	if receipts.has(id):
+		return true
+	var draft := receipts.duplicate(true)
+	draft[id] = {"reward": NIGHTCAP} if id == SLEEPING else {}
+	var saved: bool
+	if id == SLEEPING:
+		saved = customization.commit_reward(NIGHTCAP, SECTION, draft)
+	else:
+		saved = store.commit_sections({SECTION: draft})
+	if not saved:
+		_notice("This discovery couldn't be saved.")
+		return false
+	receipts = draft
+	prompt.hide()
+	if id == SLEEPING:
+		customization.announce_reward()
+	new_notes[id] = true
+	_refresh_book()
+	_notice(NOTES[id][0] + ". " + NOTES[id][2])
+	return true
+
+func _notice(caption: String) -> void:
+	if caption != message.text or not toast.visible:
+		if notices.is_empty() or notices.back() != caption:
+			notices.append(caption)
+	_show_next_notice()
+
+func _show_next_notice() -> void:
+	if notice_time > 0.0 or notices.is_empty():
+		return
+	message.text = notices.pop_front()
+	notice_time = NOTICE_SECONDS
+	toast.show()
+	settings.get_parent().request_layout()
+
+func _process(delta: float) -> void:
+	if notice_time > 0.0:
+		notice_time -= delta
+		if notice_time <= 0.0:
+			toast.hide()
+			_show_next_notice()

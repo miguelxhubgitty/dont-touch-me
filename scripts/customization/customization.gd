@@ -17,6 +17,7 @@ const VERSION := 2
 const ItemCatalog := preload("res://scripts/customization/item_catalog.gd")
 const Inventory := preload("res://scripts/customization/inventory.gd")
 const AssetCatalog := preload("res://scripts/customization/asset_catalog.gd")
+const SAVE_STORE := preload("res://scripts/save_store.gd")
 
 var catalog = ItemCatalog.shared()
 var data: Dictionary = Inventory.default_data()
@@ -28,6 +29,7 @@ var _available := func(id: String) -> bool: return is_available(id)
 ## every available wearable, only in a debug build whose user:// is inside DTM_TEST_PROFILE
 ## (tests/playtest.ps1). Anywhere else the flag is ignored, so a player's save is never touched.
 const PLAYTEST_FLAG := "--dtm-playtest=wardrobe"
+const NIGHTCAP := "nightcap"
 
 func _ready() -> void:
 	_store = get_node_or_null("/root/SaveStore")
@@ -37,7 +39,7 @@ func _ready() -> void:
 	if PLAYTEST_FLAG in OS.get_cmdline_user_args() or combined:
 		if playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
 			for id in catalog.items:
-				if (combined or catalog.item(id).kind == "wearable") and count(id) == 0 and is_available(id):
+				if id != NIGHTCAP and (combined or catalog.item(id).kind == "wearable") and count(id) == 0 and is_available(id):
 					grant(id)
 			print("Wardrobe playtest: placeholder items granted in the isolated profile ", OS.get_user_data_dir())
 		else:
@@ -46,6 +48,11 @@ func _ready() -> void:
 static func playtest_allowed(debug_build: bool, profile: String, user_dir: String) -> bool:
 	profile = profile.replace("\\", "/").trim_suffix("/")
 	return debug_build and profile != "" and user_dir.replace("\\", "/").to_lower().begins_with(profile.to_lower() + "/")
+
+static func discovery_playtest() -> bool:
+	return ("--dtm-playtest=discovery" in OS.get_cmdline_user_args() or "--dtm-discovery" in OS.get_cmdline_user_args()) \
+		and OS.has_feature("editor") and SAVE_STORE.uses_native_profile_lock() \
+		and playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir())
 
 func migrate_layout(from_version: int, previous):
 	if from_version != 1 or not Inventory.validate(previous):
@@ -84,6 +91,8 @@ func wardrobe() -> Array:
 ## An item is usable in this build when its slot exists and its asset resolves for that slot
 ## (placeholders resolve only in debug builds).
 func is_available(id: String) -> bool:
+	if id == NIGHTCAP and not discovery_playtest():
+		return false
 	var item: Dictionary = catalog.item(id)
 	if item.is_empty():
 		return false
@@ -130,6 +139,22 @@ func remove_room_placement(key: String) -> Inventory.Result:
 
 func grant(id: String, amount := 1) -> Inventory.Result:
 	return _change(func(draft): return Inventory.grant(draft, id, amount, _lookup))
+
+## One-time earned item. Save the caller's receipt in the same envelope as the inventory.
+func commit_reward(id: String, receipt_section: String, receipt: Dictionary) -> bool:
+	if _store == null or not is_available(id):
+		return false
+	var draft := data.duplicate(true)
+	if count(id) == 0 and Inventory.grant(draft, id, 1, _lookup) != Inventory.Result.OK:
+		return false
+	if not _store.commit_sections({SECTION: draft, receipt_section: receipt}):
+		return false
+	data = draft
+	return true
+
+func announce_reward() -> void:
+	equipment_changed.emit(visible())
+	placement_changed.emit()
 
 func equip(id: String) -> Inventory.Result:
 	return _change(func(draft): return Inventory.equip(draft, id, _lookup, _available))

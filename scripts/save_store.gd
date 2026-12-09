@@ -264,8 +264,18 @@ func set_section(name: String, data) -> bool:
 func flush() -> bool:
 	if not saving_enabled:
 		return false
-	if not _dirty:
-		return true
+	return not _dirty or _commit({})
+
+## Validate and promote related section changes together. Publish the drafts only after promotion.
+func commit_sections(drafts: Dictionary) -> bool:
+	if drafts.is_empty():
+		return false
+	for name in drafts:
+		if not can_write(name) or not _sections[name].validate.call(drafts[name]):
+			return false
+	return _commit(drafts)
+
+func _commit(drafts: Dictionary) -> bool:
 	var current := _save_snapshot()
 	if "" in current or current != _disk_snapshot:
 		saving_enabled = false
@@ -276,7 +286,7 @@ func flush() -> bool:
 	for name in _sections:
 		var section: Dictionary = _sections[name]
 		if not section.locked:
-			sections[name] = {"version": section.version, "data": section.data}
+			sections[name] = {"version": section.version, "data": _copy(drafts.get(name, section.data))}
 	var envelope := {"format": FORMAT, "schema": SCHEMA, "written_at": Time.get_datetime_string_from_system(true),
 		"game_version": str(ProjectSettings.get_setting("application/config/version", "")), "sections": sections}
 	var text := JSON.stringify(envelope, "\t")
@@ -284,6 +294,8 @@ func flush() -> bool:
 		saving_enabled = false
 		_show(WRITE_FAILED_NOTICE)
 		return false
+	for name in drafts:
+		_sections[name].data = _copy(sections[name].data)
 	_raw = sections
 	# Remember our own commit. A different writer may already have touched the disk again.
 	_disk_snapshot = PackedStringArray([text.sha256_text(), current[0] if current[0] != "-" else current[1], "-"])
