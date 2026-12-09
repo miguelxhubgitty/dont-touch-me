@@ -113,8 +113,23 @@ restart (IndexedDB and app sandbox), recorded in `TESTING.md`.
 ## Edge cases
 
 - Clock changes: `written_at` is informational only; no behavior depends on wall time.
-- Two windows of the desktop game: last writer wins; acceptable for a single-player offline game
-  (documented, not engineered around).
+- A session whose save files changed since load or its own last successful write must refuse
+  further writes and tell the player to reopen the game. Compare content of the current save,
+  previous save and temporary file immediately before writing. Capture a new baseline after
+  startup recovery or a successful write. Leave all on-disk files intact on refusal.
+- Windows and Linux x86-64 source runs acquire an OS lock on `save.json.lock` before reading or recovering
+  the profile. A second process opens without access to the save and refuses progression edits.
+  Close the first game and reopen the second to load a fresh snapshot. The empty sidecar stays
+  in place. Graceful exit flushes first and releases the handle. Process termination releases it
+  through the OS and leaves normal temporary-file recovery available.
+- The content guard still checks for changes from older builds and tools that use the same save.
+  The adapter stays outside existing exports until desktop packaging has been verified.
+  Platform builds without the native adapter retain the previous save behavior. Separate Web
+  storage mounts need browser coordination and confirmed IndexedDB persistence before durable
+  rewards. Mobile suspend/resume and kill/relaunch need physical-device checks.
+- Future discovery rewards must use the stable discovery ID to recognize a completed claim.
+  Commit the discovery and any inventory reward in one envelope before publishing the reward.
+  After an uncertain write, reload and inspect that same ID before retrying.
 - Very large or hostile files: a size cap (proposed 1 MiB) before parsing.
 
 ## Acceptance

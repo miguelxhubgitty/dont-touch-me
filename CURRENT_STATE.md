@@ -15,6 +15,10 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 ## Recent integrations and review queue
 
+- SaveStore profile locking is in review. Windows and Linux x86-64 source runs use an exclusive
+  OS lock before reading or recovering a save. A second copy cannot write that profile. The
+  [save-system plan](plans/save-system.md) records the desktop export and mobile/Web checks.
+
 - The occupied-bed resize fix is in review. In the isolated spatial playtest, changing
   viewport size keeps a sleeping blob on the same bed when its landing still fits.
   See [the room playtest](plans/room-rearrangement.md).
