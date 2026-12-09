@@ -118,9 +118,19 @@ class AudioPackTests(unittest.TestCase):
 
     def test_customization_data_must_ship_unchanged(self):
         names = release.runtime_data_files()
-        self.assertEqual(names, ['assets/customization/asset_map.json', 'assets/customization/items.json', 'assets/customization/slots.json'])
+        self.assertEqual(names, [
+            'assets/customization/asset_map.json',
+            'assets/customization/items.json',
+            'assets/customization/room_layout.json',
+            'assets/customization/slots.json',
+        ])
         self.assertEqual(set(self.pack()['runtime_data_sha256']), set(names))
         for name in names:
+            with self.subTest(missing=name):
+                original = self.files.pop(name)
+                with self.assertRaisesRegex(RuntimeError, 'Missing or stale packaged file: ' + name):
+                    self.pack()
+                self.files[name] = original
             with self.subTest(name=name):
                 original = self.files[name]
                 self.files[name] = b'{}'
