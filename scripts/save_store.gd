@@ -27,10 +27,15 @@ const BLOCKED_NOTICE := "Your save could not be read or moved. Progress will not
 const NEWER_NOTICE := "This save is from a newer version of the game. Progress will not be saved here."
 const STALE_NOTICE := "The save changed outside this session. Reopen the game to continue saving."
 const WRITE_FAILED_NOTICE := "Progress could not be saved."
+const PROFILE_BUSY_NOTICE := "This save is open in another game window. Close it and reopen this window to save."
+const PROFILE_LOCK_NOTICE := "The save could not be locked. Progress will not be saved this session."
+const PROFILE_LOCK_CLASS := &"DTMProfileLock"
+const PROFILE_LOCK_BUSY := -2
+const PROFILE_LOCK_EXTENSION := "res://native/save_lock/profile_lock.gdextension"
 
 var save_path := "user://save.json"
 var notice := ""
-var saving_enabled := true
+var saving_enabled := false
 var newer_save := false # The save file was written by a newer game (nothing read or written).
 ## Raw sections as read from disk: name -> {"version": int, "data": Variant}. Kept verbatim
 ## for anything not registered, newer than supported, or invalid.
@@ -46,6 +51,8 @@ var _write_timer := -1.0
 var _notice_timer := 0.0
 var _label: Label
 var _disk_snapshot := PackedStringArray()
+var _lock_handle := -1
+var _locked_path := ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -62,10 +69,45 @@ func load_save() -> void:
 	_migrated.clear()
 	notice = ""
 	_notice_timer = 0.0
-	saving_enabled = true
 	newer_save = false
+	saving_enabled = _acquire_profile()
+	if not saving_enabled:
+		return
 	_load_candidates()
 	_disk_snapshot = _save_snapshot()
+
+static func uses_native_profile_lock() -> bool:
+	return OS.has_feature("x86_64") and (OS.has_feature("windows") or OS.has_feature("linux")) \
+		and (OS.has_feature("editor") or ClassDB.class_exists(PROFILE_LOCK_CLASS))
+
+func _acquire_profile() -> bool:
+	if not uses_native_profile_lock():
+		return true
+	var path := ProjectSettings.globalize_path(save_path) + ".lock"
+	if _lock_handle >= 0 and _locked_path == path:
+		return true
+	_release_profile()
+	if not ClassDB.class_exists(PROFILE_LOCK_CLASS):
+		GDExtensionManager.load_extension(PROFILE_LOCK_EXTENSION)
+	if ClassDB.class_exists(PROFILE_LOCK_CLASS):
+		_lock_handle = ClassDB.class_call_static(PROFILE_LOCK_CLASS, &"acquire", path)
+	if _lock_handle >= 0:
+		_locked_path = path
+		return true
+	_show(PROFILE_BUSY_NOTICE if _lock_handle == PROFILE_LOCK_BUSY else PROFILE_LOCK_NOTICE)
+	return false
+
+func _release_profile() -> void:
+	if _lock_handle >= 0:
+		ClassDB.class_call_static(PROFILE_LOCK_CLASS, &"release", _lock_handle)
+	_lock_handle = -1
+	_locked_path = ""
+
+## Flush before freeing ownership. Reopen by loading a fresh snapshot.
+func close_profile() -> void:
+	flush()
+	saving_enabled = false
+	_release_profile()
 
 func _load_candidates() -> void:
 	var set_aside := false
@@ -204,6 +246,8 @@ func can_write(name: String) -> bool:
 
 ## Stores new data for a registered section. Returns false if it was refused.
 func set_section(name: String, data) -> bool:
+	if not saving_enabled:
+		return false
 	if not _sections.has(name):
 		push_warning("Save section '%s' is not registered" % name)
 		return false
@@ -218,10 +262,10 @@ func set_section(name: String, data) -> bool:
 
 ## Writes immediately if anything changed. Returns true when the file is current.
 func flush() -> bool:
-	if not _dirty:
-		return true
 	if not saving_enabled:
 		return false
+	if not _dirty:
+		return true
 	var current := _save_snapshot()
 	if "" in current or current != _disk_snapshot:
 		saving_enabled = false
@@ -319,7 +363,11 @@ func _process(delta: float) -> void:
 			_label.hide()
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_EXIT_TREE]:
+	if what == NOTIFICATION_EXIT_TREE:
+		close_profile()
+	elif what == NOTIFICATION_PREDELETE:
+		_release_profile()
+	elif what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		flush()
 
 func _show(text: String) -> void:

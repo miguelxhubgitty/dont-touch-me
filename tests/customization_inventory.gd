@@ -179,6 +179,9 @@ func new_case() -> String:
 
 ## A game launch against one save file: a fresh SaveStore, then a fresh Customization registering with it.
 func launch(path: String) -> Array:
+	for node in nodes:
+		if node.get_script() == Store and node.save_path == path:
+			node.close_profile()
 	var store = Store.new()
 	store.save_path = path
 	store.name = "Store%d" % nodes.size()

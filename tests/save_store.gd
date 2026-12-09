@@ -36,6 +36,10 @@ func new_case() -> String:
 	return dir + "/save.json"
 
 func store_at(path: String):
+	for store in stores:
+		if store.save_path == path:
+			store.load_save()
+			return store
 	var store = Store.new()
 	stores.append(store)
 	store.save_path = path
@@ -101,15 +105,10 @@ func rolling_previous() -> void:
 func stale_sessions() -> void:
 	for changed: String in ["", ".previous", ".tmp"]:
 		var path := new_case()
-		var current = store_at(path)
 		var stale = store_at(path)
-		counter(current)
 		counter(stale)
-		if changed.is_empty():
-			check(current.set_section("counter", {"count": 9}) and current.flush(),
-				"first session commits progress")
-		else:
-			write_text(path + changed, counter_file(9))
+		# Simulate an older build or tool that does not participate in the lock.
+		write_text(path + changed, counter_file(9))
 		var newer := read_text(path + changed)
 		check(stale.set_section("counter", {"count": 3}), "stale session buffers an edit")
 		check(not stale.flush() and stale.notice == Store.STALE_NOTICE and not stale.can_write("counter"),
@@ -350,10 +349,11 @@ func sections_migrate_and_quarantine() -> void:
 
 func write_failure() -> void:
 	var path := new_case()
-	var store = store_at(path.get_base_dir() + "/no-such-folder/save.json")
+	var store = store_at(path)
 	counter(store)
+	DirAccess.make_dir_absolute(path + ".tmp")
 	store.set_section("counter", {"count": 1})
-	check(not store.flush(), "write into a missing folder fails")
+	check(not store.flush(), "write fails if the temporary file is blocked")
 	check(store.notice == Store.WRITE_FAILED_NOTICE and not store.saving_enabled, "failure is reported and saving stops")
 
 func settings_untouched() -> void:

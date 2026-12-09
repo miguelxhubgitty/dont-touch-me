@@ -104,6 +104,7 @@ func run() -> void:
 		else:
 			fixtures.append(fixture)
 	if not failed:
+		var profile_closed := false
 		for fixture in fixtures:
 			var traces := []
 			for attempt in range(repeat):
@@ -112,7 +113,13 @@ func run() -> void:
 					ok = await play(fixture, attempt)
 				elif has_restart(fixture):
 					ok = play_relaunched(fixture, attempt)
+					profile_closed = true
 				else:
+					if profile_closed:
+						clear_save_files()
+						store.load_save()
+						customization._ready()
+						profile_closed = false
 					ok = await play(fixture, attempt)
 				traces.append("\n".join(trace))
 				if not ok:
@@ -148,6 +155,7 @@ func end_process() -> void:
 ## separate Godot process (same engine, project, profile and display mode) and checks how each ended.
 func play_relaunched(fixture: Dictionary, attempt: int) -> bool:
 	trace.clear()
+	store.close_profile()
 	clear_save_files()
 	var segments: int = 1 + fixture.steps.filter(func(step): return step.has("restart")).size()
 	for index in segments:
@@ -197,7 +205,7 @@ func clear_save_files() -> void:
 func save_files() -> Array:
 	var found := []
 	for file in DirAccess.get_files_at("user://"):
-		if file.begins_with("save.json"):
+		if file.begins_with("save.json") and file != "save.json.lock":
 			found.append(file)
 	found.sort()
 	return found
@@ -420,8 +428,8 @@ func do_step(fixture: Dictionary, step: Dictionary) -> String:
 		actor.unequip_attachment(step.unequip)
 		record("unequip %s" % step.unequip)
 	elif step.has("save_probe"):
-		if not store.set_section(PROBE, step.save_probe):
-			return "the save store refused the probe data"
+		if store.set_section(PROBE, step.save_probe) != store.can_write(PROBE):
+			return "the probe write disagrees with profile writability"
 		record("save_probe %s" % JSON.stringify(step.save_probe))
 	elif step.has("save_wait"):
 		# Real time: the store writes about 0.9 s after a change, from its own _process. Game time does not move.
