@@ -194,6 +194,10 @@ func on_poke() -> void:
 	activity.on_poke()
 	_defer_wander()
 
+func finish_nap() -> void:
+	activity.finish_nap()
+	_defer_wander()
+
 func request_approach(actor: Node2D) -> void:
 	if activity.phase != FurnitureActivity.Phase.NONE:
 		return
@@ -258,7 +262,8 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 		lowering = elevation > 0.0
 	if activity.advance(actor, self, delta, was_walking):
 		return
-	var sleep_due: bool = actor.asleep or actor.idle_time + delta >= actor.SLEEP_AFTER
+	var sleep_due: bool = actor.asleep or (actor.sleep_due(actor.idle_time + delta) \
+		and (actor.companion == null or not was_walking))
 	if actor.reaction != 0 or actor.jump_returning or sleep_due:
 		if sleep_due:
 			wander = Wander.REST
@@ -294,7 +299,12 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 				target_id = ""
 				status = "At furniture anchor"
 	elif is_zero_approx(elevation):
-		next = _wander_step(ground, bounds(viewport), actor.idle_time, delta)
+		var can_wander: bool = actor.idle_time < 12.0
+		if actor.companion != null:
+			if actor.companion.holds_idle() or not actor.companion.room_visible():
+				return
+			can_wander = not actor.companion.rest.drowsy() and actor.companion.rest.wake_remaining <= 0.0
+		next = _wander_step(ground, bounds(viewport), can_wander, delta)
 		if next.is_equal_approx(ground):
 			return
 		actor.intro_alpha = 0.0
@@ -347,14 +357,14 @@ func _choose_lookout(ground: Vector2, area: Rect2) -> bool:
 	wander_legs += 1
 	return true
 
-func _wander_step(ground: Vector2, area: Rect2, idle_seconds: float, delta: float) -> Vector2:
+func _wander_step(ground: Vector2, area: Rect2, can_start: bool, delta: float) -> Vector2:
 	match wander:
 		Wander.WAIT:
 			if wander_time < 0.0:
 				wander_time = wander_rng.randf_range(6.3, 9.0)
 			wander_time = maxf(0.0, wander_time - delta)
 			if is_zero_approx(wander_time):
-				if idle_seconds < 12.0:
+				if can_start:
 					_choose_lookout(ground, area)
 				else:
 					wander = Wander.REST
@@ -372,7 +382,7 @@ func _wander_step(ground: Vector2, area: Rect2, idle_seconds: float, delta: floa
 		Wander.OBSERVE:
 			wander_time = maxf(0.0, wander_time - delta)
 			if is_zero_approx(wander_time):
-				if wander_legs == 1 and idle_seconds < 12.0 and wander_rng.randf() < 0.36:
+				if wander_legs == 1 and can_start and wander_rng.randf() < 0.36:
 					_choose_lookout(ground, area)
 				else:
 					wander = Wander.REST

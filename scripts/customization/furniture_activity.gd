@@ -61,6 +61,10 @@ func on_poke() -> void:
 	if phase in [Phase.APPROACH, Phase.ENTRY, Phase.SLEEP]:
 		_leave()
 
+func finish_nap() -> void:
+	if phase == Phase.SLEEP:
+		_leave()
+
 func _leave() -> void:
 	if offset.is_zero_approx() and is_zero_approx(support):
 		phase = Phase.NONE

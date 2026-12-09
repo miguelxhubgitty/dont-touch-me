@@ -687,3 +687,9 @@ The room controller reports accepted input and Humming completion before clearin
 The reward path stages the Sleeping receipt and the inventory together under the native profile lock. SaveStore publishes both sections after promoting the envelope. A repeat reads the existing receipt, and a pre-owned Nightcap keeps its count. The [playtest](../plans/t02-discovery.md) describes how to exercise the loop.
 
 The owner’s first launch found a cache with missing imports. Missing speaker and gear SVG imports prevented the HUD scripts from loading, so the Handbook never registered. The launcher now runs an incremental import on every launch, and the regression fixture exercises the discovery flag with a pre-existing cache missing its SVG import. The rendered Windows startup showed the Handbook button and opened its menu in portrait and landscape.
+
+## M2 companion playtest
+
+The rest clock uses visible room time and shares the sleep decision with wandering, the bed, and T02 requests. Natural waking opens the eyes and uses the bed's existing exit, while a body poke still runs the normal reaction. The first prototype uses no player-facing energy display.
+
+The duet uses the existing HUD input path, shared humming motion, and provisional two-tone audio. One SaveStore commit makes the memory and chosen tune visible together. The untimed playtest variant keeps the call cadence and lets the player answer or pass without a reply deadline. The longer M2 Handbook scrolls above its fixed Back button on short windows. See [the M2 playtest](../plans/m2-companion-playtest.md).

@@ -9,6 +9,7 @@ const MIN_DESKTOP_HEIGHT := 540
 @onready var volume: Button = $VolumeButton
 var customization_bar := HBoxContainer.new()
 var discovery: Node
+var companion: Node
 
 func _ready() -> void:
 	customization_bar.name = "CustomizationBar"
@@ -53,6 +54,8 @@ func _place(safe_rect: Rect2) -> void:
 		bottom -= 27.0
 	customization_bar.reset_size()
 	customization_bar.position = Vector2(safe_rect.get_center().x - customization_bar.size.x * 0.5, bottom - customization_bar.size.y)
+	if companion != null:
+		companion.place_panel(safe_rect, customization_bar.position.y)
 	var panel: PanelContainer = volume.panel
 	if not panel.visible:
 		return

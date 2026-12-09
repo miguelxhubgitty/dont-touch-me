@@ -1,0 +1,413 @@
+extends Node
+## One optional room activity. The actor still owns movement, sleep poses, and hit handling.
+
+const SECTION := "companion"
+const TUNES := {
+	"up-and-back": ["Up and Back", [0, 1, 0]],
+	"step-up": ["Step Up", [0, 0, 1]],
+}
+const NOTES := ["● Low", "▲ High"]
+const GLYPHS := ["●", "▲"]
+enum Phase { ROOM, OFFER, LISTEN, HANDOFF, REPLY, ACKNOWLEDGE }
+
+var rest := preload("res://scripts/companion_rest.gd").new()
+var timing = rest.timing
+var actor
+var book
+var settings
+var store: Node
+var memory: Dictionary
+var phase := Phase.ROOM
+var room_time := 0.0
+var next_offer := 0.0
+var next_ask := 0.0
+var phase_time := 0.0
+var preferred_offer_count := 0
+var next_unlearned_tune := ""
+var tune := ""
+var duet_id := ""
+var chosen := false
+var untimed := false
+var round_index := 0
+var call_slot := -1
+var reply: Array[int] = [-1, -1, -1]
+var heard_reply := false
+var reply_window_open := false
+var panel := PanelContainer.new()
+var caption := Label.new()
+var notation := Label.new()
+var offer_row := HBoxContainer.new()
+var reply_row := HBoxContainer.new()
+var stop: Button
+var low: Button
+var high: Button
+var skip_reply: Button
+var book_section := VBoxContainer.new()
+var book_scroll := ScrollContainer.new()
+var book_page := VBoxContainer.new()
+var journal := Label.new()
+var mode_button: Button
+var tone := AudioStreamPlayer.new()
+var sounds: Array[AudioStreamWAV] = []
+
+func setup(blob, handbook, controls) -> void:
+	actor = blob
+	book = handbook
+	settings = controls
+	store = get_node("/root/SaveStore")
+	memory = store.register(SECTION, 1, {"last": {}, "choices": []}, validate)
+	rest.rng.randomize()
+	rest.restart()
+	next_offer = timing.first_offer_at
+	add_child(tone)
+	tone.bus = "CharacterSFX"
+	tone.volume_db = -12.0
+	sounds = [_note_sound(261.63), _note_sound(329.63)]
+	_build_panel()
+	_build_book()
+	settings.panel.visibility_changed.connect(func():
+		if settings.panel.visible:
+			interrupt())
+
+static func validate(data) -> bool:
+	if not data is Dictionary or not data.get("last") is Dictionary or not data.get("choices") is Array:
+		return false
+	var last: Dictionary = data.last
+	return (last.is_empty() or (last.get("id") is String and TUNES.has(last.get("tune")))) \
+		and data.choices.size() <= 2 and data.choices.all(func(id): return TUNES.has(id))
+
+func _build_panel() -> void:
+	panel.name = "CompanionDuet"
+	var content := VBoxContainer.new()
+	for label in [caption, notation]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.custom_minimum_size.x = 330.0
+		label.add_theme_font_size_override("font_size", 21)
+		content.add_child(label)
+	panel.add_child(content)
+	for row in [offer_row, reply_row]:
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		content.add_child(row)
+	_button(offer_row, "Play", accept)
+	_button(offer_row, "Later", interrupt)
+	low = _button(reply_row, NOTES[0], play_note.bind(0))
+	high = _button(reply_row, NOTES[1], play_note.bind(1))
+	skip_reply = _button(reply_row, "Pass", _pass_reply)
+	stop = _button(content, "Stop", interrupt)
+	panel.gui_input.connect(func(event):
+		if event is InputEventScreenTouch or event is InputEventScreenDrag:
+			panel.accept_event())
+	var hud: Node = settings.get_parent()
+	hud.companion = self
+	panel.hide()
+	hud.add_child(panel)
+
+func _build_book() -> void:
+	book_section.name = "CompanionHandbook"
+	book_section.add_child(journal)
+	journal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var choices := HBoxContainer.new()
+	for id in TUNES:
+		_button(choices, TUNES[id][0], ask.bind(id))
+	book_section.add_child(choices)
+	mode_button = _button(book_section, "", _toggle_timing)
+	book.book.add_child(book_section)
+	book.book.move_child(book_section, book.actions["humming"].get_index() + 1)
+	# Keep Back outside the scrolling content so the longer book fits short windows.
+	var back: Control = book.book.get_child(-1)
+	book_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	book_scroll.follow_focus = true
+	book_scroll.custom_minimum_size.x = 320.0
+	book_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var entries: Array = book.book.get_children()
+	book_scroll.add_child(book_page)
+	book.book.add_child(book_scroll)
+	book.book.move_child(book_scroll, 0)
+	for child in entries:
+		if child != back:
+			child.reparent(book_page, false)
+	refresh_book()
+
+func _button(parent: Control, title: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = title
+	button.custom_minimum_size.y = 42
+	settings.connect_menu_button(button, action)
+	parent.add_child(button)
+	return button
+
+func place_panel(safe_rect: Rect2, bottom: float) -> void:
+	panel.reset_size()
+	panel.position = Vector2(safe_rect.get_center().x - panel.size.x / 2.0, bottom - panel.size.y - 8.0)
+	var available: float = maxf(54.0, bottom - safe_rect.position.y - settings.size.y - 64.0)
+	book_scroll.custom_minimum_size.y = minf(available, book_page.get_combined_minimum_size().y)
+	if book.book.is_visible_in_tree():
+		settings.panel.reset_size()
+
+func refresh_book() -> void:
+	if mode_button == null:
+		return
+	book_section.visible = knows_hum()
+	journal.text = "Trade a tune"
+	if not memory.last.is_empty():
+		journal.text += "\nLast duet: " + TUNES[memory.last.tune][0]
+	if preferred_tune() != "":
+		journal.text += "\nOften offers " + TUNES[preferred_tune()][0]
+	mode_button.text = "Duet timing: Untimed" if untimed else "Duet timing: Timed"
+	settings.get_parent().request_layout()
+
+func _toggle_timing() -> void:
+	untimed = not untimed
+	refresh_book()
+
+func knows_hum() -> bool:
+	return book.receipts.has("humming")
+
+func preferred_tune() -> String:
+	return memory.choices[0] if memory.choices.size() == 2 and memory.choices[0] == memory.choices[1] else ""
+
+func _other_tune(id: String) -> String:
+	return "step-up" if id == "up-and-back" else "up-and-back"
+
+func _offered_tune() -> String:
+	var preference := preferred_tune()
+	if preference != "":
+		var result := _other_tune(preference) if preferred_offer_count % 3 == 2 else preference
+		preferred_offer_count += 1
+		return result
+	if next_unlearned_tune == "":
+		next_unlearned_tune = _other_tune(memory.last.get("tune", ""))
+	var result := next_unlearned_tune
+	next_unlearned_tune = _other_tune(result)
+	return result
+
+func room_visible() -> bool:
+	return book.focused and actor.is_visible_in_tree() and not settings.panel.visible and not get_tree().paused \
+		and (actor.spatial == null or not actor.spatial.furniture.arranging)
+
+func _grounded() -> bool:
+	return actor.spatial == null or (not actor.spatial.walking and actor.spatial.elevation <= 0.0 \
+		and actor.spatial.activity.phase == actor.spatial.activity.Phase.NONE and actor.spatial.target_id.is_empty())
+
+func _free() -> bool:
+	return room_visible() and not rest.drowsy() and rest.wake_remaining <= 0.0 and not actor.asleep \
+		and actor.annoyance <= 0.0 and actor.active_idle == actor.SpecialIdle.NONE \
+		and actor.reaction == actor.Reaction.NONE and not actor.jump_returning and _grounded()
+
+func try_offer() -> bool:
+	if phase != Phase.ROOM or room_time < next_offer or not knows_hum() or book.hum_requested or not _free():
+		return false
+	tune = _offered_tune()
+	phase = Phase.OFFER
+	phase_time = 0.0
+	_refresh_panel()
+	return true
+
+func accept() -> void:
+	if phase == Phase.OFFER and _free():
+		_start(false)
+	elif phase == Phase.OFFER:
+		interrupt()
+
+func ask(id: String) -> void:
+	book.dismiss_book()
+	if phase != Phase.ROOM or room_time < next_ask or not knows_hum() or book.hum_requested or not _free():
+		book.show_notice("Maybe later.")
+		return
+	tune = id
+	_start(true)
+
+func _start(explicit: bool) -> void:
+	duet_id = Crypto.new().generate_random_bytes(12).hex_encode()
+	chosen = explicit
+	round_index = 0
+	heard_reply = false
+	phase_time = 0.0
+	_listen()
+	stop.grab_focus.call_deferred()
+
+func _listen() -> void:
+	phase = Phase.LISTEN
+	call_slot = 0
+	reply = [-1, -1, -1]
+	_play(TUNES[tune][1][0])
+	_refresh_panel()
+
+func duet_active() -> bool:
+	return phase >= Phase.LISTEN
+
+func holds_idle() -> bool:
+	return phase != Phase.ROOM
+
+func hum_beat() -> float:
+	return phase_time / timing.beat_seconds if phase == Phase.LISTEN else -1.0
+
+func nod() -> float:
+	if phase != Phase.ACKNOWLEDGE or not reply.any(func(note): return note >= 0):
+		return 0.0
+	return sin(PI * clampf(phase_time / timing.acknowledgement_seconds, 0.0, 1.0))
+
+func interrupt() -> void:
+	if phase == Phase.ROOM:
+		return
+	next_offer = room_time + (timing.after_decline if phase == Phase.OFFER else timing.after_duet)
+	next_ask = room_time + timing.ask_cooldown
+	phase = Phase.ROOM
+	tone.stop()
+	_refresh_panel()
+
+func advance(delta: float) -> bool:
+	if actor.audio_manager.muted:
+		tone.stop()
+	if not room_visible():
+		interrupt()
+		return false
+	room_time += delta
+	var natural_wake := rest.advance(delta, actor.asleep)
+	if phase == Phase.ROOM:
+		return natural_wake
+	if not _grounded() or actor.reaction != actor.Reaction.NONE or actor.jump_returning:
+		interrupt()
+		return natural_wake
+	phase_time += delta
+	var phrase: float = timing.beat_seconds * 3.0
+	match phase:
+		Phase.OFFER:
+			if phase_time >= timing.offer_seconds or rest.drowsy():
+				interrupt()
+		Phase.LISTEN:
+			if phase_time >= phrase:
+				_transition(Phase.HANDOFF, phrase)
+			else:
+				var slot := floori(phase_time / timing.beat_seconds)
+				if call_slot != slot:
+					call_slot = slot
+					_play(TUNES[tune][1][slot])
+					_refresh_panel()
+		Phase.HANDOFF:
+			if phase_time >= timing.handoff_seconds:
+				_transition(Phase.REPLY, timing.handoff_seconds)
+				low.grab_focus()
+		Phase.REPLY:
+			if not untimed and phase_time >= phrase:
+				_transition(Phase.ACKNOWLEDGE, phrase)
+			elif not untimed:
+				var slot := floori(phase_time / timing.beat_seconds)
+				var open := _reply_window(slot)
+				if call_slot != slot or open != reply_window_open:
+					call_slot = slot
+					reply_window_open = open
+					_refresh_panel()
+		Phase.ACKNOWLEDGE:
+			if phase_time >= timing.acknowledgement_seconds:
+				phase_time -= timing.acknowledgement_seconds
+				round_index += 1
+				if round_index == 3:
+					_finish()
+				else:
+					_listen()
+	return natural_wake
+
+func _transition(next: Phase, duration: float) -> void:
+	phase = next
+	phase_time -= duration
+	call_slot = 0
+	reply_window_open = false
+	_refresh_panel()
+
+func play_note(note: int) -> void:
+	if phase != Phase.REPLY:
+		return
+	var slot := reply.find(-1) if untimed else floori(phase_time / timing.beat_seconds)
+	if slot < 0 or slot >= reply.size() or reply[slot] != -1:
+		return
+	if not untimed and not _reply_window(slot):
+		return
+	reply[slot] = note
+	heard_reply = true
+	_play(note)
+	if untimed and slot == reply.size() - 1:
+		_pass_reply()
+	else:
+		_refresh_panel()
+
+func _reply_window(slot: int) -> bool:
+	var middle: float = (slot + 0.5) * timing.beat_seconds
+	return absf(phase_time - middle) <= timing.reply_grace + 0.000001
+
+func _pass_reply() -> void:
+	if untimed and phase == Phase.REPLY:
+		_transition(Phase.ACKNOWLEDGE, phase_time)
+
+func _finish() -> void:
+	if phase != Phase.ACKNOWLEDGE or round_index != 3:
+		return
+	interrupt()
+	if not heard_reply or memory.last.get("id") == duet_id:
+		return
+	var draft := memory.duplicate(true)
+	draft.last = {"id": duet_id, "tune": tune}
+	if chosen:
+		draft.choices.append(tune)
+		if draft.choices.size() > 2:
+			draft.choices.pop_front()
+	if store.commit_sections({SECTION: draft}):
+		var previous_preference := preferred_tune()
+		memory = draft
+		if preferred_tune() != previous_preference:
+			preferred_offer_count = 0
+			next_unlearned_tune = ""
+		refresh_book()
+		book.show_notice("We traded a tune.")
+	else:
+		book.show_notice("This duet couldn't be saved.")
+
+func _refresh_panel() -> void:
+	panel.visible = phase != Phase.ROOM
+	if not panel.visible:
+		return
+	offer_row.visible = phase == Phase.OFFER
+	reply_row.visible = duet_active()
+	stop.visible = duet_active()
+	low.disabled = phase != Phase.REPLY
+	high.disabled = phase != Phase.REPLY
+	skip_reply.visible = untimed
+	skip_reply.disabled = phase != Phase.REPLY
+	var title: String = TUNES[tune][0]
+	match phase:
+		Phase.OFFER: caption.text = "♫ Trade a tune? · " + title
+		Phase.LISTEN: caption.text = "Listen · " + title
+		Phase.HANDOFF, Phase.REPLY: caption.text = "Your turn"
+		Phase.ACKNOWLEDGE: caption.text = "♪" if reply.any(func(note): return note >= 0) else "Listen again" if round_index < 2 else "All done"
+	notation.visible = duet_active()
+	var marks := PackedStringArray()
+	for i in range(3):
+		var expected: int = TUNES[tune][1][i]
+		var mark := "·"
+		if phase != Phase.LISTEN or i <= call_slot:
+			mark = GLYPHS[expected]
+		if reply[i] >= 0:
+			mark += " ✓" if reply[i] == expected else " / " + GLYPHS[reply[i]]
+		var cursor := reply.find(-1) if untimed else call_slot
+		marks.append("[" + mark + "]" if phase == Phase.REPLY and i == cursor and (untimed or reply_window_open) else mark)
+	notation.text = "   ".join(marks)
+	settings.get_parent().request_layout()
+
+func _play(note: int) -> void:
+	if room_visible() and not actor.audio_manager.muted:
+		tone.stream = sounds[note]
+		tone.play()
+
+static func _note_sound(frequency: float) -> AudioStreamWAV:
+	var stream := AudioStreamWAV.new()
+	stream.mix_rate = 22050
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	var frames := roundi(stream.mix_rate * 0.16)
+	var samples := PackedByteArray()
+	samples.resize(frames * 2)
+	for i in range(frames):
+		var envelope := minf(1.0, i / 110.0) * (1.0 - float(i) / frames)
+		var sample := sin(TAU * frequency * i / stream.mix_rate) * envelope
+		samples.encode_s16(i * 2, roundi(11000.0 * sample))
+	stream.data = samples
+	return stream

@@ -138,6 +138,8 @@ func _refresh_book() -> void:
 	actions[SPACE].visible = not receipts.has(SPACE)
 	reading.visible = receipts.has(SPACE)
 	handbook.text = "Handbook" if new_notes.is_empty() else "Handbook •"
+	if actor.companion != null:
+		actor.companion.refresh_book()
 	settings.get_parent().request_layout()
 
 func _book_changed() -> void:
@@ -170,7 +172,7 @@ func _choose(id: String) -> void:
 		HUMMING:
 			if actor.active_idle == actor.SpecialIdle.HUMMING or hum_requested:
 				return
-			if not _room_visible() or actor.asleep or actor.idle_time >= actor.SLEEP_AFTER or _busy():
+			if not _room_visible() or actor.asleep or actor.sleep_due(actor.idle_time) or _busy():
 				_notice("Maybe later.")
 			else:
 				hum_requested = true
@@ -228,7 +230,7 @@ func advance_observation(delta: float, was_asleep: bool) -> void:
 	if not _room_visible():
 		cancel_observation(not focused or not actor.is_visible_in_tree())
 		return
-	if actor.asleep or actor.idle_time >= actor.SLEEP_AFTER:
+	if actor.asleep or actor.sleep_due(actor.idle_time):
 		_decline_request()
 	if was_asleep and actor.asleep and not receipts.has(SLEEPING) and sleep_seconds < SLEEP_SECONDS:
 		sleep_seconds += delta
@@ -264,6 +266,9 @@ func record(id: String) -> bool:
 	_refresh_book()
 	_notice(NOTES[id][0] + ". " + NOTES[id][2])
 	return true
+
+func show_notice(caption: String) -> void:
+	_notice(caption)
 
 func _notice(caption: String) -> void:
 	if caption != message.text or not toast.visible:
