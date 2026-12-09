@@ -59,7 +59,6 @@ var row := HFlowContainer.new()
 var notice := Label.new()
 var tiles: Dictionary = {}
 var room_layout: Dictionary
-var spatial_max_scale := 1.0
 var movement: SpatialMovement
 var room_geometry: RoomGeometry
 var arranging := false
@@ -127,10 +126,10 @@ func _project_piece(piece: Piece, size: Vector2) -> void:
 	var zone: Dictionary = room_layout.zones[placement.zone]
 	var fit := _fit_scale(piece, size)
 	var anchor = piece.record.anchor
-	var x := maxf(size.x * float(placement.lateral_fraction), -piece.offset.x * fit * spatial_max_scale + 18.0)
+	var x := maxf(size.x * float(placement.lateral_fraction), -piece.offset.x * fit + 18.0)
 	piece.position = Vector2(x, size.y * float(zone.ground_fraction)) if anchor == null else Vector2(anchor[0], anchor[1]) * size
 	var ground := SpatialMovement.ground_from_view(piece.position, size)
-	var factor := fit * (movement.room_scale(ground.y, size) if movement != null and not _wall_piece(piece) else 1.0)
+	var factor := fit * _piece_depth_scale(piece, size)
 	piece.scale = Vector2.ONE * factor
 	piece.valid = _fits_placement(piece, size)
 	piece.visible = piece.valid or arranging
@@ -141,8 +140,16 @@ func _project_piece(piece: Piece, size: Vector2) -> void:
 		piece.shadow.queue_redraw()
 
 func _fit_scale(piece: Piece, size: Vector2) -> float:
+	if movement != null and not _wall_piece(piece):
+		return float(piece.layout.get("spatial_base_scale", piece.layout.scale))
 	var cap := size.x * float(piece.layout.max_viewport_width_fraction) / piece.region_rect.size.x
-	return minf(float(piece.layout.scale), cap / (1.0 if _wall_piece(piece) else spatial_max_scale))
+	return minf(float(piece.layout.scale), cap)
+
+func _piece_depth_scale(piece: Piece, size: Vector2, measure_perspective := false) -> float:
+	if movement == null or _wall_piece(piece):
+		return 1.0
+	var depth := SpatialMovement.ground_from_view(piece.position, size).y
+	return movement.room_scale(depth, size, measure_perspective)
 
 func _window_rect(size: Vector2) -> Rect2:
 	var reserve: Array = room_layout.window_reserve
@@ -164,8 +171,7 @@ func _fits_placement(piece: Piece, size: Vector2, editor_hud := false) -> bool:
 	var art := _art_rect(piece)
 	var wall := _wall_piece(piece)
 	if movement != null and not wall:
-		var depth := SpatialMovement.ground_from_view(piece.position, size).y
-		var factor := _fit_scale(piece, size) * maxf(1.0, movement.room_scale(depth, size, true))
+		var factor := _fit_scale(piece, size) * maxf(1.0, _piece_depth_scale(piece, size, true))
 		art = Transform2D(0.0, Vector2.ONE * factor, 0.0, piece.position) * piece.get_rect()
 	var footprint := Rect2()
 	if wall:
@@ -241,17 +247,18 @@ func _mattress_target(spatial: SpatialMovement, target: Dictionary, piece: Piece
 	var bed := SpatialMovement.ground_from_view(piece.position, size)
 	var offset: Vector2 = target.entry_offset
 	var mattress_depth := bed.y + float(data.mattress_depth) + offset.y
-	# Resolve the visual contact with the same cap and depth scale as the sprite.
-	var art_scale := _fit_scale(piece, size) * spatial.room_scale(bed.y, size)
-	var contact_view := piece.position + Vector2(contact[0] - footprint[0], contact[1] - footprint[1]) * art_scale + Vector2(offset.x, 0)
+	# Scale the art-space contact and lateral pose offset at the bed's depth.
+	# The ground approach, depth offset and collision footprint stay in room units.
+	var depth_scale := _piece_depth_scale(piece, size)
+	var contact_offset := Vector2(contact[0] - footprint[0], contact[1] - footprint[1]) * _fit_scale(piece, size)
+	var contact_view := piece.position + (contact_offset + Vector2(offset.x, 0)) * depth_scale
 	var mattress := Vector2(SpatialMovement.ground_from_view(contact_view, size).x, mattress_depth)
 	var ground_view := SpatialMovement.project_ground(mattress, size)
 	target.mattress = mattress
 	target.height = (ground_view.y - contact_view.y) / spatial.room_scale(mattress_depth, size)
 	return target if target.height > 0.0 else {}
 
-func set_spatial_projection(max_scale: float, spatial: SpatialMovement) -> void:
-	spatial_max_scale = max_scale
+func set_spatial_projection(spatial: SpatialMovement) -> void:
 	movement = spatial
 	if room_geometry == null:
 		room_geometry = RoomGeometry.new()
@@ -263,15 +270,14 @@ func set_spatial_projection(max_scale: float, spatial: SpatialMovement) -> void:
 	if settings != null and arrange_panel == null:
 		_setup_arrange()
 
-func sync_spatial_display(actor_ground_row: float, spatial: SpatialMovement, occupant_id := "") -> void:
+func sync_spatial_display(actor_ground_row: float, occupant_id := "") -> void:
 	var size := get_viewport_rect().size
 	var ordered: Array = pieces.values().filter(func(piece): return not _wall_piece(piece))
 	ordered.sort_custom(func(a: Piece, b: Piece):
 		return a.key < b.key if is_equal_approx(a.position.y, b.position.y) else a.position.y < b.position.y)
 	for index in range(ordered.size()):
 		var piece: Piece = ordered[index]
-		var ground := SpatialMovement.ground_from_view(piece.position, size)
-		if not is_equal_approx(piece.scale.x, _fit_scale(piece, size) * spatial.room_scale(ground.y, size)):
+		if not is_equal_approx(piece.scale.x, _fit_scale(piece, size) * _piece_depth_scale(piece, size)):
 			_project_piece(piece, size)
 		piece.z_index = 2 * (index + 1) if piece.position.y >= actor_ground_row else 2 * (index - ordered.size() - 1)
 		if piece.key == occupant_id:

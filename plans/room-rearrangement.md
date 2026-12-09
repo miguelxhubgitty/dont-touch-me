@@ -10,6 +10,8 @@ The translucent preview turns green for a valid drop and red for a blocked one. 
 
 ## Manual review corrections
 
+The final perspective review uses a configurable 0.72–1.32 depth scale with unit scale at the existing baseline. The blob and its accessories, a placed or dragged furniture sprite, and projected mattress contact all use the shared depth scale. Floor furniture keeps a fixed reference size relative to the blob in both orientations. Ground approaches and collision footprints keep their logical room coordinates. Screen-edge and HUD fit checks still apply to the scaled sprite.
+
 The room backdrop is temporary geometry in the spatial playtest. A low-contrast wall meets the shaded floor at the configured back edge. The visible floor, navigation bounds and green Arrange guide share the same rectangle after HUD insets. Furniture footprints can touch the back wall. Floor silhouettes may pass in front of the reserved window area while their footprints stay on the floor. Only catalog entries explicitly configured for the wall can use it; wall objects draw behind the blob and floor furniture and contribute no navigation footprint.
 
 Dropping a piece over the standing blob moves it to the nearest clear ground point after the save accepts. The drop still has to clear other furniture. An occupied bed retains its approved startled wake and previous safe landing; the editor rejects a drop that would block that landing. Bed approach and entry anchors use the placement's current position at any depth.

@@ -88,7 +88,7 @@ func setup(actor: Node2D, room: Node2D, hud: CanvasLayer) -> void:
 	furniture = room
 	layout = room.room_layout.spatial
 	room.set_as_top_level(true)
-	room.set_spatial_projection(maxf(1.0, float(layout.scale_range[1])), self)
+	room.set_spatial_projection(self)
 	for decoration in [title, shadow]:
 		decoration.actor = actor
 		decoration.top_level = true
@@ -356,7 +356,7 @@ func sync_display(actor: Node2D) -> void:
 	actor.scale = Vector2.ONE * factor
 	actor.position = pivot * (1.0 - factor) + display_ground_offset - Vector2(0.0, (elevation + walk_hop + activity.support) * factor)
 	var docked := activity.docked_id()
-	furniture.sync_spatial_display(actor.anchor.y + display_ground_offset.y, self, docked)
+	furniture.sync_spatial_display(actor.anchor.y + display_ground_offset.y, docked)
 	shadow.z_index = -1 if docked.is_empty() else -4
 	title.queue_redraw()
 	shadow.queue_redraw()

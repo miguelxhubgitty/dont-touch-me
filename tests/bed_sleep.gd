@@ -91,6 +91,9 @@ func navigation_cases(customization: Node) -> void:
 		var contact := Blob.SpatialMovement.project_ground(entry.mattress, actor.last_size)
 		contact.y -= entry.height * motion.room_scale(entry.mattress.y, actor.last_size)
 		check(screen_origin(actor).distance_to(contact) < 1.0, "hop lands at configured contact on " + side)
+		var displayed_offset: float = contact.x - room.sprite.position.x
+		check(is_equal_approx(displayed_offset, float(entry.entry_offset.x) * room.sprite.scale.x / 1.35),
+			"lateral mattress contact scales with furniture on " + side)
 
 	motion.reset()
 	actor.asleep = false

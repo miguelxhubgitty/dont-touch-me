@@ -114,6 +114,14 @@ func run() -> void:
 	mouse(view, stool_point - Vector2(0, 20), true)
 	motion(view, Vector2(148, 720))
 	check(room.preview != null and room.candidate_valid, "placement is allowed in the formerly excluded middle of the floor")
+	motion(view, Vector2(140, 435))
+	var far_preview: float = room.preview.scale.x
+	motion(view, Vector2(140, 1110))
+	var near_preview: float = room.preview.scale.x
+	var preview_depth := Blob.SpatialMovement.ground_from_view(room.preview.position, actor.last_size).y
+	check(near_preview / far_preview > 1.6 and is_equal_approx(near_preview / 1.188, actor.spatial.room_scale(preview_depth, actor.last_size)),
+		"the same depth scale updates the preview during the drag")
+	check(room.pieces[stool].position == stool_point, "drag scaling leaves the committed geometry unchanged")
 	var cancel := InputEventKey.new()
 	cancel.keycode = KEY_ESCAPE
 	cancel.pressed = true
@@ -180,7 +188,7 @@ func run() -> void:
 	check_startle(view, actor, room, bed, new_bed + Vector2(18, 0))
 	arm_sleep(actor)
 	check(wait_for_sleep(actor), "sleeps again after short move")
-	check_startle(view, actor, room, bed, Vector2(509, 1098))
+	check_startle(view, actor, room, bed, Vector2(498, 1098))
 	arm_sleep(actor)
 	check(wait_for_sleep(actor), "sleeps again after long move")
 	check_startle(view, actor, room, bed, Vector2.ZERO, true)
@@ -211,7 +219,7 @@ func run() -> void:
 	var support: float = actor.spatial.activity.support
 	check(support > 0.0 and actor.spatial.activity.phase == Activity.Phase.ENTRY, "entry is elevated before the edit")
 	room._enter_arrange()
-	move_piece(view, room, bed, Vector2(509, 1098))
+	move_piece(view, room, bed, Vector2(498, 1098))
 	room._finish_arrange()
 	check(actor.spatial.activity.phase == Activity.Phase.EXIT and actor.spatial.activity.support == support, "moving during entry settles from current height")
 	for frame in range(60):
