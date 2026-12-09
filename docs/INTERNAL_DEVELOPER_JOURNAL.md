@@ -635,3 +635,14 @@ changes. The fixture also caught a GDScript runtime error from using a void refr
 expression. The menu now schedules that refresh explicitly and disabled controls ignore activation.
 The Windows checks exercised the stock hat, None, save refusals, actual process restarts, and the
 isolated launcher. No artwork or release changes were made. [PR #89](https://github.com/miguelxhubgitty/dont-touch-me/pull/89)
+
+## C4 room placement
+
+The room now reads the saved floor placement through Customization. It draws one test stool
+and keeps its viewport anchor independent of the blob. The existing save gate accepts or refuses
+the proposed placement before the room updates. Empty preserves an ID this build cannot show.
+The restart fixture also keeps the worn hat in place while removing furniture.
+
+The first rendered review showed the authored renderer still drew the title over the hat.
+It now uses the same title visibility check as the fallback renderer. Neither attachment
+coordinates nor movement rules changed.

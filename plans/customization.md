@@ -415,3 +415,18 @@ Unlocks and how items are earned (T02), furniture (C4), original artwork and thu
 4. **Unavailable owned items:** hidden and kept (recommended), or shown disabled.
 5. **Tile size:** 90 px tiles with 72 px thumbnails (recommended), or a text list with small icons.
 6. **Reviewing before unlocks exist:** scenario captures and steps only (recommended), or also a debug-build-only launch flag that grants the placeholder items in the developer's own profile.
+
+## C4 implementation for manual review
+
+The approved first slice adds **Settings → Room** when the player owns available furniture.
+Floor Left is the single active slot. Floor Right and Wall remain reserved. The stock
+stool uses a viewport-relative floor anchor on a separate decorative layer. Nothing in
+the room node handles blob input, movement, animation, or future activity rules.
+
+An item tap validates ownership, type, slot, availability and count. Customization writes
+the replacement into a copy of the existing `placed` map and submits it through SaveStore.
+Once accepted, a placement notification refreshes the room. Empty only clears a visible
+placement. Unknown values are preserved, and refusal leaves the view and data unchanged.
+
+The combined launcher seeds the existing stock hat and stool in its isolated debug profile.
+The stool hash matches the stock vault placeholder. It remains a test asset.

@@ -18,14 +18,14 @@ const MAX_STEPS := 400
 const OPS := ["==", "!=", "<", "<=", ">", ">=", "in", "has", "lacks"]
 const FIELDS := ["tick", "idle_time", "stage", "special_idle", "asleep", "annoyance", "tier", "streak",
 	"reaction", "reaction_active", "elapsed", "body_x", "body_y", "scale_x", "scale_y", "angle",
-	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled", "owned", "equipped", "menu", "wardrobe_entry", "wardrobe_rows", "wardrobe_locked", "intro_visible"]
+	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled", "owned", "equipped", "menu", "wardrobe_entry", "wardrobe_rows", "wardrobe_locked", "intro_visible", "placed", "room_fits"]
 const ACTIONS := ["ticks", "until", "poke", "arm_idle", "assert", "capture", "viewport", "label", "equip", "unequip",
-	"save_probe", "save_wait", "save_fixture", "restart", "own", "wear", "take_off", "settings", "wardrobe_tap"]
+	"save_probe", "save_wait", "save_fixture", "restart", "own", "wear", "take_off", "settings", "wardrobe_tap", "room_tap"]
 ## Player inventory steps go through the Customization autoload and are saved, so they are allowed
 ## only in restart fixtures, whose segments run in their own processes and start from no save.
 const Inventory := preload("res://scripts/customization/inventory.gd")
-const INVENTORY_ACTIONS := ["own", "wear", "take_off", "wardrobe_tap"]
-const SETTINGS_TAPS := ["open", "wardrobe", "back", "close"]
+const INVENTORY_ACTIONS := ["own", "wear", "take_off", "wardrobe_tap", "room_tap"]
+const SETTINGS_TAPS := ["open", "wardrobe", "room", "back", "close"]
 ## How a segment ends before the next process starts:
 ## quit: the window close request a player sends (every node is notified, then a normal exit);
 ## background: the mobile app is paused, then the OS ends it without further notice;
@@ -158,6 +158,8 @@ func play_relaunched(fixture: Dictionary, attempt: int) -> bool:
 			"--scenarios=" + fixture.id, "--segment=%d" % index, "--commit=" + commit, "--out=" + out_dir])
 		if render:
 			args.append("--render")
+			if "room" in fixture.get("groups", []):
+				args.append("--dtm-annoyance-meter")
 		var output := []
 		var code := OS.execute(OS.get_executable_path(), args, output, true)
 		var lines: PackedStringArray = "".join(output).replace("\r\n", "\n").split("\n", false)
@@ -293,7 +295,8 @@ func validate_step(step) -> String:
 			if not SAVE_FILES.any(func(file): return FileAccess.file_exists(SAVE_DIR + step.save_fixture + "/" + file)):
 				return "save fixture '%s' has none of %s in %s" % [step.save_fixture, ", ".join(SAVE_FILES), SAVE_DIR + step.save_fixture]
 		"restart": return "" if step.restart in RESTART_MODES else "restart must be one of %s" % ", ".join(RESTART_MODES)
-		"settings": return "" if step.settings in SETTINGS_TAPS else "settings needs open, wardrobe, back or close"
+		"settings": return "" if step.settings in SETTINGS_TAPS else "unknown Settings action"
+		"room_tap": return "" if step.room_tap is String else "room_tap needs an item id or empty string"
 		"wardrobe_tap":
 			var target = step.wardrobe_tap
 			return "" if target is Array and target.size() == 2 and target[0] in Blob.Attachments.AssetCatalog.slots() and target[1] is String else "wardrobe_tap needs [slot, item id or empty string]"
@@ -444,7 +447,7 @@ func do_step(fixture: Dictionary, step: Dictionary) -> String:
 		record("save_fixture %s (synthetic files)" % step.save_fixture)
 	elif step.has("restart"):
 		record("restart %s" % step.restart)
-	elif step.has("settings") or step.has("wardrobe_tap"):
+	elif step.has("settings") or step.has("wardrobe_tap") or step.has("room_tap"):
 		var error := await tap_settings(step)
 		if error != "":
 			return error
@@ -491,10 +494,16 @@ func wardrobe_menu():
 	return settings_button().panel.get_node("WardrobeMenu")
 
 func wardrobe_entry() -> Button:
+	return settings_entry("Wardrobe")
+
+func settings_entry(title: String) -> Button:
 	for child in settings_button().settings_menu.get_children():
-		if child is Button and child.text == "Wardrobe":
+		if child is Button and child.text == title:
 			return child
 	return null
+
+func room():
+	return actor.get_node("RoomFurniture")
 
 func tap_settings(step: Dictionary) -> String:
 	await process_frame
@@ -503,12 +512,16 @@ func tap_settings(step: Dictionary) -> String:
 	if step.has("wardrobe_tap"):
 		var target: Array = step.wardrobe_tap
 		button = wardrobe_menu().tiles.get("%s/%s" % target)
+	elif step.has("room_tap"):
+		button = room().tiles.get(step.room_tap)
 	else:
 		match step.settings:
 			"open", "close": button = settings_button()
 			"wardrobe": button = wardrobe_entry()
+			"room": button = settings_entry("Room")
 			"back":
-				for child in wardrobe_menu().get_children():
+				var open_menu = room().menu if room().menu.visible else wardrobe_menu()
+				for child in open_menu.get_children():
 					if child is Button and child.text == "Back":
 						button = child
 	if button == null or not button.is_visible_in_tree():
@@ -585,6 +598,13 @@ func value_of(field: String):
 			return rows
 		"wardrobe_locked": return wardrobe_menu().message.text
 		"intro_visible": return actor._show_intro()
+		"placed": return as_json(customization.data.placed)
+		"room_fits":
+			var sprite: Sprite2D = room().sprite
+			if sprite.texture == null: return false
+			var bounds := sprite.get_global_transform_with_canvas() * sprite.get_rect()
+			var viewport := Rect2(Vector2.ZERO, Vector2(view.size))
+			return viewport.encloses(bounds) and (not room().menu.is_visible_in_tree() or viewport.encloses(room().menu.get_global_rect()))
 	return null
 
 ## Saved data as fixture JSON would hold it (whole numbers are floats there), for == comparisons.

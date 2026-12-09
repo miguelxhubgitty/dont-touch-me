@@ -4,13 +4,14 @@ extends RefCounted
 ##   lookup(id) -> item definition ({} if unknown)  and  available(id) -> bool (usable in this build).
 ##
 ## Nothing here removes data it does not understand: unknown item ids, unknown slots, odd counts
-## and the reserved "placed" data are kept and written back as they were. Only unequip(slot)
-## removes one key, on request.
+## and saved room placements that are unavailable stay intact. Explicit removal clears only
+## a visible placement in the supported room slot.
 
 ## SAVE_REFUSED is never returned here: Customization uses it when a change could not be saved.
-enum Result { OK, UNKNOWN_ITEM, NOT_OWNED, WRONG_KIND, UNAVAILABLE, BAD_COUNT, BAD_DATA, SAVE_REFUSED }
+enum Result { OK, UNKNOWN_ITEM, NOT_OWNED, WRONG_KIND, UNAVAILABLE, BAD_COUNT, BAD_DATA, SAVE_REFUSED, WRONG_SLOT }
 
 const MAX_COUNT := 99
+const FLOOR_LEFT := "floor_left"
 const KEYS := ["owned", "equipped", "placed"]
 
 static func default_data() -> Dictionary:
@@ -56,6 +57,39 @@ static func equip(data: Dictionary, id: String, lookup: Callable, available: Cal
 static func unequip(data: Dictionary, slot: String) -> Result:
 	data.equipped.erase(slot)
 	return Result.OK
+
+static func place(data: Dictionary, slot: String, id: String, lookup: Callable, available: Callable) -> Result:
+	if slot != FLOOR_LEFT:
+		return Result.WRONG_SLOT
+	if id.is_empty():
+		if not visible_placement(data, lookup, available).is_empty():
+			data.placed.erase(slot)
+		return Result.OK
+	var item: Dictionary = lookup.call(id)
+	if item.is_empty():
+		return Result.UNKNOWN_ITEM
+	if item.kind != "furniture":
+		return Result.WRONG_KIND
+	if item.slot != slot:
+		return Result.WRONG_SLOT
+	if count(data, id) < 1:
+		return Result.NOT_OWNED
+	if not available.call(id):
+		return Result.UNAVAILABLE
+	var allocated_elsewhere: int = data.placed.values().count(id) - int(data.placed.get(slot) == id)
+	if allocated_elsewhere >= count(data, id):
+		return Result.BAD_COUNT
+	data.placed[slot] = id
+	return Result.OK
+
+static func visible_placement(data: Dictionary, lookup: Callable, available: Callable) -> String:
+	var id = data.placed.get(FLOOR_LEFT)
+	if not id is String or count(data, id) < 1:
+		return ""
+	var item: Dictionary = lookup.call(id)
+	if item.get("kind") != "furniture" or item.get("slot") != FLOOR_LEFT or not available.call(id):
+		return ""
+	return id
 
 ## What to show: slot -> item id, for equipped items that are known, owned, still in that slot and
 ## available in this build. Everything else stays in the data, unshown.

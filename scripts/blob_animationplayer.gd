@@ -302,7 +302,7 @@ func _draw() -> void:
 		super._draw()
 		return
 	visual.show()
-	if intro_alpha > 0:
+	if _show_intro():
 		_text_center("a little personal space, please.", Vector2(last_size.x*.5,last_size.y*.25),23,Color(MUTED,intro_alpha))
 		_text_center("Don't Touch Me", Vector2(last_size.x*.5,last_size.y*.25-42),40,Color(INK,intro_alpha))
 		_text_center("(especially the little one)",Vector2(last_size.x*.5,last_size.y*.84),19,Color(MUTED,intro_alpha*.8))

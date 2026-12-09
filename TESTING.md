@@ -5,6 +5,11 @@ The C3 Wardrobe developer playtest runs from its checkout with
 Use `-Orientation landscape` for the other layout or `-Fresh` for a separate profile.
 The launcher prints the profile and save paths before starting Godot.
 
+For C4 use `pwsh -File tests/playtest.ps1 -Feature combined` from the checkout.
+This seeds the stock hat and stool in its isolated debug profile and turns on the
+developer annoyance meter. Open **Settings → Wardrobe** or **Settings → Room**.
+Use `tests/run.ps1 -Scenario room_placement -Render` for the two orientation captures.
+
 ## Development test runner
 
 From the repository root, use PowerShell 7 and Godot 4.7.2 stable. On Windows, point `-Godot` to the console executable so diagnostics reach the terminal. Omit it if `godot` on PATH is the correct executable.
