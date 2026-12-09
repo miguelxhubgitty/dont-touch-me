@@ -10,13 +10,15 @@ tried by quitting and launching again; -Fresh starts a new profile folder instea
 Wardrobe mode grants available wearables. Combined mode also grants available furniture and
 enables the developer annoyance meter. Both require an isolated debug profile. Use the bottom
 Wardrobe and Furniture buttons. Add -Spatial to combined mode for the room movement controls.
+Discovery mode starts with no grants. Use -ProfileName to return to the same handbook and wardrobe.
 
 .EXAMPLE
 pwsh -File tests/playtest.ps1 -Feature wardrobe
 #>
 param(
-    [ValidateSet('wardrobe', 'combined')][string]$Feature = 'wardrobe',
+    [ValidateSet('wardrobe', 'combined', 'discovery')][string]$Feature = 'wardrobe',
     [switch]$Fresh,
+    [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$')][string]$ProfileName,
     [ValidateSet('portrait', 'landscape')][string]$Orientation = 'portrait',
     [string]$Godot = 'godot',
     [switch]$PrintOnly,
@@ -25,18 +27,23 @@ param(
     [switch]$Perspective,
     [switch]$Orthographic,
     [switch]$Fallback,
+    [switch]$Discovery,
     [ValidateRange(0, 3600)][int]$QuitAfterFrames = 0
 )
 $ErrorActionPreference = 'Stop'
 if ($Spatial -and $Feature -ne 'combined') { throw '-Spatial requires -Feature combined.' }
+if ($Discovery -and $Feature -ne 'combined') { throw 'Use -Discovery with -Feature combined, or use -Feature discovery.' }
 if (($Perspective -or $Orthographic -or $Fallback) -and -not $Spatial) { throw '-Perspective, -Orthographic and -Fallback require -Spatial.' }
 if ($Perspective -and $Orthographic) { throw 'Choose either -Perspective or -Orthographic.' }
 $root = Split-Path -Parent $PSScriptRoot
 $base = Join-Path $root "test-output/playtest/$Feature"
 if ($Spatial) { $base = Join-Path $root 'test-output/playtest/spatial' }
+if ($Discovery) { $base = Join-Path $base 'discovery' }
 $profileDir = Join-Path $base 'profile'
+if ($ProfileName) { $profileDir = Join-Path $base "profile-$ProfileName" }
 if ($Fresh -and (Test-Path -LiteralPath $profileDir)) {
-    $profileDir = Join-Path $base ('profile-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    if ($ProfileName) { throw 'For a fresh named profile, choose a new -ProfileName. To resume, omit -Fresh.' }
+    $profileDir = Join-Path $base ('profile-' + [guid]::NewGuid().ToString('N'))
 }
 New-Item -ItemType Directory -Force -Path $profileDir | Out-Null
 $reports = Join-Path $root 'test-output'
@@ -50,6 +57,7 @@ if ($AnnoyanceMeter -or $Feature -eq 'combined') { $arguments += '--dtm-annoyanc
 if ($Spatial) { $arguments += '--dtm-spatial' }
 if ($Orthographic) { $arguments += '--dtm-spatial-orthographic' }
 if ($Fallback) { $arguments += '--dtm-spatial-fallback' }
+if ($Discovery) { $arguments += '--dtm-discovery' }
 
 Write-Host "Checkout: $root"
 Write-Host "Isolated profile: $profileDir"

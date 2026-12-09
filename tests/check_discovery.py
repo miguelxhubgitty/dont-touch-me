@@ -1,0 +1,72 @@
+"""Exercise the muted first visit and reopen the same profile in a separate Godot process."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+PROFILE_VARS = ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "DTM_TEST_PROFILE")
+
+
+def run(godot, profile, mode, *flags):
+    profile.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, **dict.fromkeys(PROFILE_VARS, str(profile))}
+    result = subprocess.run(
+        [godot, "--headless", "--audio-driver", "Dummy", "--path", str(ROOT),
+         "--script", "res://tests/discovery.gd", "--", mode, *flags],
+        env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+    )
+    if result.returncode or result.stderr:
+        raise AssertionError(f"{mode} returned {result.returncode}\n{result.stdout}\n{result.stderr}")
+    print(result.stdout.strip())
+
+
+def verify(godot, profiles):
+    flag = "--dtm-playtest=discovery"
+    visit = profiles / "first-visit"
+    run(godot, visit, "first", flag)
+    save, = visit.rglob("save.json")
+    complete = json.loads(save.read_text(encoding="utf-8"))
+    assert complete["sections"]["discoveries"]["data"]["sleeping"] == {"reward": "nightcap"}
+    assert complete["sections"]["customization"]["data"]["owned"] == {"nightcap": 1}
+    run(godot, visit, "return", flag)
+
+    # Simulate loss of the process between moving the old save aside and promoting .tmp.
+    # The old envelope has neither the receipt nor the grant, the candidate has both.
+    pending = save.with_name("save.json.tmp")
+    save.rename(pending)
+    previous = save.with_name("save.json.previous")
+    original = json.loads(pending.read_text(encoding="utf-8"))
+    del original["sections"]["discoveries"]["data"]["sleeping"]
+    original["sections"]["customization"]["data"]["owned"].clear()
+    original["sections"]["customization"]["data"]["equipped"].clear()
+    previous.write_text(json.dumps(original), encoding="utf-8")
+    run(godot, visit, "return", flag)
+    assert not pending.exists() and json.loads(save.read_text(encoding="utf-8")) == complete
+    print("PASS: interrupted promotion recovers the receipt and the item together")
+
+    newer = json.loads(save.read_text(encoding="utf-8"))
+    newer["sections"]["discoveries"]["version"] = 2
+    newer["sections"]["customization"]["data"]["owned"].clear()
+    newer["sections"]["customization"]["data"]["equipped"].clear()
+    save.write_text(json.dumps(newer), encoding="utf-8")
+    run(godot, visit, "newer", flag)
+    assert json.loads(save.read_text(encoding="utf-8")) == newer
+    run(godot, profiles / "refused", "refused", flag)
+    run(godot, profiles / "preowned", "preowned", flag)
+    run(godot, profiles / "combined", "bed", "--dtm-playtest=combined", "--dtm-discovery", "--dtm-spatial")
+    run(godot, profiles / "ordinary", "ordinary")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("godot", help="Path to the Godot executable")
+    arguments = parser.parse_args()
+    output = ROOT / "test-output"
+    output.mkdir(exist_ok=True)
+    (output / ".gdignore").touch(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="discovery-", dir=output) as directory:
+        verify(arguments.godot, Path(directory))

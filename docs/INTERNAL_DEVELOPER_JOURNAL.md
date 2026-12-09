@@ -679,3 +679,9 @@ The navigation revision rasterizes configured X/Z footprints into an AStarGrid2D
 ## Persistent room arrangement
 
 Each committed placement has an ID distinct from the furniture catalog entry and retains that ID when moved. The Arrange preview is separate from the rendered layout; a successful SaveStore transaction is the only path that updates the visible pieces and occupied floor space. The bed activity can therefore replan to the original placement while approaching, and can keep the previous landing target during a smooth exit after a move.
+
+## T02 first discoveries
+
+The room controller reports accepted input and Humming completion before clearing the pose. The handbook reads the shared simulation clock. Muted audio, the renderer selection and the developer controls play no part in awarding a discovery. The existing idle selection consumes a request only when Humming is eligible.
+
+The reward path stages the Sleeping receipt and the inventory together under the native profile lock. SaveStore publishes both sections after promoting the envelope. A repeat reads the existing receipt, and a pre-owned Nightcap keeps its count. The [playtest](../plans/t02-discovery.md) describes how to exercise the loop.

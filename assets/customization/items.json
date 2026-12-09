@@ -2,6 +2,13 @@
   "version": 1,
   "notes": "Stable item definitions for wearables and furniture. Each item names its own slot and asset_id.",
   "items": {
+    "nightcap": {
+      "name": "Nightcap",
+      "kind": "wearable",
+      "slot": "head",
+      "asset_id": "wear-nightcap",
+      "tags": ["hat", "placeholder"]
+    },
     "hat-stock-demo": {
       "name": "Stock hat",
       "kind": "wearable",

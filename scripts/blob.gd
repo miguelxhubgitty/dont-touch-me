@@ -153,6 +153,10 @@ func _ready() -> void:
 			hud.add_child(meter)
 	if "--dtm-spatial" in OS.get_cmdline_user_args() and CustomizationHooks.playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
 		_enable_spatial_playtest()
+	if volume_button != null and CustomizationHooks.discovery_playtest():
+		discovery = preload("res://scripts/discovery.gd").new()
+		add_child(discovery)
+		discovery.setup(self, volume_button)
 	# On the initial launch only; respected by the saved mute preference.
 	audio_manager.play_event("user.game_start")
 
@@ -169,6 +173,8 @@ func _resize() -> void:
 	if size == last_size:
 		return
 	last_size = size
+	if discovery != null:
+		discovery.cancel_observation()
 	if audio_manager != null:
 		audio_manager.cancel_reaction()
 	# A resize cancels the current motion cleanly, including offscreen escape.
@@ -196,10 +202,15 @@ func set_spatial_ground(point: Vector2) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if discovery != null:
+			discovery.focused = false
+			discovery.cancel_observation(true)
 		set_process(false)
 		if audio_manager != null:
 			audio_manager.set_focused(false)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		if discovery != null:
+			discovery.focused = true
 		set_process(true)
 		if audio_manager != null:
 			audio_manager.set_focused(true)
@@ -207,6 +218,11 @@ func _notification(what: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if spatial != null and spatial.furniture.arranging:
 		spatial.furniture.arrange_input(event)
+		get_viewport().set_input_as_handled()
+		return
+	if discovery != null and discovery.panel_open():
+		if event.is_action_pressed("ui_cancel"):
+			discovery.dismiss_book()
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton:
@@ -229,6 +245,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _handle_player_touch(point: Vector2) -> void:
 	if touch_at(point):
 		return
+	if discovery != null:
+		discovery.room_tapped(false)
 	var box_hit := _box_hit(_pointer_to_actor(point))
 	if box_hit == BoxHit.BLOCKED:
 		annoyance = clampf(annoyance - rng.randf_range(1.8, 3.6), 0.0, 100.0)
@@ -238,9 +256,13 @@ func _handle_player_touch(point: Vector2) -> void:
 		audio_manager.register_click()
 		audio_manager.play_event("user.tap_miss", audio_manager.click_attenuation_db())
 
+var discovery: Node
+
 func _process(delta: float) -> void:
 	_resize()
 	if spatial != null and spatial.furniture.arranging:
+		if discovery != null:
+			discovery.cancel_observation(true)
 		if spatial.activity.startled:
 			spatial.activity.advance(self, spatial, minf(delta, 0.1), false)
 			_update_pose()
@@ -257,6 +279,7 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 func advance(delta: float) -> void:
+	var was_asleep := asleep
 	var free_contact := reaction == Reaction.JUMP and _free_jump_enabled() and elapsed < FREE_JUMP_FLIGHT and elapsed+delta >= FREE_JUMP_FLIGHT
 	if free_contact and audio_manager != null:
 		audio_manager.fired["jump.land"] = true
@@ -299,6 +322,8 @@ func advance(delta: float) -> void:
 	_update_pose()
 	if spatial != null:
 		spatial.sync_display(self)
+	if discovery != null:
+		discovery.advance_observation(delta, was_asleep)
 	if free_contact and audio_manager != null:
 		audio_manager.play_event("jump.land", audio_manager.reaction_attenuation_db)
 	queue_redraw()
@@ -337,6 +362,8 @@ func _schedule_next_idle(stage: IdleStage) -> void:
 	next_idle_at = idle_time + cooldown
 
 func _interrupt_special_idle() -> void:
+	if active_idle == SpecialIdle.HUMMING and discovery != null:
+		discovery.hum_ended(false)
 	if audio_manager != null and IDLE_VOICE_CUES.has(active_idle):
 		audio_manager.fade_event(IDLE_VOICE_CUES[active_idle])
 	active_idle = SpecialIdle.NONE
@@ -380,6 +407,8 @@ func _update_special_idle() -> void:
 		if idle_time < special_idle_started + float(IDLE_DURATIONS[active_idle]):
 			return
 		_update_pose() # Sample the terminal pose before the old stage is released.
+		if active_idle == SpecialIdle.HUMMING and discovery != null:
+			discovery.hum_ended(true)
 		active_idle = SpecialIdle.NONE
 		if latest != IdleStage.ASLEEP or idle_stage == IdleStage.ASLEEP:
 			_schedule_next_idle(latest)
@@ -401,13 +430,16 @@ func _update_special_idle() -> void:
 			_schedule_next_idle(latest)
 	if latest == IdleStage.SETTLING or idle_time < next_idle_at:
 		return
-	var choice := _idle_choice(latest, idle_rng.randi_range(0, 99))
+	var choice := SpecialIdle.HUMMING if discovery != null and discovery.select_hum(IDLE_WEIGHTS[latest][SpecialIdle.HUMMING] > 0) \
+		else _idle_choice(latest, idle_rng.randi_range(0, 99))
 	if choice == SpecialIdle.NONE:
 		_schedule_next_idle(latest)
 		return
 	active_idle = choice
 	last_special_idle = choice
 	special_idle_started = idle_time
+	if choice == SpecialIdle.HUMMING and discovery != null:
+		discovery.hum_started()
 	if audio_manager != null and IDLE_VOICE_CUES.has(choice):
 		audio_manager.play_idle_voice(IDLE_VOICE_CUES[choice])
 
@@ -467,6 +499,8 @@ func contains_touch(point: Vector2) -> bool:
 func touch_at(point: Vector2) -> bool:
 	if not contains_touch(point):
 		return false
+	if discovery != null:
+		discovery.room_tapped(true)
 	if spatial != null:
 		spatial.on_poke()
 	if audio_manager != null:

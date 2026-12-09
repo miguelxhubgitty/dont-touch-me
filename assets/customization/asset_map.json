@@ -28,6 +28,19 @@
       "source_origin": "WANDIEL-Vault 01-LIBRARY/art-2d/placeholders/prop-stool-demo-placeholder.png",
       "fit": {"slot": "floor_left"}
     },
+    "wear-nightcap": {
+      "active_path": "tests/assets/customization/wear-hat-demo-placeholder.png",
+      "track": "prototype",
+      "license_type": "placeholder",
+      "shippable": false,
+      "status": "prototype",
+      "family": "clothing",
+      "dimensions": [160, 120],
+      "pivot": [80, 96],
+      "sha256": "109709af882830b8685ccae0032a27ea571cba1d0d06fe161516019b84c8c885",
+      "source_origin": "Existing stock-first wearable placeholder reused for Nightcap fit review",
+      "fit": {"slot": "head", "mode": "rigid"}
+    },
     "wear-hat-demo": {
       "active_path": "tests/assets/customization/wear-hat-demo-placeholder.png",
       "track": "prototype",
