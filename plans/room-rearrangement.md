@@ -8,6 +8,11 @@ Run `pwsh -File tests/playtest.ps1 -Feature combined -Spatial -Orientation portr
 
 The translucent preview turns green for a valid drop and red for a blocked one. Arrange pauses gameplay input and the movement clock, so mouse or touch editing cannot poke the blob. An invalid drop or refused save keeps the committed layout. WASD, Q/E, F, P, and N are still available after leaving Arrange in the isolated developer playtest.
 
+When the viewport changes during bed sleep, reproject the furniture, resolve the same bed and
+approach by ID, then update the landing and mattress support before drawing. Keep the sleep
+clock and one-time cue. If that placement or landing is no longer valid, use a clear floor
+position. A furniture edit still uses the approved startled exit.
+
 ## Manual review corrections
 
 The final perspective review uses a configurable 0.72–1.32 depth scale with unit scale at the existing baseline. The blob and its accessories, a placed or dragged furniture sprite, and projected mattress contact all use the shared depth scale. Floor furniture keeps a fixed reference size relative to the blob in both orientations. Ground approaches and collision footprints keep their logical room coordinates. Screen-edge and HUD fit checks still apply to the scaled sprite.
