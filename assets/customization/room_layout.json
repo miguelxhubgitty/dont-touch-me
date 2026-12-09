@@ -1,6 +1,13 @@
 {
-  "movement_band": [0.47, 0.64],
   "window_reserve": [0.38, 0.12, 0.24, 0.21],
+  "room": {
+    "floor_rows": [0.34, 1.0],
+    "floor_lateral": [0.0, 1.0],
+    "wall_color": "#F6F2E9",
+    "floor_back_color": "#EAE4D8",
+    "floor_front_color": "#E5DCCE",
+    "seam_color": "#CBC0AF"
+  },
   "spatial": {
     "walk_rows": [0.39, 0.8],
     "side_margin": 153.0,

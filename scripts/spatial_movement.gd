@@ -123,11 +123,14 @@ static func ground_from_view(point: Vector2, viewport: Vector2) -> Vector2:
 func bounds(viewport: Vector2) -> Rect2:
 	var margin := float(layout.side_margin)
 	margin *= maxf(1.0, float(layout.scale_range[1]))
-	var half_width := maxf(0.0, viewport.x * 0.5 - margin)
+	var plane := Floor.floor_rect(viewport, furniture.room_layout.room)
 	var rows: Array = layout.walk_rows
-	var far_depth := (float(rows[0]) - Floor.BASELINE_FRACTION) * ROOM_HEIGHT
-	var near_depth := (float(rows[1]) - Floor.BASELINE_FRACTION) * ROOM_HEIGHT
-	return Rect2(-half_width, far_depth, half_width * 2.0, near_depth - far_depth)
+	var left := minf(plane.get_center().x, plane.position.x + margin)
+	var right := maxf(plane.get_center().x, plane.end.x - margin)
+	var back := maxf(plane.position.y, float(rows[0]) * viewport.y)
+	var front := maxf(back, minf(plane.end.y, float(rows[1]) * viewport.y))
+	var start := ground_from_view(Vector2(left, back), viewport)
+	return Rect2(start, ground_from_view(Vector2(right, front), viewport) - start)
 
 func room_scale(at_depth: float, viewport: Vector2, measure_perspective := false) -> float:
 	if not perspective and not measure_perspective:

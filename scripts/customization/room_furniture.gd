@@ -17,6 +17,25 @@ class GroundShadow extends Node2D:
 		draw_set_transform(Vector2.ZERO, 0.0, radii)
 		draw_circle(Vector2.ZERO, 1.0, RoomFloor.SHADOW_COLOR)
 
+class RoomGeometry extends Node2D:
+	var room: Node2D
+
+	func _draw() -> void:
+		var size := get_viewport_rect().size
+		var geometry: Dictionary = room.room_layout.room
+		var floor := RoomFloor.floor_rect(size, geometry)
+		var back := Color(geometry.floor_back_color)
+		var front := Color(geometry.floor_front_color)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(geometry.wall_color))
+		draw_polygon(PackedVector2Array([floor.position, Vector2(floor.end.x, floor.position.y),
+			floor.end, Vector2(floor.position.x, floor.end.y)]), PackedColorArray([back, back, front, front]))
+		draw_line(floor.position, Vector2(floor.end.x, floor.position.y), Color(geometry.seam_color), 2.0)
+		if room.arranging:
+			var usable: Rect2 = room.placement_area(size)
+			if usable.has_area():
+				draw_rect(usable, Color(0.27, 0.50, 0.36, 0.10))
+				draw_rect(usable, Color(0.27, 0.50, 0.36, 0.44), false, 2.0)
+
 class Piece extends Sprite2D:
 	var key := ""
 	var record: Dictionary
@@ -43,6 +62,7 @@ var tiles: Dictionary = {}
 var room_layout: Dictionary
 var spatial_max_scale := 1.0
 var movement: SpatialMovement
+var room_geometry: RoomGeometry
 var arranging := false
 var arrange_panel: PanelContainer
 var arrange_actions: HBoxContainer
@@ -98,6 +118,8 @@ func _position_pieces() -> void:
 		_project_piece(piece, get_viewport_rect().size)
 	if movement != null:
 		movement.refresh_navigation(get_viewport_rect().size)
+	if room_geometry != null:
+		room_geometry.queue_redraw()
 
 func _project_piece(piece: Piece, size: Vector2) -> void:
 	var layout: Dictionary = piece.layout
@@ -110,13 +132,10 @@ func _project_piece(piece: Piece, size: Vector2) -> void:
 	var ground := SpatialMovement.ground_from_view(piece.position, size)
 	var factor := fit * (movement.room_scale(ground.y, size) if movement != null else 1.0)
 	piece.scale = Vector2.ONE * factor
-	var band: Array = room_layout.movement_band
-	var row_y := piece.position.y / size.y
-	piece.valid = _fits_placement(piece, size) if anchor != null else (
-		(row_y < float(band[0]) or row_y > float(band[1])) and not _art_rect(piece).intersects(_window_rect(size)))
+	piece.valid = _fits_placement(piece, size)
 	piece.visible = piece.valid or arranging
 	piece.modulate = Color.WHITE if piece.valid else Color(1.0, 0.39, 0.39, 0.62)
-	piece.z_index = (1 if row_y > float(band[1]) else -1) * clampi(int(layout.render_order), 1, 64)
+	piece.z_index = (1 if ground.y >= 0.0 else -1) * clampi(int(layout.render_order), 1, 64)
 	if piece.shadow != null:
 		piece.shadow.radii = piece.region_rect.size.x * Vector2(layout.shadow_width_fraction, layout.shadow_depth_fraction)
 		piece.shadow.queue_redraw()
@@ -132,14 +151,14 @@ func _window_rect(size: Vector2) -> Rect2:
 func _art_rect(piece: Piece) -> Rect2:
 	return piece.transform * piece.get_rect()
 
+func placement_area(size: Vector2) -> Rect2:
+	return RoomFloor.floor_rect(size, room_layout.room).intersection(_art_safe_area(size))
+
+func _art_safe_area(size: Vector2) -> Rect2:
+	return Rect2(0.0, HUD_TOP, size.x, maxf(0.0, size.y - HUD_TOP - HUD_BOTTOM))
+
 func _fits_placement(piece: Piece, size: Vector2, editor_hud := false) -> bool:
-	var band: Array = room_layout.movement_band
-	var lower := piece.position.y >= size.y * float(band[1])
-	var top := size.y * float(band[1]) if lower else HUD_TOP
-	var bottom := size.y - HUD_BOTTOM if lower else size.y * float(band[0])
-	if bottom <= top:
-		return false
-	var allowed := Rect2(0.0, top, size.x, bottom - top)
+	# Current stock props stand on the floor. Their silhouettes may rise in front of the wall.
 	var floor := _footprint(piece, size)
 	var floor_top := SpatialMovement.project_ground(floor.position, size)
 	var footprint := Rect2(floor_top, SpatialMovement.project_ground(floor.end, size) - floor_top)
@@ -149,7 +168,7 @@ func _fits_placement(piece: Piece, size: Vector2, editor_hud := false) -> bool:
 		var factor := _fit_scale(piece, size) * maxf(1.0, movement.room_scale(depth, size, true))
 		art = Transform2D(0.0, Vector2.ONE * factor, 0.0, piece.position) * piece.get_rect()
 	var window := _window_rect(size)
-	if not allowed.encloses(art) or not allowed.encloses(footprint) or window.intersects(art) or window.intersects(footprint):
+	if not placement_area(size).encloses(footprint) or not _art_safe_area(size).encloses(art) or window.intersects(art) or window.intersects(footprint):
 		return false
 	if editor_hud and arrange_panel != null and arrange_panel.visible:
 		var panel := arrange_panel.get_global_rect()
@@ -224,6 +243,12 @@ func _mattress_target(spatial: SpatialMovement, target: Dictionary, piece: Piece
 func set_spatial_projection(max_scale: float, spatial: SpatialMovement) -> void:
 	spatial_max_scale = max_scale
 	movement = spatial
+	if room_geometry == null:
+		room_geometry = RoomGeometry.new()
+		room_geometry.room = self
+		room_geometry.z_index = -120
+		room_geometry.z_as_relative = false
+		add_child(room_geometry)
 	_position_pieces()
 	if settings != null and arrange_panel == null:
 		_setup_arrange()

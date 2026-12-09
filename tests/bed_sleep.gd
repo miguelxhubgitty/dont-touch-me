@@ -44,6 +44,8 @@ func run() -> void:
 		return
 	audio_cleanup.attach(self)
 	var customization := root.get_node("Customization")
+	for key: String in customization.visible_room():
+		customization.remove_room_placement(key)
 	check(customization.grant(BED) == 0, "test bed granted")
 	check(customization.grant(STOOL) == 0, "stock stool granted")
 	for dimensions in [Vector2i(432, 768), Vector2i(1280, 720)]:

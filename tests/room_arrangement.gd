@@ -95,10 +95,10 @@ func run() -> void:
 	check(room.preview != null and not room.candidate_valid, "overlapping drop previews invalid")
 	mouse(view, bed_point - Vector2(0, 20), false)
 	check(custom.visible_room() == saved, "overlapping drop keeps saved layout")
-	for blocked: Vector2 in [Vector2(144, 889), Vector2(145, 590), Vector2(25, 1040), Vector2(360, 391), Vector2(180, 1208)]:
+	for blocked: Vector2 in [Vector2(145, 365), Vector2(145, 440), Vector2(25, 1040), Vector2(360, 490), Vector2(180, 1208)]:
 		mouse(view, stool_point - Vector2(0, 20), true)
 		motion(view, blocked - Vector2(0, 20))
-		check(room.preview != null and not room.candidate_valid and room.preview.modulate.g < 0.4, "band, edge, window or HUD violation turns preview red")
+		check(room.preview != null and not room.candidate_valid and room.preview.modulate.g < 0.4, "wall, seam, edge, window or HUD violation turns preview red")
 		mouse(view, blocked - Vector2(0, 20), false)
 		check(custom.visible_room() == saved, "boundary violation never commits")
 	mouse(view, stool_point - Vector2(0, 20), true)
@@ -111,6 +111,16 @@ func run() -> void:
 	finger(view, stool_point - Vector2(0, 20), true)
 	finger(view, stool_point - Vector2(0, 20), false, true)
 	check(room.preview == null and custom.visible_room() == saved, "cancelled touch keeps layout")
+	mouse(view, stool_point - Vector2(0, 20), true)
+	motion(view, Vector2(148, 720))
+	check(room.preview != null and room.candidate_valid, "placement is allowed in the formerly excluded middle of the floor")
+	var cancel := InputEventKey.new()
+	cancel.keycode = KEY_ESCAPE
+	cancel.pressed = true
+	view.push_input(cancel, true)
+	check(room.preview == null and custom.visible_room() == saved, "cancelled preview leaves the layout unchanged")
+	check(room.room_geometry != null and room.placement_area(Vector2(view.size)).position.y > 430.0,
+		"room geometry and editor use the same wall and floor boundary")
 	var actor_screen: Vector2 = actor.get_global_transform_with_canvas() * (actor.body_position + Vector2(0, -70))
 	mouse(view, actor_screen, true)
 	mouse(view, actor_screen, false)
