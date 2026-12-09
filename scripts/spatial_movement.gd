@@ -151,6 +151,7 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 	if actor.reaction != 0 or actor.jump_returning or sleep_due:
 		if sleep_due:
 			wander = Wander.REST
+			lowering = elevation > 0.0
 		if not target_id.is_empty():
 			target_id = ""
 			status = "Approach cancelled"

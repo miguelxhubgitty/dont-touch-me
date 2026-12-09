@@ -176,5 +176,13 @@ func exercise(customization: Node, dimensions: Vector2i, authored: bool, perspec
 	check(activity.phase == Activity.Phase.APPROACH and motion.walking, "another sleep approach starts")
 	check(actor.touch_at(screen_origin(actor) + Vector2(0, -70) * actor.scale), "walking sleeper accepts poke")
 	check(activity.phase == Activity.Phase.NONE and not motion.walking and actor.reaction != Blob.Reaction.NONE, "poke cancels approach with no stale entry")
+	for frame in range(300):
+		tick(actor)
+	customization.place_furniture("")
+	motion.elevation = 54.0
+	arm_sleep(actor)
+	for frame in range(30):
+		tick(actor)
+	check(actor.asleep and is_zero_approx(motion.elevation), "floor sleep also settles manual developer lift")
 	view.free()
 	await process_frame
