@@ -63,6 +63,7 @@ func run() -> void:
 	DirAccess.make_dir_recursive_absolute(ROOT)
 	fresh_and_round_trip()
 	rolling_previous()
+	stale_sessions()
 	interrupted_writes()
 	temp_never_overrides_newer()
 	corruption()
@@ -96,6 +97,41 @@ func rolling_previous() -> void:
 		check(store.flush(), "write %d succeeds over existing files" % value)
 	check(counter(store_at(path)) == 3, "latest write is current")
 	check(JSON.parse_string(read_text(path + ".previous")).sections.counter.data.count == 2, ".previous keeps the write before")
+
+func stale_sessions() -> void:
+	for changed: String in ["", ".previous", ".tmp"]:
+		var path := new_case()
+		var current = store_at(path)
+		var stale = store_at(path)
+		counter(current)
+		counter(stale)
+		if changed.is_empty():
+			check(current.set_section("counter", {"count": 9}) and current.flush(),
+				"first session commits progress")
+		else:
+			write_text(path + changed, counter_file(9))
+		var newer := read_text(path + changed)
+		check(stale.set_section("counter", {"count": 3}), "stale session buffers an edit")
+		check(not stale.flush() and stale.notice == Store.STALE_NOTICE and not stale.can_write("counter"),
+			"save conflict refuses the stale write and disables further edits")
+		check(read_text(path + changed) == newer, "newer candidate is preserved byte for byte: " + changed)
+		var reopened = store_at(path)
+		check(counter(reopened) == 9, "reopening restores the newest available progress")
+		check(reopened.set_section("counter", {"count": 10}) and reopened.flush(),
+			"reopened session can save normally")
+
+	var path := new_case()
+	write_text(path, counter_file(1))
+	var last_writer = store_at(path)
+	counter(last_writer)
+	check(last_writer.set_section("counter", {"count": 2}) and last_writer.flush(),
+		"writer updates its own baseline after a successful flush")
+	var previous := read_text(path)
+	var newer := previous.replace('"count": 2', '"count": 9')
+	check(newer != previous and newer.length() == previous.length(), "external edit keeps the same length")
+	write_text(path, newer)
+	check(last_writer.set_section("counter", {"count": 3}) and not last_writer.flush() and read_text(path) == newer,
+		"even a same-length external write invalidates the writer's baseline")
 
 ## Builds the file state a crash leaves after each step of _write and loads it.
 func interrupted_writes() -> void:

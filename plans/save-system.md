@@ -113,8 +113,12 @@ restart (IndexedDB and app sandbox), recorded in `TESTING.md`.
 ## Edge cases
 
 - Clock changes: `written_at` is informational only; no behavior depends on wall time.
-- Two windows of the desktop game: last writer wins; acceptable for a single-player offline game
-  (documented, not engineered around).
+- A session whose save files changed since load or its own last successful write must refuse
+  further writes and tell the player to reopen the game. Compare content of the current save,
+  previous save and temporary file immediately before writing. Capture a new baseline after
+  startup recovery or a successful write. Leave all on-disk files intact on refusal.
+- This guard covers stale snapshots of a shared save directory. A version without this guard
+  or independent browser storage mounts require separate testing and coordination.
 - Very large or hostile files: a size cap (proposed 1 MiB) before parsing.
 
 ## Acceptance
