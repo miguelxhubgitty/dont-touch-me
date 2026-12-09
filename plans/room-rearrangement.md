@@ -1,0 +1,23 @@
+# Furniture arrangement developer playtest
+
+The owner approved the three room rearrangement phases. Use the isolated combined spatial playtest with the existing stock stool and temporary bed.
+
+## Playtest
+
+Run `pwsh -File tests/playtest.ps1 -Feature combined -Spatial -Orientation portrait` from the checkout. Use `landscape` for the other orientation. Open **Furniture → Arrange**. Choose **+ Test bed** or **+ Stock stool**, then drag into the room and release over a valid area. Drag an existing item to move it, or select it and choose **Remove selected**. **Done** resumes the game. Escape cancels a pending placement or closes Arrange. A window resize cancels the current drag and reprojects the saved layout.
+
+The translucent preview turns green for a valid drop and red for a blocked one. Arrange pauses gameplay input and the movement clock, so mouse or touch editing cannot poke the blob. An invalid drop or refused save keeps the committed layout. WASD, Q/E, F, P, and N are still available after leaving Arrange in the isolated developer playtest.
+
+## Implementation
+
+The existing SaveStore customization section is version 2. A known version-1 floor-left placement becomes a stable placement record at its authored location. Other old data remains intact. An edited placement stores its item ID and normalized room anchor. Only owned units can be placed. Placement IDs are stable across moves and relaunches.
+
+```text
+pointer → tentative room anchor → project and validate without moving the committed scene
+valid drop → existing SaveStore write gate → publish layout → update all footprints and anchors
+continue simulation → replan active approach to the same placement, or release safely
+```
+
+Each piece uses the existing perspective scale, floor footprint and interaction offsets. Its ground row determines rendering order. The room publishes all committed footprints to the existing navigation grid. An approach replans within its original activity budget. If a bed moves during entry or sleep, the existing smooth exit uses the previous safe landing position. A drop that would block the blob's ground or landing point is invalid.
+
+Hitbox tuning, floor perspective and alignment, and final artwork and proportions remain in the deferred visual pass.

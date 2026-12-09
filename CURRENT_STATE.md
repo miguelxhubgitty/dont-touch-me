@@ -15,6 +15,8 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 ## Recent integrations and review queue
 
+- The isolated combined playtest has an Arrange mode for mouse and touch placement of multiple owned furniture pieces. SaveStore persists each position. See [the room playtest](plans/room-rearrangement.md).
+
 - The isolated combined playtest now has one temporary bed using the existing furniture slot. Wandering and furniture approaches route around occupied floor space, and the bed selects the shortest reachable entry. Press N to view navigation. See [bed sleep activity](plans/bed-sleep-activity.md).
 
 - The developer-only 2.5D prototype is in review. The isolated combined Windows launcher starts with perspective enabled and supports the same hop cycle during manual travel, occasional autonomous exploration, and approaches to the placed C4 stool. Furniture activity clips and player-facing movement controls remain future work. See [the playtest and design](plans/spatial-movement.md).

@@ -13,7 +13,7 @@ signal equipment_changed(visible: Dictionary) # slot -> asset_id
 signal placement_changed
 
 const SECTION := "customization"
-const VERSION := 1
+const VERSION := 2
 const ItemCatalog := preload("res://scripts/customization/item_catalog.gd")
 const Inventory := preload("res://scripts/customization/inventory.gd")
 const AssetCatalog := preload("res://scripts/customization/asset_catalog.gd")
@@ -32,7 +32,7 @@ const PLAYTEST_FLAG := "--dtm-playtest=wardrobe"
 func _ready() -> void:
 	_store = get_node_or_null("/root/SaveStore")
 	if _store != null:
-		data = _store.register(SECTION, VERSION, Inventory.default_data(), Inventory.validate)
+		data = _store.register(SECTION, VERSION, Inventory.default_data(), Inventory.validate, migrate_layout)
 	var combined := "--dtm-playtest=combined" in OS.get_cmdline_user_args()
 	if PLAYTEST_FLAG in OS.get_cmdline_user_args() or combined:
 		if playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
@@ -46,6 +46,17 @@ func _ready() -> void:
 static func playtest_allowed(debug_build: bool, profile: String, user_dir: String) -> bool:
 	profile = profile.replace("\\", "/").trim_suffix("/")
 	return debug_build and profile != "" and user_dir.replace("\\", "/").to_lower().begins_with(profile.to_lower() + "/")
+
+func migrate_layout(from_version: int, previous):
+	if from_version != 1 or not Inventory.validate(previous):
+		return null
+	var updated: Dictionary = previous.duplicate(true)
+	var id = updated.placed.get(Inventory.FLOOR_LEFT)
+	if id is String:
+		var item: Dictionary = catalog.item(id)
+		if item.get("kind") == "furniture" and item.get("slot") == Inventory.FLOOR_LEFT:
+			updated.placed[Inventory.FLOOR_LEFT] = {"item": id, "anchor": null}
+	return updated
 
 ## True when changes can be kept (see _change). Read-only.
 func can_change() -> bool:
@@ -94,6 +105,28 @@ func place_furniture(id: String) -> Inventory.Result:
 	if id == visible_placement():
 		return Inventory.Result.OK
 	return _change(func(draft): return Inventory.place(draft, Inventory.FLOOR_LEFT, id, _lookup, _available), true)
+
+func visible_room() -> Dictionary:
+	return Inventory.visible_room(data, _lookup, _available)
+
+func available_to_place(id: String) -> int:
+	return maxi(0, count(id) - Inventory.allocated(data, id))
+
+func save_room_placement(key: String, id: String, anchor: Vector2) -> Inventory.Result:
+	if key.is_empty():
+		key = "room-" + Crypto.new().generate_random_bytes(12).hex_encode()
+		if data.placed.has(key):
+			return Inventory.Result.BAD_DATA
+	elif not visible_room().has(key):
+		return Inventory.Result.BAD_DATA
+	return _change(func(draft): return Inventory.move_or_add(draft, key, id, anchor, _lookup, _available), true)
+
+func remove_room_placement(key: String) -> Inventory.Result:
+	if not visible_room().has(key):
+		return Inventory.Result.BAD_DATA
+	return _change(func(draft):
+		draft.placed.erase(key)
+		return Inventory.Result.OK, true)
 
 func grant(id: String, amount := 1) -> Inventory.Result:
 	return _change(func(draft): return Inventory.grant(draft, id, amount, _lookup))

@@ -65,31 +65,87 @@ static func place(data: Dictionary, slot: String, id: String, lookup: Callable, 
 		if not visible_placement(data, lookup, available).is_empty():
 			data.placed.erase(slot)
 		return Result.OK
+	var result := _furniture_result(data, id, lookup, available)
+	if result != Result.OK:
+		return result
+	var allocated_elsewhere := allocated(data, id, slot)
+	if allocated_elsewhere >= count(data, id):
+		return Result.BAD_COUNT
+	data.placed[slot] = {"item": id, "anchor": null}
+	return Result.OK
+
+static func _furniture_result(data: Dictionary, id: String, lookup: Callable, available: Callable) -> Result:
 	var item: Dictionary = lookup.call(id)
 	if item.is_empty():
 		return Result.UNKNOWN_ITEM
 	if item.kind != "furniture":
 		return Result.WRONG_KIND
-	if item.slot != slot:
+	if item.slot != FLOOR_LEFT:
 		return Result.WRONG_SLOT
 	if count(data, id) < 1:
 		return Result.NOT_OWNED
 	if not available.call(id):
 		return Result.UNAVAILABLE
-	var allocated_elsewhere: int = data.placed.values().count(id) - int(data.placed.get(slot) == id)
-	if allocated_elsewhere >= count(data, id):
-		return Result.BAD_COUNT
-	data.placed[slot] = id
 	return Result.OK
 
 static func visible_placement(data: Dictionary, lookup: Callable, available: Callable) -> String:
-	var id = data.placed.get(FLOOR_LEFT)
+	var id = _placement_item(data.placed.get(FLOOR_LEFT))
 	if not id is String or count(data, id) < 1:
 		return ""
 	var item: Dictionary = lookup.call(id)
 	if item.get("kind") != "furniture" or item.get("slot") != FLOOR_LEFT or not available.call(id):
 		return ""
 	return id
+
+static func _placement_item(value):
+	return value.get("item") if value is Dictionary else value
+
+static func allocated(data: Dictionary, id: String, except := "") -> int:
+	var used := 0
+	for key in data.placed:
+		if key != except and _placement_item(data.placed[key]) == id:
+			used += 1
+	return used
+
+static func visible_room(data: Dictionary, lookup: Callable, available: Callable) -> Dictionary:
+	var shown := {}
+	var used := {}
+	var keys: Array = data.placed.keys().filter(func(key): return key is String)
+	keys.sort()
+	for key in keys:
+		if not key is String or (key != FLOOR_LEFT and not key.begins_with("room-")):
+			continue
+		var value = data.placed[key]
+		var id = _placement_item(value)
+		var anchor = value.get("anchor") if value is Dictionary else null
+		if not id is String or (not value is Dictionary and key != FLOOR_LEFT):
+			continue
+		if (anchor == null and key != FLOOR_LEFT) or (anchor != null and not _valid_anchor(anchor)):
+			continue
+		var item: Dictionary = lookup.call(id)
+		if item.get("kind") != "furniture" or item.get("slot") != FLOOR_LEFT or not available.call(id):
+			continue
+		if int(used.get(id, 0)) < count(data, id):
+			shown[key] = {"item": id, "anchor": anchor}
+			used[id] = int(used.get(id, 0)) + 1
+	return shown
+
+static func move_or_add(data: Dictionary, key: String, id: String, anchor: Vector2, lookup: Callable, available: Callable) -> Result:
+	if not _valid_anchor([anchor.x, anchor.y]):
+		return Result.BAD_DATA
+	if data.placed.has(key) and visible_room(data, lookup, available).get(key, {}).get("item") != id:
+		return Result.BAD_DATA
+	var result := _furniture_result(data, id, lookup, available)
+	if result != Result.OK:
+		return result
+	if allocated(data, id, key) >= count(data, id):
+		return Result.BAD_COUNT
+	data.placed[key] = {"item": id, "anchor": [anchor.x, anchor.y]}
+	return Result.OK
+
+static func _valid_anchor(anchor) -> bool:
+	return anchor is Array and anchor.size() == 2 and anchor.all(
+		func(value): return (value is float or value is int) and is_finite(value) and value >= 0 and value <= 1)
 
 ## What to show: slot -> item id, for equipped items that are known, owned, still in that slot and
 ## available in this build. Everything else stays in the data, unshown.

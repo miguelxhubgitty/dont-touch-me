@@ -10,6 +10,7 @@ const ENTRY_HOP := 18.0
 
 var phase := Phase.NONE
 var id := ""
+var item := ""
 var anchor_name := ""
 var landing := Vector2.ZERO
 var declined := false
@@ -46,6 +47,7 @@ func _accept_route(movement, target: Dictionary, budget: float) -> bool:
 	if target.is_empty() or target.distance / movement.WALK_SPEED + ENTRY_TIME > budget:
 		return false
 	id = target.id
+	item = target.item
 	anchor_name = target.name
 	landing = target.point
 	movement.use_route(target.path)
@@ -81,15 +83,15 @@ func advance(actor: Node2D, movement, delta: float, was_walking: bool) -> bool:
 		return true
 
 	if phase == Phase.APPROACH and movement.route_revision != movement.navigation.revision:
-		var revised: Dictionary = movement.shortest_approach(actor, true)
-		if revised.get("id", "") != id or not _accept_route(movement, revised, TRIP_LIMIT - trip_time):
+		var revised: Dictionary = movement.shortest_approach(actor, true, id)
+		if revised.get("item", "") != item or not _accept_route(movement, revised, TRIP_LIMIT - trip_time):
 			declined = true
 			_leave()
 			movement.route_path.clear()
 			movement.status = ""
 			return true
-	var target: Dictionary = movement.furniture.sleep_target(movement, anchor_name)
-	if target.get("id", "") != id or not landing.is_equal_approx(target.point):
+	var target: Dictionary = movement.furniture.sleep_target(movement, anchor_name, id)
+	if target.get("item", "") != item or not landing.is_equal_approx(target.point):
 		declined = true
 		_leave()
 		movement.route_path.clear()

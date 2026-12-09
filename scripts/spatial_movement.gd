@@ -40,15 +40,16 @@ class NavigationOverlay extends Node2D:
 			draw_rect(rect, Color(0.80, 0.22, 0.18, 0.22))
 			draw_rect(rect, Color("#a43f34"), false, 2.0)
 		var line := PackedVector2Array([movement.project_ground(movement.ground_point(actor), size)])
-		for point: Vector2 in movement.route_path:
-			line.append(movement.project_ground(point, size))
+		if movement.route_revision == movement.navigation.revision:
+			for point: Vector2 in movement.route_path:
+				line.append(movement.project_ground(point, size))
 		if line.size() > 1:
 			draw_polyline(line, Color("#087d80"), 4.0, true)
 		for anchor: Dictionary in movement.furniture.spatial_approaches():
 			var point: Vector2 = movement.project_ground(anchor.point, size)
 			draw_circle(point, 5.0, Color("#087d80"))
 			draw_string(ThemeDB.fallback_font, point + Vector2(8, -5), anchor.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#244649"))
-			var entry: Dictionary = movement.furniture.sleep_target(movement, anchor.name)
+			var entry: Dictionary = movement.furniture.sleep_target(movement, anchor.name, anchor.id)
 			if not entry.is_empty():
 				var ground: Vector2 = movement.project_ground(entry.mattress, size)
 				var contact := ground - Vector2(0, entry.height * movement.room_scale(entry.mattress.y, size))
@@ -58,6 +59,7 @@ class NavigationOverlay extends Node2D:
 var depth := 0.0
 var elevation := 0.0
 var target_id := ""
+var target_item := ""
 var lowering := false
 var perspective := true
 var walking := false
@@ -86,7 +88,7 @@ func setup(actor: Node2D, room: Node2D, hud: CanvasLayer) -> void:
 	furniture = room
 	layout = room.room_layout.spatial
 	room.set_as_top_level(true)
-	room.set_spatial_projection(maxf(1.0, float(layout.scale_range[1])))
+	room.set_spatial_projection(maxf(1.0, float(layout.scale_range[1])), self)
 	for decoration in [title, shadow]:
 		decoration.actor = actor
 		decoration.top_level = true
@@ -169,6 +171,7 @@ func request_approach(actor: Node2D) -> void:
 		status = "No reachable furniture anchor"
 	else:
 		target_id = target.id
+		target_item = target.item
 		use_route(target.path)
 		lowering = elevation > 0.0
 		status = "Approaching furniture"
@@ -178,13 +181,15 @@ func request_approach(actor: Node2D) -> void:
 func refresh_navigation(viewport: Vector2) -> void:
 	navigation.refresh(bounds(viewport), furniture.navigation_footprints(), furniture.navigation_id())
 
-func shortest_approach(actor: Node2D, for_sleep := false) -> Dictionary:
+func shortest_approach(actor: Node2D, for_sleep := false, placement_id := "") -> Dictionary:
 	refresh_navigation(actor.last_size)
 	var origin := ground_point(actor)
 	var best: Dictionary = {}
 	var least := INF
 	for anchor: Dictionary in furniture.spatial_approaches():
-		var target: Dictionary = furniture.sleep_target(self, anchor.name) if for_sleep else anchor
+		if not placement_id.is_empty() and placement_id != anchor.id:
+			continue
+		var target: Dictionary = furniture.sleep_target(self, anchor.name, anchor.id) if for_sleep else anchor
 		if target.is_empty():
 			continue
 		var path := navigation.route(origin, target.point)
@@ -245,8 +250,8 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 			elevation = clampf(elevation + lift * LIFT_SPEED * delta, 0.0, float(layout.max_elevation))
 	elif not target_id.is_empty():
 		if route_revision != navigation.revision:
-			var target := shortest_approach(actor)
-			use_route(target.get("path", PackedVector2Array()) if target.get("id", "") == target_id else PackedVector2Array())
+			var target := shortest_approach(actor, false, target_id)
+			use_route(target.get("path", PackedVector2Array()) if target.get("item", "") == target_item else PackedVector2Array())
 		if route_path.is_empty():
 			target_id = ""
 			status = "Furniture anchor unavailable"

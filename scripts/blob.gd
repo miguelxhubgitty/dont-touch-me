@@ -205,6 +205,10 @@ func _notification(what: int) -> void:
 			audio_manager.set_focused(true)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if spatial != null and spatial.furniture.arranging:
+		spatial.furniture.arrange_input(event)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_handle_player_touch(event.position)
@@ -236,6 +240,9 @@ func _handle_player_touch(point: Vector2) -> void:
 
 func _process(delta: float) -> void:
 	_resize()
+	if spatial != null and spatial.furniture.arranging:
+		spatial.sync_display(self)
+		return
 	delta = minf(delta, 0.1)
 	if spatial != null:
 		var travel := Vector2(

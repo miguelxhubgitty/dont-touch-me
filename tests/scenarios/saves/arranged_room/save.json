@@ -1,0 +1,17 @@
+{
+  "format": "dtm-save",
+  "schema": 1,
+  "sections": {
+    "customization": {
+      "version": 2,
+      "data": {
+        "owned": {"bed-demo": 1, "stool-stock-demo": 1},
+        "equipped": {},
+        "placed": {
+          "room-bed": {"item": "bed-demo", "anchor": [0.55, 0.72]},
+          "room-stool": {"item": "stool-stock-demo", "anchor": [0.18, 0.76]}
+        }
+      }
+    }
+  }
+}
