@@ -19,6 +19,7 @@ param(
     [ValidateSet('portrait', 'landscape')][string]$Orientation = 'portrait',
     [string]$Godot = 'godot',
     [switch]$PrintOnly,
+    [switch]$AnnoyanceMeter,
     [ValidateRange(0, 3600)][int]$QuitAfterFrames = 0
 )
 $ErrorActionPreference = 'Stop'
@@ -36,6 +37,7 @@ $size = if ($Orientation -eq 'landscape') { '1280x720' } else { '432x768' }
 $arguments = @('--path', $root, '--resolution', $size)
 if ($QuitAfterFrames) { $arguments += @('--quit-after', "$QuitAfterFrames") }
 $arguments += @('--', "--dtm-playtest=$Feature")
+if ($AnnoyanceMeter) { $arguments += '--dtm-annoyance-meter' }
 
 Write-Host "Checkout: $root"
 Write-Host "Isolated profile: $profileDir"

@@ -2,6 +2,8 @@ extends Node2D
 ## One clock owns every pose. No asynchronous reactions or overlapping tweens.
 const AudioManager = preload("res://scripts/audio_manager.gd")
 const WardrobeMenu = preload("res://scripts/customization/wardrobe_menu.gd")
+const DeveloperAnnoyanceMeter = preload("res://scripts/developer_annoyance_meter.gd")
+const CustomizationHooks = preload("res://scripts/customization/customization.gd")
 const Attachments = preload("res://scripts/customization/attachments.gd")
 
 enum Reaction { NONE, BLINK, SIDE_EYE, SQUISH, IRRITATED, DONT, SERIOUSLY,
@@ -136,6 +138,12 @@ func _ready() -> void:
 	if volume_button != null:
 		volume_button.initialize()
 		_add_wardrobe(volume_button)
+	if "--dtm-annoyance-meter" in OS.get_cmdline_user_args() and CustomizationHooks.playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
+		var hud := get_node_or_null("SoundHUD")
+		if hud != null:
+			var meter := DeveloperAnnoyanceMeter.new()
+			meter.read_annoyance = func(): return annoyance
+			hud.add_child(meter)
 	# On the initial launch only; respected by the saved mute preference.
 	audio_manager.play_event("user.game_start")
 
