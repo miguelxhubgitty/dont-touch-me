@@ -15,8 +15,11 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 ## Recent integrations and review queue
 
-- C4 adds one fixed Floor Left slot under the bottom Furniture control for manual review. It uses the stock
-  stool placeholder and existing inventory and SaveStore. There is still no unlock source.
+- [C4 furniture placement](https://github.com/miguelxhubgitty/dont-touch-me/pull/91) awaits visual
+  approval. The bottom Furniture menu places the stock stool in a lower foreground slot and uses
+  the existing inventory and SaveStore. The room also supports upper background placement. Both
+  zones keep anchors outside the blob's travel band. Upper-center space is reserved for a future
+  window. Furniture draw order is visual only. There is still no unlock source.
 
 - C3 Wardrobe is in review on [PR #89](https://github.com/miguelxhubgitty/dont-touch-me/pull/89).
   The isolated Windows developer launcher grants the stock hat for review. Normal play still has
