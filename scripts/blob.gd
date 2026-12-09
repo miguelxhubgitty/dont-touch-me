@@ -1,6 +1,7 @@
 extends Node2D
 ## One clock owns every pose. No asynchronous reactions or overlapping tweens.
 const AudioManager = preload("res://scripts/audio_manager.gd")
+const WardrobeMenu = preload("res://scripts/customization/wardrobe_menu.gd")
 const Attachments = preload("res://scripts/customization/attachments.gd")
 
 enum Reaction { NONE, BLINK, SIDE_EYE, SQUISH, IRRITATED, DONT, SERIOUSLY,
@@ -133,6 +134,7 @@ func _ready() -> void:
 	var volume_button := get_node_or_null("SoundHUD/VolumeButton")
 	if volume_button != null:
 		volume_button.initialize()
+		_add_wardrobe(volume_button)
 	# On the initial launch only; respected by the saved mute preference.
 	audio_manager.play_event("user.game_start")
 
@@ -709,6 +711,15 @@ func _connect_customization() -> void:
 		return
 	customization.equipment_changed.connect(_apply_equipment)
 	_apply_equipment(customization.visible())
+
+## The Wardrobe entry of the Settings panel (plans/customization.md, C3).
+func _add_wardrobe(settings_button) -> void:
+	var customization := get_node_or_null("/root/Customization")
+	if customization == null or not settings_button.has_method("add_menu"):
+		return
+	var menu := WardrobeMenu.new()
+	menu.setup(customization, settings_button)
+	settings_button.add_menu("Wardrobe", menu, menu.has_items)
 
 ## visible: slot -> asset_id. Leaves slots alone that already show the right asset.
 func _apply_equipment(visible: Dictionary) -> void:

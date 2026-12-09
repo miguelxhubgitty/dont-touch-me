@@ -18,13 +18,14 @@ const MAX_STEPS := 400
 const OPS := ["==", "!=", "<", "<=", ">", ">=", "in", "has", "lacks"]
 const FIELDS := ["tick", "idle_time", "stage", "special_idle", "asleep", "annoyance", "tier", "streak",
 	"reaction", "reaction_active", "elapsed", "body_x", "body_y", "scale_x", "scale_y", "angle",
-	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled", "owned", "equipped"]
+	"jump_returning", "events", "attachments", "save_probe", "save_notice", "save_files", "saving_enabled", "owned", "equipped", "menu", "wardrobe_entry", "wardrobe_rows", "wardrobe_locked"]
 const ACTIONS := ["ticks", "until", "poke", "arm_idle", "assert", "capture", "viewport", "label", "equip", "unequip",
-	"save_probe", "save_wait", "save_fixture", "restart", "own", "wear", "take_off"]
+	"save_probe", "save_wait", "save_fixture", "restart", "own", "wear", "take_off", "settings", "wardrobe_tap"]
 ## Player inventory steps go through the Customization autoload and are saved, so they are allowed
 ## only in restart fixtures, whose segments run in their own processes and start from no save.
 const Inventory := preload("res://scripts/customization/inventory.gd")
-const INVENTORY_ACTIONS := ["own", "wear", "take_off"]
+const INVENTORY_ACTIONS := ["own", "wear", "take_off", "wardrobe_tap"]
+const SETTINGS_TAPS := ["open", "wardrobe", "back", "close"]
 ## How a segment ends before the next process starts:
 ## quit: the window close request a player sends (every node is notified, then a normal exit);
 ## background: the mobile app is paused, then the OS ends it without further notice;

@@ -88,13 +88,33 @@ func _add_menu_button(menu: VBoxContainer, title: String, action: Callable) -> B
 	var button := Button.new()
 	button.text = title
 	button.custom_minimum_size.y = 45
-	button.pressed.connect(action)
-	button.gui_input.connect(_menu_input.bind(button, action))
+	connect_menu_button(button, action)
 	menu.add_child(button)
 	return button
 
+## Mouse, keyboard and touch activation as for the panel's own buttons (touch: on release inside).
+func connect_menu_button(button: BaseButton, action: Callable) -> void:
+	button.pressed.connect(action)
+	button.gui_input.connect(_menu_input.bind(button, action))
+
+var extra_entries: Array = [] # [[Settings button, visible_when: Callable]]
+
+## Adds a submenu to Settings (plans/customization.md, C3): an entry button shown while
+## visible_when() is true (checked whenever the Settings menu is shown) and a Back button after it.
+func add_menu(title: String, menu: VBoxContainer, visible_when: Callable) -> Button:
+	panel.add_child(menu)
+	menu.hide()
+	_add_menu_button(menu, "Back", _show_menu.bind(settings_menu))
+	var entry := _add_menu_button(settings_menu, title, _show_menu.bind(menu))
+	extra_entries.append([entry, visible_when])
+	entry.visible = visible_when.call()
+	return entry
+
 func _show_menu(menu: VBoxContainer) -> void:
 	_finish_touch()
+	if menu == settings_menu:
+		for extra in extra_entries:
+			extra[0].visible = extra[1].call()
 	for child in panel.get_children():
 		child.visible = child == menu
 	panel.reset_size()
