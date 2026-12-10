@@ -11,6 +11,8 @@ const LAYOUT_PATH := "res://assets/customization/room_layout.json"
 const REVIEW_SIZES := [Vector2(720, 1280), Vector2(2276, 1280)]
 const HUD_TOP := 162.0
 const HUD_BOTTOM := 99.0
+const POSITION_STEP := 18.0
+const ARRANGE_HINT := "Choose furniture to position it, or drag it on the floor."
 
 class GroundShadow extends Node2D:
 	var radii := Vector2.ZERO
@@ -64,14 +66,19 @@ var room_layout: Dictionary
 var movement: SpatialMovement
 var room_geometry: RoomGeometry
 var arranging := false
+var arrange_button: Button
 var arrange_panel: PanelContainer
 var arrange_actions: HBoxContainer
 var add_actions: HBoxContainer
 var arrange_note: Label
 var remove_button: Button
+var move_picker: OptionButton
+var position_button: Button
+var confirm_button: Button
 var selected := ""
 var pending_item := ""
 var preview: Piece
+var positioning := false
 var drag_index := -2 # -1 is mouse; a touch uses its finger index.
 var grab_offset := Vector2.ZERO
 var grab_start := Vector2.ZERO
@@ -114,6 +121,8 @@ func _setup() -> void:
 func _layout_changed() -> void:
 	cancel_drag()
 	_position_pieces()
+	if arranging:
+		_refresh_arrange_buttons()
 
 func _position_pieces() -> void:
 	for piece: Piece in pieces.values():
@@ -373,8 +382,8 @@ func _choose(id: String) -> void:
 	_refresh_menu.call_deferred()
 
 func _setup_arrange() -> void:
-	var enter := _arrange_button(menu, "Arrange", _enter_arrange)
-	menu.move_child(enter, 0)
+	arrange_button = _arrange_button(menu, "Arrange", _enter_arrange)
+	menu.move_child(arrange_button, 0)
 	arrange_panel = PanelContainer.new()
 	arrange_panel.theme = settings.get_parent().skin
 	arrange_actions = HBoxContainer.new()
@@ -391,6 +400,16 @@ func _setup_arrange() -> void:
 	arrange_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_arrange_button(arrange_actions, "Done", _finish_arrange)
 	remove_button = _arrange_button(arrange_actions, "Remove selected", _remove_selected)
+	var placement_actions := HFlowContainer.new()
+	content.add_child(placement_actions)
+	content.move_child(placement_actions, 2)
+	move_picker = OptionButton.new()
+	move_picker.custom_minimum_size.y = 54.0
+	move_picker.add_theme_font_size_override("font_size", 21)
+	move_picker.item_selected.connect(_select_placed)
+	placement_actions.add_child(move_picker)
+	position_button = _arrange_button(placement_actions, "Position", _start_positioning)
+	confirm_button = _arrange_button(placement_actions, "Place here", _confirm_position)
 	get_parent().get_node("SoundHUD").add_child(arrange_panel)
 	arrange_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	arrange_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -405,7 +424,6 @@ func _arrange_button(container: Control, label: String, action: Callable) -> But
 	button.text = label
 	button.add_theme_font_size_override("font_size", 21)
 	button.custom_minimum_size.y = 54.0
-	button.focus_mode = Control.FOCUS_NONE
 	container.add_child(button)
 	settings.connect_menu_button(button, action)
 	return button
@@ -417,7 +435,22 @@ func _refresh_arrange_buttons() -> void:
 		if not add_buttons.has(id):
 			add_buttons[id] = _arrange_button(add_actions, "+ " + customization.display_name(id), _select_item.bind(id))
 		add_buttons[id].disabled = not customization.can_change() or customization.available_to_place(id) == 0
-	remove_button.disabled = selected.is_empty() or not pieces.has(selected) or not customization.can_change()
+	move_picker.clear()
+	move_picker.add_item("Select placed furniture")
+	move_picker.set_item_disabled(0, true)
+	for key in pieces:
+		var piece: Piece = pieces[key]
+		move_picker.add_item(customization.display_name(piece.record.item))
+		var index := move_picker.item_count - 1
+		move_picker.set_item_metadata(index, key)
+		if key == selected:
+			move_picker.select(index)
+	move_picker.disabled = pieces.is_empty() or not customization.can_change()
+	var has_selection := pieces.has(selected) or not pending_item.is_empty()
+	position_button.disabled = not has_selection or not customization.can_change()
+	position_button.visible = not positioning
+	confirm_button.visible = positioning
+	remove_button.disabled = not pieces.has(selected) or not customization.can_change()
 	arrange_panel.reset_size()
 
 func _enter_arrange() -> void:
@@ -425,20 +458,21 @@ func _enter_arrange() -> void:
 		return
 	arranging = true
 	settings.panel.hide()
-	movement.help.hide()
+	movement.show_help(false)
 	selected = ""
 	pending_item = ""
 	get_parent().intro_alpha = 0.0
-	arrange_note.text = "Choose an item, or drag furniture on the floor."
+	arrange_note.text = ARRANGE_HINT
 	_refresh_arrange_buttons()
 	arrange_panel.show()
+	arrange_actions.get_child(0).grab_focus()
 	arrangement_changed.emit()
 	_position_pieces()
 
 func _finish_arrange() -> void:
 	cancel_drag()
 	arranging = false
-	movement.help.show()
+	movement.show_help(true)
 	arrange_panel.hide()
 	arrangement_changed.emit()
 	_position_pieces()
@@ -447,8 +481,39 @@ func _select_item(id: String) -> void:
 	cancel_drag()
 	selected = ""
 	pending_item = id
-	arrange_note.text = "%s selected. Start a drag on the floor." % customization.display_name(id)
+	arrange_note.text = "%s selected. Start a drag on the floor or choose Position." % customization.display_name(id)
 	_refresh_arrange_buttons()
+	position_button.grab_focus()
+
+func _select_placed(index: int) -> void:
+	cancel_drag()
+	pending_item = ""
+	selected = str(move_picker.get_item_metadata(index))
+	arrange_note.text = "Choose Position to move this furniture, or remove it."
+	_refresh_arrange_buttons()
+	position_button.grab_focus()
+
+func _start_positioning() -> void:
+	var existing: Piece = pieces.get(selected)
+	var id: String = existing.record.item if existing != null else pending_item
+	if id.is_empty():
+		return
+	var origin := existing.position if existing != null else placement_area(get_viewport_rect().size).get_center()
+	if not _open_preview({"item": id, "anchor": null}, origin):
+		return
+	positioning = true
+	grab_offset = Vector2.ZERO
+	_update_drag(origin)
+	_refresh_arrange_buttons()
+	confirm_button.grab_focus()
+
+func _confirm_position() -> void:
+	if not positioning or preview == null:
+		return
+	if _commit_preview():
+		cancel_drag()
+		_refresh_arrange_buttons()
+		arrange_actions.get_child(0).grab_focus()
 
 func _remove_selected() -> void:
 	cancel_drag()
@@ -461,6 +526,7 @@ func _remove_selected() -> void:
 
 func cancel_drag() -> void:
 	drag_index = -2
+	positioning = false
 	if is_instance_valid(preview):
 		preview.free()
 		preview = null
@@ -482,14 +548,19 @@ func _begin_drag(point: Vector2, pointer: int) -> void:
 		grab_offset = hit.position - point
 	else:
 		record = {"item": pending_item, "anchor": null}
-	preview = _make_piece(selected, record)
-	if preview == null:
+	if not _open_preview(record, point):
 		return
 	drag_index = pointer
-	grab_start = point
-	add_child(preview)
 	_update_drag(point)
 	_refresh_arrange_buttons()
+
+func _open_preview(record: Dictionary, point: Vector2) -> bool:
+	preview = _make_piece(selected, record)
+	if preview == null:
+		return false
+	grab_start = point
+	add_child(preview)
+	return true
 
 func _update_drag(point: Vector2) -> void:
 	candidate = (point + grab_offset) / get_viewport_rect().size
@@ -499,7 +570,10 @@ func _update_drag(point: Vector2) -> void:
 	preview.z_index = 1000
 	preview.visible = true
 	preview.modulate = Color(0.67, 1.0, 0.76, 0.67) if candidate_valid else Color(1.0, 0.39, 0.39, 0.72)
-	arrange_note.text = "Release to place" if candidate_valid else "This position is blocked"
+	if positioning:
+		arrange_note.text = "Use arrows or tap to position. %s" % ("Choose Place here to save." if candidate_valid else "This spot is blocked.")
+	else:
+		arrange_note.text = "Release to place" if candidate_valid else "This position is blocked"
 
 func _valid_preview() -> bool:
 	candidate_relocation = Vector2.INF
@@ -548,20 +622,24 @@ func _valid_preview() -> bool:
 func _end_drag(point: Vector2, cancelled := false) -> void:
 	if not cancelled and (not pending_item.is_empty() or point.distance_to(grab_start) > 2.0):
 		_update_drag(point)
-		if candidate_valid:
-			if customization.save_room_placement(selected, preview.record.item, candidate) == 0:
-				if candidate_relocation.is_finite():
-					movement.relocate_from_placement(get_parent(), candidate_relocation)
-				pending_item = ""
-				arrange_note.text = "Placement saved"
-			else:
-				arrange_note.text = "Placement could not be saved"
-		else:
-			arrange_note.text = "Invalid drop. Drag to a clear floor spot."
+		_commit_preview()
 	else:
-		arrange_note.text = "Choose an item, or drag furniture on the floor."
+		arrange_note.text = ARRANGE_HINT
 	cancel_drag()
 	_refresh_arrange_buttons()
+
+func _commit_preview() -> bool:
+	if not candidate_valid:
+		arrange_note.text = "This position is blocked. Choose a clear floor spot."
+		return false
+	if customization.save_room_placement(selected, preview.record.item, candidate) != 0:
+		arrange_note.text = "Placement could not be saved"
+		return false
+	if candidate_relocation.is_finite():
+		movement.relocate_from_placement(get_parent(), candidate_relocation)
+	pending_item = ""
+	arrange_note.text = "Placement saved"
+	return true
 
 # Start drags only after HUD controls have had first use of input.
 func arrange_input(event: InputEvent) -> void:
@@ -570,17 +648,39 @@ func arrange_input(event: InputEvent) -> void:
 			cancel_drag()
 			pending_item = ""
 			arrange_note.text = "Placement cancelled"
+			_refresh_arrange_buttons()
+			arrange_actions.get_child(0).grab_focus()
 		else:
 			_finish_arrange()
 	elif drag_index == -2 and event.device != InputEvent.DEVICE_ID_EMULATION:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_begin_drag(event.position, -1)
+			if positioning:
+				_update_drag(event.position)
+			else:
+				_begin_drag(event.position, -1)
 		elif event is InputEventScreenTouch and event.pressed and not event.canceled:
-			_begin_drag(event.position, event.index)
+			if positioning:
+				_update_drag(event.position)
+			else:
+				_begin_drag(event.position, event.index)
 
 # Capture the active pointer even if it ends over a HUD control.
 func _input(event: InputEvent) -> void:
-	if not arranging or drag_index == -2 or event.device == InputEvent.DEVICE_ID_EMULATION:
+	if not arranging or event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if positioning and event is InputEventKey and event.pressed:
+		var direction := Vector2.ZERO
+		match event.keycode:
+			KEY_LEFT: direction = Vector2.LEFT
+			KEY_RIGHT: direction = Vector2.RIGHT
+			KEY_UP: direction = Vector2.UP
+			KEY_DOWN: direction = Vector2.DOWN
+		if direction != Vector2.ZERO:
+			var point := preview.position + direction * POSITION_STEP
+			_update_drag(point.clamp(Vector2.ZERO, get_viewport_rect().size))
+			get_viewport().set_input_as_handled()
+			return
+	if drag_index == -2:
 		return
 	if drag_index == -1 and event is InputEventMouseMotion:
 		_update_drag(event.position)

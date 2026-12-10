@@ -2,6 +2,13 @@ Don't Touch Me — Engine and Third-Party Notices
 
 The game uses Godot Engine and its bundled components, including the engine's fallback font. These notices do not grant a license to the game's original code or artwork.
 
+STOCK PLAYTEST ART
+==================
+Bed: Microsoft Fluent Emoji, copyright Microsoft Corporation, MIT License. The full notice is in assets/customization/player/MICROSOFT-LICENSE.txt.
+Stool: "Stool" by gramzon, Openclipart, CC0.
+Nightcap: "Nightcap" by Speedster, based on "Elf hat" by secretlondon, Openclipart, CC0.
+Source links and the adapted files' hashes are in assets/customization/asset_map.json.
+
 GODOT ENGINE
 =============
 Copyright (c) 2014-present Godot Engine contributors (see AUTHORS.md).

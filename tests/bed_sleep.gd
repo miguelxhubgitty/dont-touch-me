@@ -64,7 +64,7 @@ func navigation_cases(customization: Node) -> void:
 	view.add_child(actor)
 	actor.set_process(false)
 	await process_frame
-	actor._enable_spatial_playtest()
+	actor._enable_spatial_room(true)
 	var motion: Blob.SpatialMovement = actor.spatial
 	var room := actor.get_node("RoomFurniture")
 	for item: String in [BED, STOOL]:
@@ -190,7 +190,7 @@ func exercise(customization: Node, dimensions: Vector2i, authored: bool, perspec
 	actor.rng.seed = 9
 	actor.idle_rng.seed = 9
 	await process_frame
-	actor._enable_spatial_playtest()
+	actor._enable_spatial_room(true)
 	var motion: Blob.SpatialMovement = actor.spatial
 	var activity: Activity = motion.activity
 	var room := actor.get_node("RoomFurniture")

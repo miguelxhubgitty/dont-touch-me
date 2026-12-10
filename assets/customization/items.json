@@ -7,7 +7,7 @@
       "kind": "wearable",
       "slot": "head",
       "asset_id": "wear-nightcap",
-      "tags": ["hat", "placeholder"]
+      "tags": ["hat"]
     },
     "hat-stock-demo": {
       "name": "Stock hat",
@@ -17,18 +17,18 @@
       "tags": ["hat", "placeholder"]
     },
     "stool-stock-demo": {
-      "name": "Stock stool",
+      "name": "Stool",
       "kind": "furniture",
       "slot": "floor_left",
       "asset_id": "prop-stool-demo",
-      "tags": ["stool", "placeholder"]
+      "tags": ["stool"]
     },
     "bed-demo": {
-      "name": "Test bed",
+      "name": "Bed",
       "kind": "furniture",
       "slot": "floor_left",
       "asset_id": "prop-bed-demo",
-      "tags": ["bed", "placeholder"]
+      "tags": ["bed"]
     }
   }
 }

@@ -190,7 +190,7 @@ func _update_room_hud() -> void:
 	if meter != null:
 		meter.visible = shown
 	if discovery != null and discovery.actor.spatial != null and (observing or discovery.m3 == null):
-		discovery.actor.spatial.help.visible = shown
+		discovery.actor.spatial.show_help(shown)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
@@ -218,7 +218,7 @@ func _refresh() -> void:
 func _place_dock(safe: Rect2) -> void:
 	var columns := 6 if safe.size.x >= 585 else 3
 	var rows := floori(float(MENU_ORDER.size()) / columns)
-	var cell := Vector2(minf(99.0, floorf((safe.size.x - 2 * MARGIN - 16.0) / columns)), 69)
+	var cell := Vector2(minf(108.0, floorf((safe.size.x - 2 * MARGIN - 16.0) / columns)), 69)
 	var width := cell.x * columns
 	var height := cell.y * rows
 	var bottom := safe.end.y - MARGIN
@@ -237,6 +237,8 @@ func _place_dock_button(button: Button, title: String, columns: int, cell: Vecto
 	if button.theme_type_variation != "DockButton":
 		RoomTheme.dock_button(button, title)
 	var location := Vector2(slot % columns, floori(float(slot) / columns)) * cell
+	button.custom_minimum_size.x = maxf(0.0, cell.x - 4.0)
+	button.add_theme_font_size_override("font_size", 18 if cell.x < 99.0 else 20)
 	button.reset_size()
 	button.size = cell - Vector2(4, 6)
 	button.position = location + Vector2(2, 3)

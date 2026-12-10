@@ -214,8 +214,8 @@ func sync_notices() -> void:
 	prompt.visible = shown and intro_pending
 	toast.visible = shown and notice_time > 0.0
 	if m3 != null and actor.spatial != null:
-		actor.spatial.help.visible = not store_open() and not m3.hint.visible and not toast.visible \
-			and shown
+		actor.spatial.show_help(not store_open() and not m3.hint.visible and not toast.visible \
+			and shown)
 
 func guide_pending() -> bool:
 	return intro_pending or (m3 != null and m3.has_guide_prompt())

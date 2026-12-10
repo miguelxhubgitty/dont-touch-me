@@ -145,38 +145,46 @@ func _ready() -> void:
 	if volume_button != null:
 		volume_button.initialize()
 		_add_wardrobe(volume_button)
-	if "--dtm-annoyance-meter" in OS.get_cmdline_user_args() and CustomizationHooks.playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
+	var args := OS.get_cmdline_user_args()
+	var customization := get_node_or_null("/root/Customization")
+	var player: bool = customization != null and customization.player_session
+	var developer := CustomizationHooks.developer_profile()
+	if developer and "--dtm-annoyance-meter" in args:
 		var hud := get_node_or_null("SoundHUD")
 		if hud != null:
 			var meter := DeveloperAnnoyanceMeter.new()
 			meter.read_annoyance = func(): return annoyance
 			hud.add_child(meter)
-	if "--dtm-spatial" in OS.get_cmdline_user_args() and CustomizationHooks.playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
-		_enable_spatial_playtest()
-	if volume_button != null and CustomizationHooks.discovery_playtest():
+	if player or (developer and "--dtm-spatial" in args):
+		_enable_spatial_room(developer)
+	if player:
+		intro_alpha = 0.0 # The Store owns the player's introduction.
+	if volume_button != null and (player or CustomizationHooks.discovery_playtest()):
 		discovery = preload("res://scripts/discovery.gd").new()
 		add_child(discovery)
 		discovery.setup(self, volume_button)
-		if "--dtm-companion" in OS.get_cmdline_user_args():
+		if player or "--dtm-companion" in args:
 			companion = preload("res://scripts/companion.gd").new()
 			add_child(companion)
 			companion.setup(self, discovery, volume_button)
-		if "--dtm-handbook" in OS.get_cmdline_user_args():
+		if player or "--dtm-handbook" in args:
 			discovery.enable_m3()
-		if companion != null and "--dtm-relationship" in OS.get_cmdline_user_args():
+		if companion != null and (player or "--dtm-relationship" in args):
 			relationship = preload("res://scripts/relationship.gd").new()
 			add_child(relationship)
 			relationship.setup(self, volume_button.get_parent())
+		if player and not discovery.store_open():
+			customization.grant_move_in_furniture()
 	# On the initial launch only; respected by the saved mute preference.
 	if discovery == null or not discovery.store_open():
 		audio_manager.play_event("user.game_start")
 
-func _enable_spatial_playtest() -> void:
+func _enable_spatial_room(diagnostics: bool) -> void:
 	var room := get_node_or_null("RoomFurniture")
 	var hud := get_node_or_null("SoundHUD") as CanvasLayer
 	if spatial == null and room != null and hud != null:
 		spatial = SpatialMovement.new()
-		spatial.setup(self, room, hud)
+		spatial.setup(self, room, hud, diagnostics)
 		spatial.sync_display(self)
 
 func _resize() -> void:
@@ -269,7 +277,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_handle_player_touch(event.position)
 	elif event is InputEventScreenTouch and event.pressed:
 		_handle_player_touch(event.position)
-	elif spatial != null and event is InputEventKey and event.pressed and not event.echo:
+	elif spatial != null and spatial.diagnostics and event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_F:
 				spatial.request_approach(self)
@@ -316,10 +324,13 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.1)
 	if spatial != null:
-		var travel := Vector2(
-			int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)),
-			int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W)))
-		var lift := int(Input.is_physical_key_pressed(KEY_E)) - int(Input.is_physical_key_pressed(KEY_Q))
+		var travel := Vector2.ZERO
+		var lift := 0
+		if spatial.diagnostics:
+			travel = Vector2(
+				int(Input.is_physical_key_pressed(KEY_D)) - int(Input.is_physical_key_pressed(KEY_A)),
+				int(Input.is_physical_key_pressed(KEY_S)) - int(Input.is_physical_key_pressed(KEY_W)))
+			lift = int(Input.is_physical_key_pressed(KEY_E)) - int(Input.is_physical_key_pressed(KEY_Q))
 		spatial.move(self, delta, travel, lift)
 	advance(delta)
 

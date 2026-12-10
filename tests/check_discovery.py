@@ -53,17 +53,42 @@ func _ready() -> void:
     print("PASS: playtest launcher completes missing imports and forwards the discovery flag")
 
 
-def run(godot, profile, mode, *flags, script="discovery"):
+def run(godot, profile, mode, *flags, script="discovery", player_profile=False, screenshots=None):
     profile.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, **dict.fromkeys(PROFILE_VARS, str(profile))}
+    if player_profile:
+        env.pop("DTM_TEST_PROFILE")
+        env["DTM_PLAYER_PROBE_ROOT"] = str(profile)
+    if screenshots:
+        env["DTM_PLAYER_SCREENSHOTS"] = str(screenshots)
     result = subprocess.run(
-        [godot, "--headless", "--audio-driver", "Dummy", "--path", str(ROOT),
+        [godot, *([] if screenshots else ["--headless"]), "--audio-driver", "Dummy", "--path", str(ROOT),
          "--script", f"res://tests/{script}.gd", "--", mode, *flags],
         env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
     )
     if result.returncode or result.stderr:
         raise AssertionError(f"{mode} returned {result.returncode}\n{result.stdout}\n{result.stderr}")
     print(result.stdout.strip())
+
+def verify_player(godot, profile, screenshots=None):
+    run(godot, profile, "player", player_profile=True, screenshots=screenshots)
+    save, = profile.rglob("save.json")
+    first = json.loads(save.read_text(encoding="utf-8"))
+    owned = first["sections"]["customization"]["data"]["owned"]
+    assert owned == {"bed-demo": 1, "stool-stock-demo": 1, "nightcap": 1}
+    assert first["sections"]["discoveries"]["data"]["sleeping"] == {"reward": "nightcap"}
+    run(godot, profile, "player-return", "--dtm-playtest=combined", "--dtm-spatial",
+        "--dtm-spatial-orthographic", "--dtm-spatial-fallback", "--dtm-annoyance-meter",
+        player_profile=True, screenshots=screenshots)
+    assert json.loads(save.read_text(encoding="utf-8")) == first
+
+def verify_player_companion(godot, profiles):
+    companion = profiles / "player-companion"
+    run(godot, companion, "player-duet", script="companion", player_profile=True)
+    run(godot, companion, "player-memory", script="companion", player_profile=True)
+    relationship = profiles / "player-relationship"
+    run(godot, relationship, "player-visit", script="relationship", player_profile=True)
+    run(godot, relationship, "player-return", script="relationship", player_profile=True)
 
 
 def verify(godot, profiles):
@@ -102,6 +127,9 @@ def verify(godot, profiles):
     run(godot, profiles / "preowned", "preowned", flag)
     run(godot, profiles / "combined", "bed", "--dtm-playtest=combined", "--dtm-discovery", "--dtm-spatial")
     run(godot, profiles / "ordinary", "ordinary")
+    if os.name == "nt":
+        verify_player(godot, profiles / "windows-player")
+        verify_player_companion(godot, profiles)
 
     m2 = ("--dtm-playtest=discovery", "--dtm-companion")
     companion = profiles / "companion"

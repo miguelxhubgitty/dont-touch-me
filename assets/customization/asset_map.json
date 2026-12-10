@@ -3,43 +3,54 @@
   "notes": "Runtime asset catalog (adobe-production two-track contract). Gameplay refers to asset_id only. Placeholders (shippable: false) live under tests/, which every export preset excludes, and the game refuses them outside debug builds. Swap to approved originals by changing an entry and its file only. Each wearable has a fit: slot, mode (rigid follows position and tilt only; deform also follows squash and stretch; default rigid), offset (px), scale and rotation_degrees, applied around its pivot.",
   "assets": {
     "prop-bed-demo": {
-      "active_path": "tests/assets/customization/prop-bed-demo-placeholder.svg",
-      "track": "prototype",
-      "license_type": "placeholder",
-      "shippable": false,
-      "status": "prototype",
+      "active_path": "assets/customization/player/bed.svg",
+      "track": "stock",
+      "license_type": "MIT",
+      "shippable": true,
+      "status": "playtest-review",
       "family": "furniture",
       "dimensions": [256, 150],
       "pivot": [128, 134],
-      "sha256": "3490c222a2d383b84bf5099038d99aeb44f88570f714d454b058d8aa820f4084",
-      "source_origin": "Project geometry placeholder for sleep activity review",
-      "fit": {"slot": "floor_left"}
+      "sha256": "7f85171ed223d9492c93de7a0fdf0a39dfc66e601b682608dcf788dc8d148f11",
+      "source_origin": "Microsoft Fluent Emoji Flat Bed",
+      "fit": {
+        "slot": "floor_left"
+      },
+      "source_url": "https://github.com/microsoft/fluentui-emoji/blob/main/assets/Bed/Flat/bed_flat.svg"
     },
     "prop-stool-demo": {
-      "active_path": "tests/assets/customization/prop-stool-demo-placeholder.png",
-      "track": "prototype",
-      "license_type": "placeholder",
-      "shippable": false,
-      "status": "prototype",
+      "active_path": "assets/customization/player/stool.svg",
+      "track": "stock",
+      "license_type": "CC0",
+      "shippable": true,
+      "status": "playtest-review",
       "family": "furniture",
       "dimensions": [256, 256],
-      "pivot": [128, 222],
-      "sha256": "bdc774cdbcfcf7d6de84709c01fd24173922522c1a55e47658896567d1944bca",
-      "source_origin": "WANDIEL-Vault 01-LIBRARY/art-2d/placeholders/prop-stool-demo-placeholder.png",
-      "fit": {"slot": "floor_left"}
+      "pivot": [128, 236],
+      "sha256": "0bff3f1ef66c592ab0f29b4892d435a54cc4bf467cb781005f219598f19c3fd8",
+      "source_origin": "Stool by gramzon, Openclipart",
+      "fit": {
+        "slot": "floor_left"
+      },
+      "source_url": "https://openclipart.org/detail/66907/stool"
     },
     "wear-nightcap": {
-      "active_path": "tests/assets/customization/wear-hat-demo-placeholder.png",
-      "track": "prototype",
-      "license_type": "placeholder",
-      "shippable": false,
-      "status": "prototype",
+      "active_path": "assets/customization/player/nightcap.svg",
+      "track": "stock",
+      "license_type": "CC0",
+      "shippable": true,
+      "status": "playtest-review",
       "family": "clothing",
       "dimensions": [160, 120],
-      "pivot": [80, 96],
-      "sha256": "109709af882830b8685ccae0032a27ea571cba1d0d06fe161516019b84c8c885",
-      "source_origin": "Existing stock-first wearable placeholder reused for Nightcap fit review",
-      "fit": {"slot": "head", "mode": "rigid"}
+      "pivot": [101, 93],
+      "sha256": "74c26dac1f3a691602c4f0d26a086a1d29da66d47a991891af1c891d706867cc",
+      "source_origin": "Nightcap by Speedster, based on Elf hat by secretlondon, Openclipart",
+      "fit": {
+        "slot": "head",
+        "mode": "rigid",
+        "offset": [0, 13]
+      },
+      "source_url": "https://openclipart.org/detail/236068/nightcap"
     },
     "wear-hat-demo": {
       "active_path": "tests/assets/customization/wear-hat-demo-placeholder.png",

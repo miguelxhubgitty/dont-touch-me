@@ -62,6 +62,7 @@ var target_id := ""
 var target_item := ""
 var lowering := false
 var perspective := true
+var diagnostics := false
 var walking := false
 var walk_hop := 0.0
 var walk_fraction := 0.0
@@ -85,7 +86,8 @@ var shadow := Decoration.new()
 var status := ""
 var displayed_viewport := Vector2.ZERO
 
-func setup(actor: Node2D, room: Node2D, hud: CanvasLayer) -> void:
+func setup(actor: Node2D, room: Node2D, hud: CanvasLayer, show_diagnostics: bool) -> void:
+	diagnostics = show_diagnostics
 	furniture = room
 	layout = room.room_layout.spatial
 	room.set_as_top_level(true)
@@ -112,8 +114,12 @@ func setup(actor: Node2D, room: Node2D, hud: CanvasLayer) -> void:
 	help.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	help.offset_top = 107.0
 	help.offset_bottom = 161.0
-	perspective = "--dtm-spatial-orthographic" not in OS.get_cmdline_user_args()
+	show_help(true)
+	perspective = not diagnostics or "--dtm-spatial-orthographic" not in OS.get_cmdline_user_args()
 	wander_rng.randomize()
+
+func show_help(shown: bool) -> void:
+	help.visible = diagnostics and shown
 
 static func project_ground(point: Vector2, viewport: Vector2) -> Vector2:
 	return Vector2(viewport.x * 0.5 + point.x, Floor.baseline(viewport.y) + point.y * viewport.y / ROOM_HEIGHT)
@@ -402,6 +408,8 @@ func sync_display(actor: Node2D) -> void:
 	shadow.z_index = -1 if docked.is_empty() else -4
 	title.queue_redraw()
 	shadow.queue_redraw()
+	if not diagnostics:
+		return
 	if overlay.visible:
 		overlay.queue_redraw()
 	var caption := status if not status.is_empty() else ["", "Exploring", "Looking around", "Resting"][wander] as String
