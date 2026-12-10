@@ -1,6 +1,6 @@
 # Annoyance, trust and affection
 
-Approved for implementation in an isolated combined source-run playtest. Game main `5ef4d55` includes the merged cream-and-charcoal UI. M4 is paused.
+Completed and owner-approved for integration in [PR #103](https://github.com/miguelxhubgitty/dont-touch-me/pull/103). The milestone runs in the isolated combined source-run playtest. M4 design review follows.
 
 ## Baseline and intent
 
