@@ -107,7 +107,7 @@ func _ready() -> void:
 	bubble_drawer = BubbleDrawer.new()
 	add_child(bubble_drawer) # After the native body: same foreground order as source.
 	super._ready()
-	if spatial != null and "--dtm-spatial-fallback" in OS.get_cmdline_user_args():
+	if spatial != null and spatial.diagnostics and "--dtm-spatial-fallback" in OS.get_cmdline_user_args():
 		use_adobe_idle = false
 		use_adobe_reactions = false
 

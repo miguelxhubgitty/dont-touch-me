@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Developer-only manual playtest of the game in an isolated profile (plans/customization.md, C3).
+Manual playtest of the game in an isolated player or developer profile.
 
 .DESCRIPTION
 Runs the project from this checkout with user:// redirected to
@@ -14,12 +14,13 @@ Discovery mode starts with no grants. Use -ProfileName to return to the same han
 Companion mode adds the M2 rest cycle, duet and memory. Add -Spatial for the combined room.
 Handbook mode adds the M3 store and guide to the companion playtest.
 Add -Relationship to try slow approach, trust, and petting with the isolated Handbook profile.
+Player mode uses the ordinary Windows source entry with no developer flags or grants.
 
 .EXAMPLE
 pwsh -File tests/playtest.ps1 -Feature wardrobe
 #>
 param(
-    [ValidateSet('wardrobe', 'combined', 'discovery', 'companion', 'handbook')][string]$Feature = 'wardrobe',
+    [ValidateSet('wardrobe', 'combined', 'discovery', 'companion', 'handbook', 'player')][string]$Feature = 'wardrobe',
     [switch]$Fresh,
     [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$')][string]$ProfileName,
     [ValidateSet('portrait', 'landscape')][string]$Orientation = 'portrait',
@@ -40,6 +41,9 @@ if ($Discovery -and $Feature -ne 'combined') { throw 'Use -Discovery with -Featu
 if ($Relationship -and $Feature -ne 'handbook') { throw '-Relationship requires -Feature handbook.' }
 if (($Perspective -or $Orthographic -or $Fallback) -and -not $Spatial) { throw '-Perspective, -Orthographic and -Fallback require -Spatial.' }
 if ($Perspective -and $Orthographic) { throw 'Choose either -Perspective or -Orthographic.' }
+if ($Feature -eq 'player' -and (-not $IsWindows -or $AnnoyanceMeter)) {
+    throw 'Player mode needs Windows and uses the ordinary controls.'
+}
 $root = Split-Path -Parent $PSScriptRoot
 $base = Join-Path $root "test-output/playtest/$Feature"
 if ($Spatial -and $Feature -eq 'combined') { $base = Join-Path $root 'test-output/playtest/spatial' }
@@ -61,7 +65,7 @@ $playtestMode = $Feature
 if ($Feature -in @('companion', 'handbook')) {
     $playtestMode = if ($Spatial) { 'combined' } else { 'discovery' }
 }
-$arguments += @('--', "--dtm-playtest=$playtestMode")
+if ($Feature -ne 'player') { $arguments += @('--', "--dtm-playtest=$playtestMode") }
 if ($AnnoyanceMeter -or $Relationship -or $playtestMode -eq 'combined') { $arguments += '--dtm-annoyance-meter' }
 if ($Spatial) { $arguments += '--dtm-spatial' }
 if ($Orthographic) { $arguments += '--dtm-spatial-orthographic' }
@@ -77,9 +81,10 @@ Write-Host "Save file: $(Join-Path $profileDir "Godot/app_userdata/Don't Touch M
 Write-Host "Command: $Godot --path `"$root`" $($arguments[2..($arguments.Length - 1)] -join ' ')"
 if ($PrintOnly) { return }
 
-foreach ($name in @('APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'DTM_TEST_PROFILE')) {
+foreach ($name in @('APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME')) {
     [Environment]::SetEnvironmentVariable($name, $profileDir, 'Process')
 }
+$env:DTM_TEST_PROFILE = if ($Feature -eq 'player') { $null } else { $profileDir }
 if ($IsMacOS) { $env:HOME = $profileDir }
 # The cache directory can survive a branch change or import-sidecar cleanup.
 Write-Host 'Checking Godot resource imports…'

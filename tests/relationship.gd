@@ -5,15 +5,15 @@ const Phase := Relationship.Phase
 var relation: Node
 
 func run() -> void:
-	if not Hooks.playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
+	var mode := OS.get_cmdline_user_args()[0]
+	if not is_isolated_profile(mode):
 		quit(1)
 		return
 	audio_cleanup.attach(self)
 	store = root.get_node("SaveStore")
 	items = root.get_node("Customization")
-	var mode := OS.get_cmdline_user_args()[0]
 	view = SubViewport.new()
-	view.size = Vector2i(432, 768) if mode == "visit" else Vector2i(1280, 720)
+	view.size = Vector2i(432, 768) if mode in ["visit", "player-visit"] else Vector2i(1280, 720)
 	view.handle_input_locally = true
 	root.add_child(view)
 	actor = Game.instantiate()
@@ -33,8 +33,8 @@ func run() -> void:
 		check(false, "isolated muted relationship game should be active")
 	else:
 		match mode:
-			"visit": await visit()
-			"return": await returning()
+			"visit", "player-visit": await visit()
+			"return", "player-return": await returning()
 			"legacy": legacy()
 			"future": await future()
 	print("Relationship %s: %d failure(s)" % [mode, failures])
@@ -53,9 +53,12 @@ func visit() -> void:
 	await tap(book.m3.skip, true)
 	check(relation.prompt.visible and not relation.comfortable(), "fresh room offers approach without trust")
 	check_tiers()
-	var meter := actor.get_node("SoundHUD/DeveloperAnnoyanceMeter") as ProgressBar
-	check(meter.visible and meter.size.y >= 16.0 and Rect2(Vector2.ZERO, Vector2(view.size)).encloses(meter.get_global_rect()),
-		"meter is readable and within the portrait HUD")
+	var meter := actor.get_node_or_null("SoundHUD/DeveloperAnnoyanceMeter") as ProgressBar
+	if items.player_session:
+		check(meter == null, "the ordinary player cannot see a developer meter")
+	else:
+		check(meter != null and meter.visible and meter.size.y >= 16.0 and Rect2(Vector2.ZERO, Vector2(view.size)).encloses(meter.get_global_rect()),
+			"meter is readable and within the portrait HUD")
 	tick(60)
 	check(relation.facts == Relationship.DEFAULTS, "quiet time adds no relationship fact")
 	await press(KEY_G)

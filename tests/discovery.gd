@@ -22,17 +22,27 @@ func check(condition: bool, caption: String) -> void:
 		failures += 1
 		printerr("FAIL: " + caption)
 
+func is_isolated_profile(mode: String) -> bool:
+	var root_variable := "DTM_PLAYER_PROBE_ROOT" if mode.begins_with("player") else "DTM_TEST_PROFILE"
+	return Hooks.playtest_allowed(OS.is_debug_build(), OS.get_environment(root_variable), OS.get_user_data_dir())
+
 func run() -> void:
-	if not Hooks.playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
+	var mode := OS.get_cmdline_user_args()[0]
+	var ordinary_player := mode.begins_with("player")
+	if not is_isolated_profile(mode):
 		printerr("FAIL: discovery tests need an isolated profile")
 		quit(1)
 		return
 	audio_cleanup.attach(self)
 	store = root.get_node("SaveStore")
 	items = root.get_node("Customization")
-	var mode := OS.get_cmdline_user_args()[0]
 	view = SubViewport.new()
-	view.size = Vector2i(432, 768) if mode == "first" else Vector2i(1280, 720)
+	if ordinary_player:
+		view.size = Vector2i(720, 1280) if mode == "player" else Vector2i(2276, 1280)
+		if not OS.get_environment("DTM_PLAYER_SCREENSHOTS").is_empty():
+			view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	else:
+		view.size = Vector2i(432, 768) if mode == "first" else Vector2i(1280, 720)
 	view.handle_input_locally = true
 	root.add_child(view)
 	actor = Game.instantiate()
@@ -46,7 +56,9 @@ func run() -> void:
 		actor.spatial.wander_rng.seed = 18
 	book = actor.discovery
 	await layout()
-	if mode == "ordinary":
+	if ordinary_player:
+		await player_visit(mode == "player-return")
+	elif mode == "ordinary":
 		check(book == null and actor.spatial == null and not items.is_available("nightcap"), "ordinary play has no developer controls or reward")
 	elif book == null:
 		check(false, "discovery playtest did not enable the handbook")
@@ -63,6 +75,122 @@ func run() -> void:
 				check(not store.can_write("discoveries") and not book.record("sleeping"), "newer discovery section is read-only")
 				check(items.count("nightcap") == 0 and not book.receipts.has("sleeping"), "read-only receipt never grants reward")
 	await audio_cleanup.finish(self, 1 if failures else 0)
+
+func player_visit(returning: bool) -> void:
+	if book == null or book.m3 == null or actor.spatial == null or actor.companion == null or actor.relationship == null:
+		check(false, "the Windows player launch enables the whole room")
+		return
+	var room = actor.get_node("RoomFurniture")
+	check(items.is_available("nightcap"), "the regular player can claim a Nightcap")
+	check(actor.audio_manager.muted and actor.use_adobe_idle and actor.use_adobe_reactions and actor.spatial.perspective,
+		"muted defaults, authored renderer and approved perspective survive ordinary startup")
+	if not returning:
+		check(book.store_open() and items.visible_room().is_empty() and items.wardrobe().is_empty(), "fresh player sees Store and empty room")
+		check(not FileAccess.file_exists(store.save_path), "unanswered introduction does not write starting progress")
+		await capture_player("01-portrait-store")
+		await tap(book.m3.skip, true)
+	check(not book.store_open(), "return to room without reopening the Store")
+	check(items.count("bed-demo") == 1 and items.count("stool-stock-demo") == 1 and items.count("hat-stock-demo") == 0,
+		"one starter of each kind, no prototype hat")
+	for key in [KEY_F, KEY_P, KEY_N]:
+		press_key(key)
+	check(not actor.spatial.diagnostics and not actor.spatial.help.visible and not actor.spatial.overlay.visible,
+		"no diagnostics are visible after F, P, or N")
+	check(actor.spatial.target_id.is_empty() and actor.spatial.perspective and actor.use_adobe_idle,
+		"developer arguments and hotkeys do not change the ordinary room")
+	check(actor.get_node("SoundHUD").get_node_or_null("DeveloperAnnoyanceMeter") == null, "no developer meter")
+	if returning:
+		check(book.receipts.has_all(["humming", "sleeping", "personal-space"]) and room.pieces.size() == 2,
+			"separate landscape launch restores the notes and room")
+		check(items.count("nightcap") == 1 and items.visible().get("head") == "wear-nightcap",
+			"separate landscape launch restores one worn Nightcap")
+		await capture_player("03-landscape-return")
+		await tap(book.handbook, true)
+		await capture_player("04-landscape-handbook")
+		check(book.book.is_visible_in_tree() and book.record("sleeping"), "restored Handbook opens and a second receipt is idempotent")
+		await tap(dock("Room"), true)
+		await tap(room.arrange_button, true)
+		var saved: Dictionary = items.visible_room()
+		var bed = room.pieces.values().filter(func(piece): return piece.record.item == "bed-demo")[0]
+		point_input(bed.position - Vector2(0, 75), true)
+		await tap(room.position_button, true)
+		press_key(KEY_RIGHT)
+		check(room.positioning and room.preview != null, "existing furniture can be repositioned in landscape without dragging")
+		press_key(KEY_ESCAPE)
+		check(room.preview == null and items.visible_room() == saved, "cancel keeps the returning layout")
+		print("PASS: ordinary landscape relaunch, persisted progress and developer isolation")
+		return
+	await tap(book.handbook, true)
+	await tap(book.actions["personal-space"], true)
+	check(wait_for(func(): return book.receipts.has("personal-space"), 240), "ordinary quiet watch earns Personal Space")
+	await tap(book.handbook, true)
+	await tap(book.actions["humming"], true)
+	check(wait_for(func(): return book.receipts.has("humming"), 480), "ordinary visual Humming earns a muted discovery")
+
+	await tap(dock("Room"), true)
+	await tap(room.arrange_button, true)
+	await tap(room.add_buttons["bed-demo"], true)
+	press_key(KEY_ENTER)
+	await layout()
+	check(room.positioning and room.preview != null and room.confirm_button.has_focus(), "keyboard starts and focuses the placement preview")
+	if room.preview == null:
+		return
+	var before: Vector2 = room.preview.position
+	press_key(KEY_DOWN)
+	check(room.preview.position.y > before.y and items.visible_room().is_empty(), "arrow key moves only the preview")
+	point_input(Vector2(8, 520), true)
+	check(not room.candidate_valid and room.preview.modulate.g < 0.5, "blocked tap makes the preview red")
+	press_key(KEY_ENTER)
+	check(items.visible_room().is_empty(), "confirm cannot commit a blocked preview")
+	point_input(Vector2(429, 958), false)
+	check(room.candidate_valid, "pressing the floor positions the bed without a drag")
+	press_key(KEY_ENTER)
+	await layout()
+	check(room.pieces.size() == 1 and actor.successful_poke_streak == 0, "keyboard confirmation saves the bed without poking")
+
+	await tap(room.add_buttons["stool-stock-demo"], true)
+	press_key(KEY_ENTER)
+	await layout()
+	point_input(Vector2(148, 967), true)
+	check(room.candidate_valid, "stool has a clear floor position")
+	await capture_player("02-portrait-arrange")
+	press_key(KEY_ENTER)
+	await layout()
+	check(room.pieces.size() == 2, "the same room retains both placed pieces")
+	await tap(room.arrange_actions.get_child(0), true)
+	while book.notice_time > 0.0:
+		book._process(book.NOTICE_SECONDS + 0.01)
+	check(wait_for(func(): return book.receipts.has("sleeping"), 7800), "ordinary visible sleep earns Sleeping")
+	check(items.count("nightcap") == 1, "Sleeping commits exactly one Nightcap")
+	check(actor.spatial.activity.docked_id() != "", "placed bed supports ordinary mattress sleep")
+	await capture_player("05-portrait-mattress")
+	await tap(dock("Wardrobe"), true)
+	var wardrobe = book.settings.panel.get_node_or_null("WardrobeMenu")
+	if wardrobe != null:
+		await tap(wardrobe.tiles.get("head/nightcap"), true)
+	check(items.visible().get("head") == "wear-nightcap" and store.flush(), "player equips and saves the earned Nightcap")
+	print("PASS: ordinary portrait Store, muted discoveries, accessible Arrange and earned wardrobe")
+
+func dock(title: String) -> Button:
+	for entry in book.settings.extra_entries:
+		if entry[0].text == title:
+			return entry[0]
+	return null
+
+func press_key(key: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
+		view.push_input(event, true)
+
+func capture_player(name: String) -> void:
+	var destination := OS.get_environment("DTM_PLAYER_SCREENSHOTS")
+	if destination.is_empty():
+		return
+	await RenderingServer.frame_post_draw
+	check(view.get_texture().get_image().save_png(destination.path_join(name + ".png")) == OK, "captured " + name)
 
 func layout() -> void:
 	await process_frame

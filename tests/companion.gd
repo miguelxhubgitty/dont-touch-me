@@ -11,15 +11,17 @@ func tick(count: int) -> void:
 		book._process(DT)
 
 func run() -> void:
-	if not Hooks.playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
+	var mode := OS.get_cmdline_user_args()[0]
+	if not is_isolated_profile(mode):
 		quit(1)
 		return
 	audio_cleanup.attach(self)
-	var mode := OS.get_cmdline_user_args()[0]
 	store = root.get_node("SaveStore")
 	items = root.get_node("Customization")
 	view = SubViewport.new()
 	view.size = Vector2i(432, 768) if mode == "duet" else Vector2i(1280, 720)
+	if mode == "player-duet":
+		view.size = Vector2i(720, 1280)
 	view.handle_input_locally = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(view)
@@ -40,6 +42,13 @@ func run() -> void:
 	else:
 		partner.rest.rng.seed = 9
 		match mode:
+			"player-duet":
+				actor.spatial.wander_rng.seed = 18
+				await tap(book.m3.skip, true)
+				await visit()
+			"player-memory":
+				check(not book.store_open() and partner.preferred_tune() == "step-up"
+					and partner.memory.last.get("tune") == "step-up", "ordinary restart keeps the learned tune and shared memory")
 			"duet": await visit()
 			"resume": await resume()
 			"floor": await floor_rest()

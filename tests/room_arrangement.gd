@@ -59,7 +59,7 @@ func run() -> void:
 	view.add_child(actor)
 	actor.set_process(false)
 	await process_frame
-	actor._enable_spatial_playtest()
+	actor._enable_spatial_room(true)
 	var room := actor.get_node("RoomFurniture")
 	room.menu.get_child(0).pressed.emit()
 	check(room.arranging and room.arrange_panel.visible, "Arrange control opens dedicated editor")

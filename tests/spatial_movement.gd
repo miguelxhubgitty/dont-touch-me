@@ -66,7 +66,7 @@ func exercise(customization: Node, dimensions: Vector2i, authored: bool) -> void
 	actor.set_process(false)
 	await process_frame
 	check(actor.spatial == null, "normal debug session has no spatial controls")
-	actor._enable_spatial_playtest()
+	actor._enable_spatial_room(true)
 	var motion: Spatial = actor.spatial
 	var room := actor.get_node("RoomFurniture")
 	check(actor.scale == Vector2.ONE and motion.perspective, "perspective defaults on with original center size")

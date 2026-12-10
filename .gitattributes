@@ -3,6 +3,7 @@
 *.tres text eol=lf
 *.png binary
 tests/assets/customization/prop-bed-demo-placeholder.svg text eol=lf
+assets/customization/player/*.svg text eol=lf
 *.ttf binary
 assets/fonts/OFL-*.txt whitespace=-blank-at-eol
 release/tools/typography-adobe-controller.patch text eol=lf whitespace=-space-before-tab
