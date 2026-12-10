@@ -66,11 +66,11 @@ func run() -> void:
 	tap(viewport, volume.get_global_rect().get_center(), true)
 	await process_frame
 	await process_frame
-	var selector: Button = volume.settings_menu.get_child(1)
+	var selector: Button = volume.settings_menu.get_child(2)
 	tap(viewport, selector.get_global_rect().get_center(), true)
 	await process_frame
 	await process_frame
-	var landscape: Button = volume.orientation_menu.get_child(2)
+	var landscape: Button = volume.orientation_menu.get_child(3)
 	tap(viewport, landscape.get_global_rect().get_center(), true)
 	await process_frame
 	check(volume.requests == [DisplayServer.SCREEN_SENSOR, DisplayServer.SCREEN_LANDSCAPE]
@@ -80,18 +80,18 @@ func run() -> void:
 	game._resize()
 	var safe_area := Rect2(72, 27, 2100, 1217)
 	game.get_node("SoundHUD")._place(safe_area)
-	var portrait: Button = volume.orientation_menu.get_child(1)
+	var portrait: Button = volume.orientation_menu.get_child(2)
 	check(safe_area.encloses(volume.panel.get_global_rect()), "submenu fits the landscape safe area")
 	tap(viewport, portrait.get_global_rect().get_center(), true)
 	await process_frame
 	check(volume.requests.back() == DisplayServer.SCREEN_PORTRAIT, "Portrait requests a fixed orientation")
-	var auto: Button = volume.orientation_menu.get_child(0)
+	var auto: Button = volume.orientation_menu.get_child(1)
 	tap(viewport, auto.get_global_rect().get_center(), true)
 	await process_frame
 	check(volume.requests.back() == DisplayServer.SCREEN_SENSOR, "Auto restores sensor orientation")
 	tap(viewport, portrait.get_global_rect().get_center(), true)
 	await process_frame
-	var back: Button = volume.orientation_menu.get_child(3)
+	var back: Button = volume.orientation_menu.get_node("MenuHeader").get_child(0)
 	tap(viewport, back.get_global_rect().get_center(), true)
 	await process_frame
 	check(volume.settings_menu.visible and not volume.orientation_menu.visible, "Back returns to Settings")

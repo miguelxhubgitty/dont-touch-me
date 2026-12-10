@@ -72,6 +72,12 @@ func tap(button: Button, mouse := false) -> void:
 	if button == null or not button.is_visible_in_tree():
 		check(false, "visible handbook control required")
 		return
+	var parent := button.get_parent()
+	while parent != null and not parent is ScrollContainer:
+		parent = parent.get_parent()
+	if parent is ScrollContainer:
+		parent.ensure_control_visible(button)
+		await layout()
 	var point := button.get_global_transform_with_canvas() * (button.size * 0.5)
 	check(Rect2(Vector2.ZERO, Vector2(view.size)).encloses(button.get_global_rect()), "control inside viewport: " + button.text)
 	point_input(point, mouse)

@@ -1,12 +1,11 @@
 extends VBoxContainer
-## Wardrobe submenu of the Settings panel (plans/customization.md, C3). Stock UI only: built-in
-## controls and each item's own image from asset_map.json as its thumbnail. Calls only
+## Uses each item's own image from asset_map.json as its thumbnail. Calls only
 ## Customization.equip/unequip; knows nothing about files or saving. Rebuilt from Customization
 ## state after every tap, so what is shown pressed is always what is saved.
 
 const AssetCatalog := preload("res://scripts/customization/asset_catalog.gd")
-const TILE := Vector2(90, 90)
-const THUMBNAIL := 72
+const TILE := Vector2(130, 114)
+const THUMBNAIL := 76
 const MAX_HEIGHT := 540.0 # Rows scroll beyond this; the HUD also keeps the panel in the safe area.
 const SLOT_NAMES := {"head": "Head", "face": "Face", "neck": "Neck", "back": "Back"}
 const LOCKED_NEWER := "Outfits can't be changed: this save is from a newer version."
@@ -27,10 +26,11 @@ func setup(customization_node: Node, settings_button) -> void:
 	message.custom_minimum_size.x = 292
 	add_child(message)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
 	content.minimum_size_changed.connect(_resize_scroll)
 	add_child(scroll)
-	visibility_changed.connect(func(): if visible: refresh())
+	visibility_changed.connect(func(): if is_visible_in_tree(): refresh())
 
 func has_items() -> bool:
 	return customization != null and not customization.wardrobe().is_empty()
@@ -65,6 +65,10 @@ func refresh() -> void:
 func _resize_scroll() -> void:
 	scroll.custom_minimum_size.y = minf(content.get_combined_minimum_size().y, MAX_HEIGHT)
 
+func fit_menu(available: float) -> void:
+	var fixed := get_combined_minimum_size().y - scroll.get_combined_minimum_size().y
+	scroll.custom_minimum_size.y = minf(maxf(54.0, available - fixed - 54.0), content.get_combined_minimum_size().y)
+
 func _tile(flow: HFlowContainer, group: ButtonGroup, slot: String, id: String, title: String, icon: Texture2D, worn: bool, locked: bool) -> void:
 	var tile := Button.new()
 	tile.custom_minimum_size = TILE
@@ -75,12 +79,11 @@ func _tile(flow: HFlowContainer, group: ButtonGroup, slot: String, id: String, t
 	tile.text = title
 	tile.tooltip_text = title + (" (worn)" if worn else "")
 	tile.clip_text = true
-	if icon != null:
-		tile.icon = icon
-		tile.expand_icon = true
-		tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		tile.add_theme_constant_override("icon_max_width", THUMBNAIL)
+	tile.icon = icon if icon != null else preload("res://assets/ui/navigation/empty.png")
+	tile.expand_icon = true
+	tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	tile.add_theme_constant_override("icon_max_width", THUMBNAIL)
 	settings.connect_menu_button(tile, choose.bind(slot, id))
 	flow.add_child(tile)
 	tiles[slot + "/" + id] = tile

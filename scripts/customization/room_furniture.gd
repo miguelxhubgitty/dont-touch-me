@@ -97,17 +97,18 @@ func _setup() -> void:
 		return
 	menu.name = "RoomMenu"
 	var label := Label.new()
-	label.text = "Floor Left"
+	label.text = "Furniture"
 	menu.add_child(label)
 	menu.move_child(label, 0)
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice.custom_minimum_size.x = 234
 	remove_child(menu)
-	settings.add_menu("Furniture", menu, func(): return not customization.furniture_options().is_empty())
+	settings.add_menu("Room", menu, func(): return not customization.furniture_options().is_empty())
 	menu.visibility_changed.connect(func(): if menu.is_visible_in_tree(): _refresh_menu())
 	customization.placement_changed.connect(_sync_sprite)
 	if movement != null:
 		_setup_arrange()
+	settings.get_parent().menu_header(menu, "Room")
 	_sync_sprite()
 
 func _layout_changed() -> void:
@@ -337,21 +338,25 @@ func _refresh_menu() -> void:
 	notice.visible = locked
 	notice.text = WardrobeMenu.LOCKED_NEWER if store != null and (store.saving_enabled or store.newer_save) else WardrobeMenu.LOCKED_SAVING
 	var placed: String = customization.visible_placement()
-	_add_tile("", "Empty", placed, locked)
+	var arrangement: Array = customization.visible_room().values()
+	if movement == null:
+		_add_tile("", "Empty", placed.is_empty(), locked)
 	for id in customization.furniture_options():
-		_add_tile(id, customization.display_name(id), placed, locked)
+		var in_use: bool = arrangement.any(func(record): return record.item == id) if movement != null else placed == id
+		_add_tile(id, customization.display_name(id), in_use, locked)
 
-func _add_tile(id: String, title: String, placed: String, locked: bool) -> void:
+func _add_tile(id: String, title: String, in_use: bool, locked: bool) -> void:
 	var button := Button.new()
 	button.text = title
-	button.custom_minimum_size = Vector2(108, 90)
-	button.icon = _asset(id).get("texture")
+	button.custom_minimum_size = Vector2(127, 111)
+	button.icon = _asset(id).get("texture") if not id.is_empty() else preload("res://assets/ui/navigation/empty.png")
 	button.expand_icon = true
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	button.add_theme_constant_override("icon_max_width", 72)
 	button.toggle_mode = true
-	button.set_pressed_no_signal(placed == id)
+	button.set_pressed_no_signal(in_use)
+	button.tooltip_text = title + (" · Placed in the room" if in_use and not id.is_empty() else "")
 	button.disabled = locked
 	settings.connect_menu_button(button, _choose.bind(id))
 	row.add_child(button)
@@ -371,7 +376,7 @@ func _setup_arrange() -> void:
 	var enter := _arrange_button(menu, "Arrange", _enter_arrange)
 	menu.move_child(enter, 0)
 	arrange_panel = PanelContainer.new()
-	arrange_panel.add_theme_stylebox_override("panel", settings.get_parent().readable_panel)
+	arrange_panel.theme = settings.get_parent().skin
 	arrange_actions = HBoxContainer.new()
 	add_actions = HBoxContainer.new()
 	arrange_note = Label.new()
@@ -389,7 +394,7 @@ func _setup_arrange() -> void:
 	get_parent().get_node("SoundHUD").add_child(arrange_panel)
 	arrange_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	arrange_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	arrange_panel.offset_top = 154.0
+	arrange_panel.offset_top = 81.0
 	arrange_panel.hide()
 	settings.panel.visibility_changed.connect(func():
 		if arranging and settings.panel.visible:
@@ -399,7 +404,7 @@ func _arrange_button(container: Control, label: String, action: Callable) -> But
 	var button := Button.new()
 	button.text = label
 	button.add_theme_font_size_override("font_size", 21)
-	button.custom_minimum_size.y = 49.0
+	button.custom_minimum_size.y = 54.0
 	button.focus_mode = Control.FOCUS_NONE
 	container.add_child(button)
 	settings.connect_menu_button(button, action)

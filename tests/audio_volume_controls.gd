@@ -73,15 +73,19 @@ func run() -> void:
 	touch(volume_center, 0, false)
 	await process_frame
 	mouse(button.get_global_rect().get_center(), InputEvent.DEVICE_ID_EMULATION)
-	button.settings_menu.get_child(0).pressed.emit()
+	button.settings_menu.get_child(1).pressed.emit()
 	await process_frame
 	await process_frame
 	passed = passed and button.panel.visible and button.sliders.size() == 5
-	check(button.position == Vector2(20, 20) and button.panel.position == Vector2(0, 88),
-		"desktop uses the original button and panel positions")
+	var hud = button.get_parent()
+	check(button.get_global_rect().intersects(hud.dock.get_global_rect())
+		and button.panel.get_global_rect().end.y < hud.dock.position.y,
+		"desktop Settings sits in the dock with the Audio menu above it")
 	var i := 0
 	for bus in button.BUSES:
 		var slider: HSlider = button.sliders[bus]
+		hud.audio_scroll.ensure_control_visible(slider)
+		await process_frame
 		var bus_index := AudioServer.get_bus_index(bus)
 		passed = passed and slider.value == 100 and AudioServer.get_bus_volume_db(bus_index) == 0
 		var saves: int = button.saves
@@ -103,7 +107,9 @@ func run() -> void:
 		i += 1
 	var first: HSlider = button.sliders["UserSFX"]
 	var second: HSlider = button.sliders["CharacterVoice"]
-	var label := button.volume_menu.get_child(0) as Label
+	hud.audio_scroll.ensure_control_visible(first)
+	await process_frame
+	var label := hud.audio_body.get_child(0) as Label
 	var label_point := label.get_global_rect().get_center()
 	touch(label_point, 9, true)
 	touch(label_point, 9, false)
@@ -126,7 +132,7 @@ func run() -> void:
 	touch(at(first, 0.7), 1, false)
 	mouse(button.get_global_rect().get_center(), 0)
 	check(button.panel.visible, "real mouse still opens the panel")
-	button.settings_menu.get_child(0).pressed.emit()
+	button.settings_menu.get_child(1).pressed.emit()
 	await process_frame
 	await process_frame
 	mouse(at(first, 0.5), 0)
@@ -145,16 +151,18 @@ func run() -> void:
 	first.value = 0
 	check(game.annoyance == before and game.reaction == reaction and game.idle_time == 1.8
 		and audio.trace.is_empty() and audio.click_streak == 0, "HUD input leaves gameplay and cue tracking untouched")
+	button.panel.hide()
 	touch(Vector2(18, 18), 9, true)
 	touch(Vector2(18, 18), 9, false)
 	check(game.annoyance < before and audio.click_streak == 1, "a touch just outside the HUD still reaches gameplay")
-	var hud = button.get_parent()
+	button.pressed.emit()
+	button.settings_menu.get_child(1).pressed.emit()
 	var layout := Rect2(0, 0, 720, 1280)
 	var scaled := Transform2D(0.0, Vector2(1.5, 1.5), 0.0, Vector2(30, 45))
 	var safe := HudSafeArea.to_viewport(layout, Rect2(231, 251, 918, 1686), Vector2(120, 80), scaled)
 	check(safe.is_equal_approx(Rect2(54, 84, 612, 1124)), "safe rectangle converts scaling and both offsets")
 	hud._place(safe)
-	check(button.position.is_equal_approx(Vector2(74, 104)) and safe.encloses(button.panel.get_global_rect()),
+	check(safe.encloses(button.get_global_rect()) and safe.encloses(button.panel.get_global_rect()),
 		"portrait audio panel fits the converted safe rectangle")
 	check(safe.encloses(hud.sound.get_global_rect()), "sound button clears the right and top insets")
 	var wide := Rect2(54, 45, 1124, 585)

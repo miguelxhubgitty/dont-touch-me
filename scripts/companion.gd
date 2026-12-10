@@ -44,9 +44,8 @@ var stop: Button
 var low: Button
 var high: Button
 var skip_reply: Button
-var book_section := VBoxContainer.new()
-var book_scroll := ScrollContainer.new()
-var book_page := VBoxContainer.new()
+var activity_menu := VBoxContainer.new()
+var activities: Button
 var journal := Label.new()
 var mode_button: Button
 var tone := AudioStreamPlayer.new()
@@ -80,7 +79,8 @@ static func validate(data) -> bool:
 
 func _build_panel() -> void:
 	panel.name = "CompanionDuet"
-	panel.add_theme_stylebox_override("panel", settings.get_parent().readable_panel)
+	panel.theme = settings.get_parent().skin
+	panel.draw.connect(_draw_offer_tail)
 	var content := VBoxContainer.new()
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.custom_minimum_size.x = 330.0
@@ -88,8 +88,8 @@ func _build_panel() -> void:
 	content.add_child(caption)
 	content.add_child(notation)
 	notation.alignment = BoxContainer.ALIGNMENT_CENTER
-	active_note_style.bg_color = Color("fff1ce")
-	active_note_style.set_corner_radius_all(4)
+	active_note_style.bg_color = Color("e8cdaa")
+	active_note_style.set_corner_radius_all(9)
 	for i in range(3):
 		var slot := Label.new()
 		slot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -121,58 +121,64 @@ func _build_panel() -> void:
 	hud.add_child(panel)
 
 func _build_book() -> void:
-	book_section.name = "CompanionHandbook"
-	book_section.add_child(journal)
+	activity_menu.name = "ActivitiesMenu"
+	activity_menu.add_child(journal)
 	journal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	journal.custom_minimum_size.x = 300.0
 	var choices := HBoxContainer.new()
 	for id in TUNES:
-		_button(choices, TUNES[id][0], ask.bind(id))
-	book_section.add_child(choices)
-	mode_button = _button(book_section, "", _toggle_timing)
-	book.book.add_child(book_section)
-	book.book.move_child(book_section, book.actions["humming"].get_index() + 1)
-	# Keep Back outside the scrolling content so the longer book fits short windows.
-	var back: Control = book.book.get_child(-1)
-	book_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	book_scroll.follow_focus = true
-	book_scroll.custom_minimum_size.x = 320.0
-	book_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var entries: Array = book.book.get_children()
-	book_scroll.add_child(book_page)
-	book.book.add_child(book_scroll)
-	book.book.move_child(book_scroll, 0)
-	for child in entries:
-		if child != back:
-			child.reparent(book_page, false)
+		_button(choices, TUNES[id][0], ask.bind(id)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	activity_menu.add_child(choices)
+	mode_button = _button(activity_menu, "", _toggle_timing)
+	activities = settings.add_menu("Activities", activity_menu, knows_hum)
+	settings.get_parent().menu_header(activity_menu, "Activities")
 	refresh_book()
 
 func _button(parent: Control, title: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = title
-	button.custom_minimum_size.y = 42
+	button.custom_minimum_size.y = 54
 	settings.connect_menu_button(button, action)
 	parent.add_child(button)
 	return button
 
 func place_panel(safe_rect: Rect2, bottom: float) -> void:
 	panel.reset_size()
-	panel.position = Vector2(safe_rect.get_center().x - panel.size.x / 2.0, bottom - panel.size.y - 8.0)
-	if book.m3 == null:
-		var available: float = maxf(54.0, bottom - safe_rect.position.y - settings.size.y - 64.0)
-		book_scroll.custom_minimum_size.y = minf(available, book_page.get_combined_minimum_size().y)
-		if book.book.is_visible_in_tree():
-			settings.panel.reset_size()
+	var center := Vector2(safe_rect.get_center().x, bottom)
+	if phase == Phase.OFFER:
+		center.x = clampf(actor.body_position.x, safe_rect.position.x + panel.size.x * 0.5 + 18.0,
+			safe_rect.end.x - panel.size.x * 0.5 - 18.0)
+		center.y = clampf(actor.body_position.y - 184.0, safe_rect.position.y + panel.size.y + 90.0, bottom)
+	panel.position = center - Vector2(panel.size.x * 0.5, panel.size.y + 18.0)
+	if duet_active():
+		var body := Rect2(actor.body_position - Vector2(110.0, 165.0), Vector2(220.0, 180.0))
+		if Rect2(panel.position, panel.size).intersects(body):
+			if safe_rect.size.x >= 950.0:
+				panel.position.x = safe_rect.position.x + 18.0 if body.get_center().x > safe_rect.get_center().x \
+					else safe_rect.end.x - panel.size.x - 18.0
+			else:
+				panel.position.y = maxf(safe_rect.position.y + 81.0, body.position.y - panel.size.y - 18.0)
+	panel.queue_redraw()
+
+func _draw_offer_tail() -> void:
+	if phase != Phase.OFFER:
+		return
+	var x := clampf(actor.body_position.x - panel.position.x, 30.0, panel.size.x - 30.0)
+	var y := panel.size.y - 1.0
+	var fill: Color = settings.get_parent().RoomTheme.PAPER
+	panel.draw_colored_polygon(PackedVector2Array([Vector2(x - 11.0, y), Vector2(x + 11.0, y),
+		Vector2(x, y + 12.0)]), fill)
 
 func refresh_book() -> void:
 	if mode_button == null:
 		return
-	book_section.visible = knows_hum()
-	journal.text = "Trade a tune"
+	journal.text = "Trade a tune\nTake turns with the blob. Either of you can stop."
 	if not memory.last.is_empty():
 		journal.text += "\nLast duet: " + TUNES[memory.last.tune][0]
 	if book.m3 == null and preferred_tune() != "":
 		journal.text += "\nOften offers " + TUNES[preferred_tune()][0]
 	mode_button.text = "Duet timing: Untimed" if untimed else "Duet timing: Timed"
+	settings.refresh_customization_entries()
 	settings.get_parent().request_layout()
 
 func _toggle_timing() -> void:
@@ -394,7 +400,7 @@ func _finish() -> void:
 		book.show_notice("This duet couldn't be saved.")
 
 func _refresh_panel() -> void:
-	panel.visible = phase != Phase.ROOM
+	panel.visible = phase != Phase.ROOM and not settings.get_parent().observing
 	if not panel.visible:
 		return
 	offer_row.visible = phase == Phase.OFFER

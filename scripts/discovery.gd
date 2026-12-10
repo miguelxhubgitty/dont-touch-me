@@ -35,6 +35,8 @@ var intro_pending := false
 var discovery_messages: Dictionary = {}
 
 var book := VBoxContainer.new()
+var book_scroll := ScrollContainer.new()
+var book_page := VBoxContainer.new()
 var handbook: Button
 var actions: Dictionary = {}
 var entries: Dictionary = {}
@@ -79,18 +81,32 @@ static func validate(data) -> bool:
 
 func _build_book() -> void:
 	book.name = "DiscoveryHandbook"
-	_label(book, "Handbook").add_theme_font_size_override("font_size", 23)
+	book_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	book_scroll.follow_focus = true
+	book_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	book_scroll.add_child(book_page)
+	book.add_child(book_scroll)
+	book_page.minimum_size_changed.connect(settings.get_parent().request_layout)
 	for id in NOTES:
-		entries[id] = _label(book, "")
-		actions[id] = _button(book, "", _choose.bind(id))
-	reading = _label(book, "Reading the blob\nIf it pulls away or looks bothered, pause and let it settle.")
+		entries[id] = _label(book_page, "")
+		actions[id] = _button(book_page, "", _choose.bind(id))
+	reading = _label(book_page, "Reading the blob\nIf it pulls away or looks bothered, pause and let it settle.")
 	handbook = settings.add_menu("Handbook", book, func(): return true)
+	settings.get_parent().menu_header(book, "Handbook")
 	book.visibility_changed.connect(_book_changed)
 	_refresh_book()
+
+func fit_book(available: float) -> void:
+	var fixed: float = book.get_combined_minimum_size().y - book_scroll.get_combined_minimum_size().y
+	var height := maxf(54.0, available - fixed - 54.0)
+	book_scroll.custom_minimum_size.y = minf(height, 630.0 if m3 != null else book_page.get_combined_minimum_size().y)
 
 func _build_notices() -> void:
 	var hud: Node = settings.get_parent()
 	hud.discovery = self
+	prompt.theme = hud.skin
+	toast.theme = hud.skin
+	toast.add_theme_stylebox_override("panel", hud.RoomTheme.surface(hud.RoomTheme.PAPER, 18, 9))
 	var row := VBoxContainer.new()
 	prompt.add_child(row)
 	_label(row, "What does the blob do when you give it a little room?")
@@ -133,7 +149,7 @@ func _label(parent: Control, caption: String) -> Label:
 func _button(parent: Control, caption: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size.y = 42.0
+	button.custom_minimum_size.y = 54.0
 	settings.connect_menu_button(button, action)
 	parent.add_child(button)
 	return button
@@ -141,7 +157,7 @@ func _button(parent: Control, caption: String, action: Callable) -> Button:
 func position_notices(safe: Rect2) -> void:
 	for panel in [prompt, toast]:
 		panel.reset_size()
-		panel.position = Vector2(safe.get_center().x - panel.size.x * 0.5, safe.position.y + 81.0)
+		panel.position = Vector2(safe.get_center().x - panel.size.x * 0.5, safe.position.y + 18.0)
 	if m3 != null:
 		m3.place_cards(safe)
 
@@ -156,7 +172,7 @@ func _refresh_book() -> void:
 	actions[SPACE].text = "Watch quietly"
 	actions[SPACE].visible = not receipts.has(SPACE)
 	reading.visible = receipts.has(SPACE)
-	handbook.text = "Handbook" if new_notes.is_empty() else "Handbook •"
+	handbook.tooltip_text = "Handbook" if new_notes.is_empty() else "Handbook · New discoveries"
 	if actor.companion != null:
 		actor.companion.refresh_book()
 	settings.get_parent().request_layout()
@@ -181,6 +197,8 @@ func _book_changed() -> void:
 func _panel_changed() -> void:
 	if settings.panel.visible:
 		cancel_observation()
+	if m3 == null:
+		sync_notices()
 
 func room_arranging() -> bool:
 	return actor.spatial != null and actor.spatial.furniture.arranging
@@ -192,11 +210,12 @@ func _arrangement_changed() -> void:
 		sync_notices()
 
 func sync_notices() -> void:
-	prompt.visible = intro_pending and not room_arranging()
-	toast.visible = notice_time > 0.0 and not room_arranging() and (m3 == null or not panel_open())
+	var shown: bool = not settings.get_parent().observing and not room_arranging() and not panel_open()
+	prompt.visible = shown and intro_pending
+	toast.visible = shown and notice_time > 0.0
 	if m3 != null and actor.spatial != null:
 		actor.spatial.help.visible = not store_open() and not m3.hint.visible and not toast.visible \
-			and not panel_open() and not room_arranging()
+			and shown
 
 func blocks_activity_offer() -> bool:
 	return intro_pending or (m3 != null and m3.has_guide_prompt()) \
