@@ -29,16 +29,14 @@ var saw_discoveries := false
 var opening := "Discoveries"
 var opening_entry := ""
 var invoker: Button
-var card_style := StyleBoxFlat.new()
+var card_style: StyleBox
 
 func setup(observer) -> void:
 	discovery = observer
 	settings = observer.settings
 	discovery.actor.intro_alpha = 0.0
-	card_style.bg_color = Color("383632")
-	card_style.set_corner_radius_all(5)
-	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		card_style.set_content_margin(side, 12.0)
+	card_style = settings.get_parent().readable_panel
+	discovery.toast.add_theme_stylebox_override("panel", card_style)
 	expanded = preload("res://scripts/expanded_handbook.gd").new()
 	add_child(expanded)
 	expanded.setup(discovery, self)
@@ -185,17 +183,17 @@ func _show_entry(id: String) -> void:
 	if had_focus:
 		reveal.grab_focus.call_deferred()
 
+func has_guide_prompt() -> bool:
+	return guiding or not revealed.is_empty()
+
 func _sync_hint() -> void:
-	hint.visible = not store_card.visible and not discovery.panel_open() and (guiding or not revealed.is_empty())
-	discovery.toast.visible = not discovery.panel_open() and discovery.notice_time > 0.0
+	hint.visible = not store_card.visible and not discovery.panel_open() and not discovery.room_arranging() and has_guide_prompt()
+	discovery.sync_notices()
 	instruction.visible = guiding
 	watch.visible = guiding
 	watch.text = "Invite a hum" if discovery.receipts.has(discovery.HUMMING) else "Watch for a hum"
 	reveal.visible = not revealed.is_empty()
 	skip_guide.text = "Skip guide" if guiding else "Dismiss"
-	if discovery.actor.spatial != null:
-		var legend: Label = discovery.actor.spatial.help
-		legend.visible = not store_card.visible and not hint.visible and not discovery.panel_open()
 	settings.get_parent().request_layout()
 
 func _open_help() -> void:
@@ -217,14 +215,12 @@ func _open_book(section: String, entry: String, source: Button) -> void:
 		discovery.handbook.pressed.emit()
 
 func book_opened() -> void:
-	settings.panel.add_theme_stylebox_override("panel", card_style)
 	expanded.refresh()
 	expanded.open_section.call_deferred(opening, opening_entry)
 	opening = "Discoveries"
 	opening_entry = ""
 
 func book_closed() -> void:
-	settings.panel.remove_theme_stylebox_override("panel")
 	if not discovery.panel_open():
 		var target: Button = invoker if invoker != null else discovery.handbook
 		target.grab_focus.call_deferred()

@@ -5,6 +5,11 @@ const Companion := preload("res://scripts/companion.gd")
 const Phase := Companion.Phase
 var partner: Node
 
+func tick(count: int) -> void:
+	for i in range(count):
+		super.tick(1)
+		book._process(DT)
+
 func run() -> void:
 	if not Hooks.playtest_allowed(OS.is_debug_build(), OS.get_environment("DTM_TEST_PROFILE"), OS.get_user_data_dir()):
 		quit(1)
@@ -62,6 +67,8 @@ func visit() -> void:
 	check(partner.phase == Phase.ROOM and is_equal_approx(partner.next_offer - partner.room_time, 54.0), "Later dismisses the offer and starts its cooldown")
 	await ask_for_step_up()
 	check(partner.phase == Phase.ROOM and partner.memory == prior, "requested too soon and declined without a memory change")
+	var retry := "Maybe later. Give it a short break, then ask again."
+	check(book.message.text == retry or retry in book.notices, "cooldown refusal tells the player when to retry")
 	for index in range(2):
 		check(wait_for(func(): return partner.room_time >= partner.next_ask and partner._free(), 5500), "blob can eventually accept the player's request")
 		await ask_for_step_up(index == 0)
@@ -91,6 +98,8 @@ func answer_timed() -> void:
 	check(partner.reply[0] == -1, "early press does not count")
 	tick(7)
 	await layout()
+	check(partner.note_slots[0].has_theme_stylebox_override("normal") and partner.low.size.y >= 56.0,
+		"timed reply highlights the active slot and gives the note a larger target")
 	await capture("timed")
 	await tap(partner.low)
 	check(partner.reply[0] == 0 and actor.successful_poke_streak == 0, "one note enters the timed slot without a poke")

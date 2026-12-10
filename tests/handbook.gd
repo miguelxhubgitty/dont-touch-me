@@ -85,6 +85,10 @@ func first_discovery() -> void:
 	check(wait_for(func(): return book.receipts.has(book.HUMMING), 1800), "muted natural Humming registers")
 	await layout()
 	check(onboarding.reveal.is_visible_in_tree() and onboarding.revealed == book.HUMMING, "saved discovery offers a link to its entry")
+	var partner: Node = actor.companion
+	partner.next_offer = partner.room_time
+	check(not partner.try_offer(), "pending discovery prevents a simultaneous invitation")
+	await check_furniture_from_discovery()
 	await tap(onboarding.reveal, true)
 	check(book.book.is_visible_in_tree() and book.entries[book.HUMMING].has_focus(), "discovery link focuses the actual note")
 	await capture("discoveries")
@@ -94,6 +98,25 @@ func first_discovery() -> void:
 	check(actor.successful_poke_streak == 0 and actor.audio_manager.muted, "book navigation and touches do not poke or toggle audio")
 	await press(KEY_ESCAPE)
 	check(not book.panel_open() and book.handbook.has_focus(), "Escape returns focus to the Handbook button")
+	book._process(book.NOTICE_SECONDS)
+	check(wait_for(func(): return partner.phase == partner.Phase.OFFER, 650),
+		"the invitation can appear at a calm opening after the discovery prompt and notice are done")
+
+func check_furniture_from_discovery() -> void:
+	var room: Node = actor.spatial.furniture
+	var button: Button
+	for entry in book.settings.extra_entries:
+		if entry[0].text == "Furniture":
+			button = entry[0]
+	await tap(button, true)
+	var style: StyleBoxFlat = book.settings.panel.get_theme_stylebox("panel")
+	check(style.bg_color.a == 1.0, "furniture menu is opaque")
+	await tap(room.tiles["bed-demo"], true)
+	check(room.arranging and room.pending_item == "bed-demo", "mouse tile enters Arrange and selects its furniture")
+	check(not onboarding.hint.visible and not book.toast.visible and "Start a drag on the floor" in room.arrange_note.text,
+		"Arrange clears the discovery prompt and tells the player where to drag")
+	await tap(room.arrange_actions.get_child(0), true)
+	check(not room.arranging and onboarding.reveal.is_visible_in_tree(), "Done restores the pending discovery link")
 
 func open_help() -> void:
 	await tap(onboarding.help, true)
