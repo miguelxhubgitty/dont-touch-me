@@ -172,6 +172,8 @@ func set_observation(enabled: bool) -> void:
 			discovery.sync_notices()
 	if companion != null:
 		companion._refresh_panel()
+	if discovery != null and discovery.actor.relationship != null:
+		discovery.actor.relationship._room_changed()
 	if enabled:
 		restore.grab_focus.call_deferred()
 	else:
@@ -220,10 +222,6 @@ func _place_dock(safe: Rect2) -> void:
 	var width := cell.x * columns
 	var height := cell.y * rows
 	var bottom := safe.end.y - MARGIN
-	var meter := get_node_or_null("DeveloperAnnoyanceMeter") as Control
-	if meter != null:
-		meter.offset_top = -13.0
-		meter.offset_bottom = -5.0
 	customization_bar.position = Vector2(safe.get_center().x - width / 2, bottom - height - 6.0)
 	customization_bar.size = Vector2(width, height)
 	dock.position = customization_bar.position - Vector2(8, 6)
@@ -253,8 +251,14 @@ func _place(safe: Rect2) -> void:
 	sound.position = Vector2(safe.end.x - MARGIN - sound.size.x, safe.position.y + MARGIN)
 	restore.position = Vector2(safe.end.x - MARGIN - restore.size.x, safe.position.y + MARGIN)
 	_place_dock(safe)
+	var meter := get_node_or_null("DeveloperAnnoyanceMeter")
+	if meter != null:
+		meter.visible = room_controls_visible and not observing and not opened
+		meter.place(safe, dock.position.y)
 	if discovery != null:
 		discovery.position_notices(safe)
+		if discovery.actor.relationship != null:
+			discovery.actor.relationship.place(safe, dock.position.y)
 	if companion != null:
 		companion.place_panel(safe, customization_bar.position.y)
 	if not opened:

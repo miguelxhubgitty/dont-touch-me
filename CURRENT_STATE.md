@@ -15,6 +15,8 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 ## Recent integrations and review queue
 
+- The [relationship milestone](plans/relationship.md) follows the merged #102 interface. The isolated review adds slow approach, persistent comfort, optional petting, and a restored developer annoyance meter. The original reaction pools and temporary annoyance remain. M4 stays paused.
+
 - The [cream-and-charcoal UI redesign](plans/ui-redesign.md) is prepared for draft review on the merged #101 baseline. The six dock destinations, shared theme, illustrated cards, contextual cues and observation mode are presentation work. M4 is paused during this milestone.
 
 - The [M3 playtest](plans/m3-handbook-playtest.md) adds a skippable Blob Store encounter, an optional discovery guide, persistent Help and five sections in the existing Handbook.

@@ -70,6 +70,11 @@ func setup(observer) -> void:
 	_sync_hint()
 	hud.request_layout()
 
+func add_relationship_help() -> void:
+	var page := replay.get_parent() as VBoxContainer
+	var note: Label = discovery._label(page, "Choose Approach gently or press G. Wait for the blob’s cue before moving closer. Give space or press Escape to stop.")
+	page.move_child(note, replay.get_index())
+
 func _build_store(hud: Node) -> void:
 	store_card.name = "BlobStore"
 	store_card.color = settings.get_parent().RoomTheme.CREAM

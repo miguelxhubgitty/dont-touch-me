@@ -216,6 +216,7 @@ func _grounded() -> bool:
 
 func _free() -> bool:
 	return room_visible() and not rest.drowsy() and rest.wake_remaining <= 0.0 and not actor.asleep \
+		and (actor.relationship == null or not actor.relationship.is_interacting()) \
 		and actor.annoyance <= 0.0 and actor.active_idle == actor.SpecialIdle.NONE \
 		and actor.reaction == actor.Reaction.NONE and not actor.jump_returning and _grounded()
 
@@ -246,6 +247,8 @@ func ask(id: String) -> void:
 func _retry_cue() -> String:
 	if actor.asleep or rest.drowsy() or rest.wake_remaining > 0.0:
 		return "Maybe later. Ask when it’s awake and settled."
+	if actor.relationship != null and actor.annoyance > 0.0:
+		return "Maybe later. It wants some room."
 	if room_time < next_ask:
 		return "Maybe later. Give it a short break, then ask again."
 	return "Maybe later. Ask when it’s still and calm."

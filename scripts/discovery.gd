@@ -244,6 +244,10 @@ func _choose(id: String) -> void:
 func request_hum() -> bool:
 	if actor.active_idle == actor.SpecialIdle.HUMMING or hum_requested:
 		return true
+	if actor.relationship != null and receipts.has(HUMMING) \
+		and actor.annoyance > actor.relationship.approach_annoyance_limit:
+		_notice("Maybe later. It wants some room.")
+		return false
 	if not _room_visible() or actor.asleep or actor.sleep_due(actor.idle_time) or _busy():
 		_notice("Maybe later.")
 		return false
@@ -352,6 +356,8 @@ func record(id: String) -> bool:
 	if actor.companion != null:
 		actor.companion.withdraw_offer()
 	_notice(caption)
+	if actor.relationship != null:
+		actor.relationship.cancel()
 	if m3 != null:
 		m3.discovery_saved(id)
 	return true
