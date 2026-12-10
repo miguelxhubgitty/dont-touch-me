@@ -15,7 +15,9 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 ## Recent integrations and review queue
 
-- The [cream-and-charcoal UI redesign](plans/ui-redesign.md) is prepared for draft review on the merged #101 baseline. The six dock destinations, shared theme, illustrated cards, contextual cues and observation mode are presentation work. M4 is paused during this milestone.
+- [PR #103](https://github.com/miguelxhubgitty/dont-touch-me/pull/103) completes the [relationship milestone](plans/relationship.md) for the isolated combined source-run playtest. It adds slow approach, persistent comfort, consensual petting, voluntary welcomes, and a restored developer annoyance meter. The original reaction pools and temporary annoyance remain. M4 is in design review.
+
+- The [cream-and-charcoal UI redesign](plans/ui-redesign.md) landed in [#102](https://github.com/miguelxhubgitty/dont-touch-me/pull/102). It establishes the six dock destinations, shared theme, illustrated cards, contextual cues and observation mode.
 
 - The [M3 playtest](plans/m3-handbook-playtest.md) adds a skippable Blob Store encounter, an optional discovery guide, persistent Help and five sections in the existing Handbook.
 

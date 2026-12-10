@@ -105,7 +105,7 @@ def verify(godot, profiles):
 
     m2 = ("--dtm-playtest=discovery", "--dtm-companion")
     companion = profiles / "companion"
-    run(godot, companion, "duet", *m2, script="companion")
+    run(godot, companion, "duet", *m2, "--dtm-relationship", script="companion")
     save, = companion.rglob("save.json")
     committed = json.loads(save.read_text(encoding="utf-8"))
     older = json.loads(save.read_text(encoding="utf-8"))
@@ -132,6 +132,31 @@ def verify(godot, profiles):
     run(godot, profiles / "handbook-skip", "skipped", flag, "--dtm-handbook", script="handbook")
     run(godot, visit, "uncertain", *m3, script="handbook")
     run(godot, profiles / "handbook-isolation", "isolation", "--dtm-handbook", script="handbook")
+
+    relationship = profiles / "relationship"
+    relationship_flags = (*combined_m3, "--dtm-relationship", "--dtm-annoyance-meter")
+    run(godot, relationship, "visit", *relationship_flags, script="relationship")
+    relationship_save, = relationship.rglob("save.json")
+    previous = json.loads(relationship_save.read_text(encoding="utf-8"))
+    assert previous["sections"]["relationship"]["data"] == {"approached": True, "gave_space": True}
+    run(godot, relationship, "return", *relationship_flags, script="relationship")
+    restored = json.loads(relationship_save.read_text(encoding="utf-8"))
+    assert restored["sections"]["relationship"] == previous["sections"]["relationship"]
+    assert restored["sections"]["customization"] == previous["sections"]["customization"]
+    assert restored["sections"]["discoveries"]["data"] == {**previous["sections"]["discoveries"]["data"], "personal-space": {}}
+    previous = restored
+    previous["sections"]["relationship"]["version"] = 2
+    previous["sections"]["relationship"]["data"] = {"future": "keep"}
+    relationship_save.write_text(json.dumps(previous), encoding="utf-8")
+    run(godot, relationship, "future", *relationship_flags, script="relationship")
+    assert json.loads(relationship_save.read_text(encoding="utf-8")) == previous
+    legacy = profiles / "relationship-legacy"
+    legacy_save = legacy / save.relative_to(companion)
+    legacy_save.parent.mkdir(parents=True)
+    legacy_save.write_text(json.dumps(committed), encoding="utf-8")
+    run(godot, legacy, "legacy", *m3, "--dtm-relationship", script="relationship")
+    assert json.loads(legacy_save.read_text(encoding="utf-8")) == committed
+    run(godot, profiles / "relationship-isolation", "isolation", "--dtm-relationship", script="relationship")
 
 
 if __name__ == "__main__":

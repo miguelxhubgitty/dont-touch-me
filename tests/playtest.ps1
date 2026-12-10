@@ -13,6 +13,7 @@ Wardrobe and Furniture buttons. Add -Spatial to combined mode for the room movem
 Discovery mode starts with no grants. Use -ProfileName to return to the same handbook and wardrobe.
 Companion mode adds the M2 rest cycle, duet and memory. Add -Spatial for the combined room.
 Handbook mode adds the M3 store and guide to the companion playtest.
+Add -Relationship to try slow approach, trust, and petting with the isolated Handbook profile.
 
 .EXAMPLE
 pwsh -File tests/playtest.ps1 -Feature wardrobe
@@ -30,11 +31,13 @@ param(
     [switch]$Orthographic,
     [switch]$Fallback,
     [switch]$Discovery,
+    [switch]$Relationship,
     [ValidateRange(0, 3600)][int]$QuitAfterFrames = 0
 )
 $ErrorActionPreference = 'Stop'
 if ($Spatial -and $Feature -notin @('combined', 'companion', 'handbook')) { throw '-Spatial requires -Feature combined, companion or handbook.' }
 if ($Discovery -and $Feature -ne 'combined') { throw 'Use -Discovery with -Feature combined, or use -Feature discovery.' }
+if ($Relationship -and $Feature -ne 'handbook') { throw '-Relationship requires -Feature handbook.' }
 if (($Perspective -or $Orthographic -or $Fallback) -and -not $Spatial) { throw '-Perspective, -Orthographic and -Fallback require -Spatial.' }
 if ($Perspective -and $Orthographic) { throw 'Choose either -Perspective or -Orthographic.' }
 $root = Split-Path -Parent $PSScriptRoot
@@ -59,13 +62,14 @@ if ($Feature -in @('companion', 'handbook')) {
     $playtestMode = if ($Spatial) { 'combined' } else { 'discovery' }
 }
 $arguments += @('--', "--dtm-playtest=$playtestMode")
-if ($AnnoyanceMeter -or $playtestMode -eq 'combined') { $arguments += '--dtm-annoyance-meter' }
+if ($AnnoyanceMeter -or $Relationship -or $playtestMode -eq 'combined') { $arguments += '--dtm-annoyance-meter' }
 if ($Spatial) { $arguments += '--dtm-spatial' }
 if ($Orthographic) { $arguments += '--dtm-spatial-orthographic' }
 if ($Fallback) { $arguments += '--dtm-spatial-fallback' }
 if ($Discovery -or ($Feature -in @('companion', 'handbook') -and $Spatial)) { $arguments += '--dtm-discovery' }
 if ($Feature -in @('companion', 'handbook')) { $arguments += '--dtm-companion' }
 if ($Feature -eq 'handbook') { $arguments += '--dtm-handbook' }
+if ($Relationship) { $arguments += '--dtm-relationship' }
 
 Write-Host "Checkout: $root"
 Write-Host "Isolated profile: $profileDir"

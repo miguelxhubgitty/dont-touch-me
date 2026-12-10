@@ -98,6 +98,9 @@ func refresh() -> void:
 	preference.text = "You’re still getting to know each other."
 	if not preferred.is_empty():
 		preference.text = "Often offers " + companion.TUNES[preferred][0] + "."
+	if discovery.actor.relationship != null:
+		var note: String = discovery.actor.relationship.handbook_note()
+		preference.text = note if preferred.is_empty() else preference.text + "\n\n" + note
 	memory.text = "Shared moments will appear here."
 	if companion != null and not companion.memory.last.is_empty():
 		memory.text = "Last duet: " + companion.TUNES[companion.memory.last.tune][0]

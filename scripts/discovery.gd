@@ -217,8 +217,11 @@ func sync_notices() -> void:
 		actor.spatial.help.visible = not store_open() and not m3.hint.visible and not toast.visible \
 			and shown
 
+func guide_pending() -> bool:
+	return intro_pending or (m3 != null and m3.has_guide_prompt())
+
 func blocks_activity_offer() -> bool:
-	return intro_pending or (m3 != null and m3.has_guide_prompt()) \
+	return guide_pending() \
 		or (notice_time > 0.0 and discovery_messages.has(message.text)) \
 		or notices.any(func(caption): return discovery_messages.has(caption))
 
@@ -244,6 +247,10 @@ func _choose(id: String) -> void:
 func request_hum() -> bool:
 	if actor.active_idle == actor.SpecialIdle.HUMMING or hum_requested:
 		return true
+	if actor.relationship != null and receipts.has(HUMMING) \
+		and actor.annoyance > actor.relationship.approach_annoyance_limit:
+		_notice("Maybe later. It wants some room.")
+		return false
 	if not _room_visible() or actor.asleep or actor.sleep_due(actor.idle_time) or _busy():
 		_notice("Maybe later.")
 		return false

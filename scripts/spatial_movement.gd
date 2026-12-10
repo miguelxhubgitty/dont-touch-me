@@ -300,6 +300,8 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 				status = "At furniture anchor"
 	elif is_zero_approx(elevation):
 		var can_wander: bool = actor.idle_time < 12.0
+		if actor.relationship != null and actor.relationship.holds_idle():
+			return
 		if actor.companion != null:
 			if actor.companion.holds_idle() or not actor.companion.room_visible():
 				return

@@ -22,11 +22,13 @@ The development game supports each animation in both renderers. The idles use th
 
 [Stage 1](plans/annoyance-stage-1.md) covers poke gains, rejected-touch reductions, and the gameplay streak. [Stage 2](plans/idle-stage-2.md) covers inactivity stages, new idle clips, and exact integration of time-based annoyance decay.
 
+The [relationship milestone](plans/relationship.md) adds shared mouse, touch and keyboard approach controls, lasting comfort based on specific experiences, and optional affectionate contact. The source-run slice is for review. M4 and further gameplay are paused.
+
 ## Deferred ideas
 
 - Recognizable-song interpretations. Stretch and Humming already have their original cues.
 - Further sound polish, ambience and music. The audio buses and volume controls already exist, but future sound content needs separate review. See [PR #20](https://github.com/miguelxhubgitty/dont-touch-me/pull/20) for its independent candidate work.
-- Emotional stages, trust or petting, and auras remain separate designs.
+- Broader emotional continuity, additional gestures and final aura treatment remain separate design work.
 - Interaction statistics, clothing, furniture and customization. Optional cosmetic monetization would require separate owner authorization and store review.
 
 Early plans are preserved in Git and in the [internal journal](docs/INTERNAL_DEVELOPER_JOURNAL.md). This roadmap applies to development. The frozen v0.1.0-alpha stays audio-free.

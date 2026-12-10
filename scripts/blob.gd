@@ -163,6 +163,10 @@ func _ready() -> void:
 			companion.setup(self, discovery, volume_button)
 		if "--dtm-handbook" in OS.get_cmdline_user_args():
 			discovery.enable_m3()
+		if companion != null and "--dtm-relationship" in OS.get_cmdline_user_args():
+			relationship = preload("res://scripts/relationship.gd").new()
+			add_child(relationship)
+			relationship.setup(self, volume_button.get_parent())
 	# On the initial launch only; respected by the saved mute preference.
 	if discovery == null or not discovery.store_open():
 		audio_manager.play_event("user.game_start")
@@ -180,6 +184,8 @@ func _resize() -> void:
 	if size == last_size:
 		return
 	last_size = size
+	if relationship != null:
+		relationship.cancel()
 	if companion != null:
 		companion.interrupt()
 	if discovery != null:
@@ -210,6 +216,8 @@ func set_spatial_ground(point: Vector2) -> void:
 		idle_handoff.position += shift
 
 func _notification(what: int) -> void:
+	if relationship != null and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED]:
+		relationship.cancel()
 	if companion != null and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED]:
 		companion.interrupt()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -253,6 +261,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		discovery.m3.dismiss_guide()
 		get_viewport().set_input_as_handled()
 		return
+	if relationship != null and relationship.handle_key(event):
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouseButton:
 		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_handle_player_touch(event.position)
@@ -286,6 +297,7 @@ func _handle_player_touch(point: Vector2) -> void:
 
 var discovery: Node
 var companion: Node
+var relationship: Node
 
 func _process(delta: float) -> void:
 	_resize()
@@ -346,6 +358,8 @@ func advance(delta: float) -> void:
 		if anchor.x == jump_return_target.x: jump_returning = false
 	if companion != null and companion.advance(delta):
 		_wake_naturally()
+	if relationship != null:
+		relationship.tick(delta)
 	_update_special_idle()
 	blink_timer -= delta
 	blink_remaining = maxf(0.0, blink_remaining - delta)
@@ -461,6 +475,8 @@ func _update_special_idle() -> void:
 		latest = IdleStage.ASLEEP
 	if companion != null and companion.holds_idle():
 		return
+	if relationship != null and relationship.holds_idle():
+		return
 	if active_idle != SpecialIdle.NONE:
 		if idle_time < special_idle_started + float(IDLE_DURATIONS[active_idle]):
 			return
@@ -490,6 +506,8 @@ func _update_special_idle() -> void:
 			asleep = true
 			_schedule_next_idle(latest)
 	if latest == IdleStage.SETTLING or idle_time < next_idle_at:
+		return
+	if relationship != null and relationship.try_welcome():
 		return
 	if companion != null and companion.try_offer():
 		return
@@ -562,6 +580,8 @@ func contains_touch(point: Vector2) -> bool:
 func touch_at(point: Vector2) -> bool:
 	if not contains_touch(point):
 		return false
+	if relationship != null:
+		relationship.cancel()
 	if companion != null:
 		companion.interrupt()
 		if asleep:
@@ -856,6 +876,8 @@ func _update_pose() -> void:
 			body_angle = lerpf(body_angle, idle_handoff.angle, handoff)
 			eye_open = lerpf(eye_open, idle_handoff.eye, handoff)
 			gaze = gaze.lerp(idle_handoff.gaze, handoff)
+		if relationship != null:
+			relationship.apply_expression()
 		return
 	var t := clampf(elapsed / float(DURATIONS[reaction]), 0.0, 1.0)
 	var envelope := sin(PI * t)
