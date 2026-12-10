@@ -194,7 +194,7 @@ func _resize() -> void:
 		return
 	last_size = size
 	if relationship != null:
-		relationship.cancel()
+		relationship.suspend()
 	if companion != null:
 		companion.interrupt()
 	if discovery != null:
@@ -226,7 +226,7 @@ func set_spatial_ground(point: Vector2) -> void:
 
 func _notification(what: int) -> void:
 	if relationship != null and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED]:
-		relationship.cancel()
+		relationship.suspend()
 	if companion != null and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED]:
 		companion.interrupt()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -244,6 +244,9 @@ func _notification(what: int) -> void:
 			audio_manager.set_focused(true)
 
 func _input(event: InputEvent) -> void:
+	if relationship != null and relationship.track_pointer(event):
+		get_viewport().set_input_as_handled()
+		return
 	if companion != null and companion.duet_active() and event is InputEventKey and event.echo and event.is_action("ui_accept"):
 		get_viewport().set_input_as_handled()
 
@@ -271,6 +274,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if relationship != null and relationship.handle_key(event):
+		get_viewport().set_input_as_handled()
+		return
+	if relationship != null and relationship.begin_pointer(event):
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton:
@@ -584,7 +590,7 @@ func _box_hit(point: Vector2) -> BoxHit:
 	return BoxHit.EXPOSED
 
 func _pointer_to_actor(point: Vector2) -> Vector2:
-	return get_global_transform_with_canvas().affine_inverse() * point if spatial != null else point
+	return get_global_transform_with_canvas().affine_inverse() * point if spatial != null or relationship != null else point
 
 func contains_touch(point: Vector2) -> bool:
 	point = _pointer_to_actor(point)
