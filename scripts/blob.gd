@@ -174,7 +174,8 @@ func _ready() -> void:
 			add_child(relationship)
 			relationship.setup(self, volume_button.get_parent())
 		if player and not discovery.store_open():
-			customization.grant_move_in_furniture()
+			customization.grant_move_in_items()
+			companion.recover_duet_reward()
 	# On the initial launch only; respected by the saved mute preference.
 	if discovery == null or not discovery.store_open():
 		audio_manager.play_event("user.game_start")
@@ -445,6 +446,8 @@ func _schedule_next_idle(stage: IdleStage) -> void:
 func _interrupt_special_idle() -> void:
 	if active_idle == SpecialIdle.HUMMING and discovery != null:
 		discovery.hum_ended(false)
+	elif active_idle == SpecialIdle.STRETCH and discovery != null:
+		discovery.stretch_ended(false)
 	if audio_manager != null and IDLE_VOICE_CUES.has(active_idle):
 		audio_manager.fade_event(IDLE_VOICE_CUES[active_idle])
 	active_idle = SpecialIdle.NONE
@@ -494,6 +497,8 @@ func _update_special_idle() -> void:
 		_update_pose() # Sample the terminal pose before the old stage is released.
 		if active_idle == SpecialIdle.HUMMING and discovery != null:
 			discovery.hum_ended(true)
+		elif active_idle == SpecialIdle.STRETCH and discovery != null:
+			discovery.stretch_ended(true)
 		active_idle = SpecialIdle.NONE
 		if latest != IdleStage.ASLEEP or idle_stage == IdleStage.ASLEEP:
 			_schedule_next_idle(latest)
@@ -532,6 +537,8 @@ func _update_special_idle() -> void:
 	special_idle_started = idle_time
 	if choice == SpecialIdle.HUMMING and discovery != null:
 		discovery.hum_started()
+	elif choice == SpecialIdle.STRETCH and discovery != null:
+		discovery.stretch_started()
 	if audio_manager != null and IDLE_VOICE_CUES.has(choice):
 		audio_manager.play_idle_voice(IDLE_VOICE_CUES[choice])
 
@@ -857,13 +864,15 @@ func _update_pose() -> void:
 			gaze = spatial.walk_direction * Vector2(12.0, 6.0)
 			return
 		if spatial != null and spatial.wander == SpatialMovement.Wander.OBSERVE and active_idle == SpecialIdle.NONE:
-			gaze = spatial.walk_direction * Vector2(9.0, 4.5)
+			gaze = spatial.observing_gaze()
 		if not jump_returning:
 			_apply_stage_idle_pose()
 		body_scale = (body_scale + idle_scale_offset) * idle_scale_factor
 		var stretch := _stretch_strength()
 		body_scale = body_scale.lerp(STRETCH_SCALE, stretch)
 		eye_open = minf(eye_open, 1.0 - stretch)
+		if active_idle == SpecialIdle.STRETCH:
+			gaze.y -= 13.5 * stretch
 		var beat := -1.0
 		if active_idle == SpecialIdle.HUMMING:
 			beat = clampf(idle_time - special_idle_started, 0.0, HUMMING_DURATION) / HUMMING_BEAT
@@ -1118,7 +1127,12 @@ func _draw_intro(canvas: CanvasItem) -> void:
 func _draw_ground_shadow(canvas: CanvasItem, extra_height := 0.0, ground_offset := Vector2.ZERO) -> void:
 	var height := maxf(0.0, anchor.y - body_position.y + extra_height)
 	var factor := scale.x if spatial != null else 1.0
-	_ellipse(Vector2(body_position.x, anchor.y + RoomFloor.SHADOW_DROP) + ground_offset, Vector2(111.0 - minf(height * 0.2, 45), 13) * factor, RoomFloor.SHADOW_COLOR, canvas)
+	var center := Vector2(body_position.x, anchor.y + RoomFloor.SHADOW_DROP) + ground_offset
+	var radii := Vector2(111.0 - minf(height * 0.2, 45), 13.0) * factor
+	if spatial != null:
+		RoomFloor.draw_shadow(canvas, center, radii)
+	else:
+		_ellipse(center, radii, RoomFloor.SHADOW_COLOR, canvas)
 
 func _draw() -> void:
 	if font == null:
@@ -1133,6 +1147,10 @@ func _draw() -> void:
 	if spike_extension > 0.0:
 		_draw_puffer_spikes(outline)
 	draw_colored_polygon(outline, INK)
+	if active_idle == SpecialIdle.STRETCH:
+		var edge := outline.duplicate()
+		edge.append(outline[0])
+		draw_polyline(edge, INK, 1.0, true)
 	if not yawn_mouth.is_empty():
 		_draw_yawn_mouth(self)
 	var startled := _startled_active()
@@ -1207,6 +1225,10 @@ func _draw_box(canvas: CanvasItem = null) -> void:
 	var flaps := _box_flaps(pos)
 	canvas.draw_colored_polygon(flaps[0], Color("ddc49f"))
 	canvas.draw_colored_polygon(flaps[1], Color("d5b98e"))
+	for flap in flaps:
+		var edge := flap.duplicate()
+		edge.append(flap[0])
+		canvas.draw_polyline(edge, Color("a58966"), 2.0, true)
 	_text_center("definitely empty", pos + Vector2(-3, -44), 19, Color("826a4c"), canvas)
 	if box_amount > 0.85:
 		for side in [-1.0, 1.0]:

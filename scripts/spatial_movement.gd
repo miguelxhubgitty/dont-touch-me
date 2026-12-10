@@ -13,6 +13,7 @@ const WANDER_SPEED := 153.0
 const LOOKOUTS := [
 	Vector2(0.27, 0.13), Vector2(0.73, 0.18), Vector2(0.42, 0.10),
 	Vector2(0.58, 0.77), Vector2(0.19, 0.65), Vector2(0.81, 0.71),
+	Vector2(0.34, 0.49), Vector2(0.66, 0.48),
 ]
 
 enum Wander { WAIT, WALK, OBSERVE, REST }
@@ -72,6 +73,7 @@ var wander_rng := RandomNumberGenerator.new()
 var wander_time := -1.0
 var wander_target := Vector2.ZERO
 var wander_legs := 0
+var observe_duration := 1.0
 var activity := FurnitureActivity.new()
 var navigation := RoomNavigation.new()
 var route_path := PackedVector2Array()
@@ -308,6 +310,8 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 		var can_wander: bool = actor.idle_time < 12.0
 		if actor.relationship != null and actor.relationship.holds_idle():
 			return
+		if wander != Wander.WALK and actor.discovery != null and actor.discovery.reserves_humming():
+			return
 		if actor.companion != null:
 			if actor.companion.holds_idle() or not actor.companion.room_visible():
 				return
@@ -386,6 +390,7 @@ func _wander_step(ground: Vector2, area: Rect2, can_start: bool, delta: float) -
 			if route_path.is_empty():
 				wander = Wander.OBSERVE
 				wander_time = wander_rng.randf_range(1.35, 2.25)
+				observe_duration = wander_time
 			return next
 		Wander.OBSERVE:
 			wander_time = maxf(0.0, wander_time - delta)
@@ -395,6 +400,12 @@ func _wander_step(ground: Vector2, area: Rect2, can_start: bool, delta: float) -
 				else:
 					wander = Wander.REST
 	return ground
+
+func observing_gaze() -> Vector2:
+	var progress := clampf(1.0 - wander_time / observe_duration, 0.0, 1.0)
+	var sweep := sin(TAU * progress) * sin(PI * progress)
+	var side := -1.0 if walk_direction.x < 0.0 else 1.0
+	return walk_direction * Vector2(7.0, 3.6) + Vector2(13.5 * side * sweep, -4.5 * sin(PI * progress))
 
 func sync_display(actor: Node2D) -> void:
 	displayed_viewport = actor.last_size

@@ -2,6 +2,34 @@
   "version": 1,
   "notes": "Stable item definitions for wearables and furniture. Each item names its own slot and asset_id.",
   "items": {
+    "day-cap": {
+      "name": "Day Cap",
+      "kind": "wearable",
+      "slot": "head",
+      "asset_id": "wear-day-cap",
+      "tags": []
+    },
+    "soft-scarf": {
+      "name": "Soft Scarf",
+      "kind": "wearable",
+      "slot": "neck",
+      "asset_id": "wear-soft-scarf",
+      "tags": []
+    },
+    "side-table": {
+      "name": "Side Table",
+      "kind": "furniture",
+      "slot": "floor_left",
+      "asset_id": "prop-side-table",
+      "tags": []
+    },
+    "woven-mat": {
+      "name": "Woven Mat",
+      "kind": "furniture",
+      "slot": "floor_left",
+      "asset_id": "prop-woven-mat",
+      "tags": []
+    },
     "nightcap": {
       "name": "Nightcap",
       "kind": "wearable",

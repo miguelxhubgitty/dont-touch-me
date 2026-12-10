@@ -17,3 +17,11 @@ static func floor_rect(size: Vector2, geometry: Dictionary) -> Rect2:
 	var back := Vector2(sides[0], rows[0]) * size
 	var front := Vector2(sides[1], rows[1]) * size
 	return Rect2(back, front - back)
+
+static func draw_shadow(canvas: CanvasItem, center: Vector2, radii: Vector2) -> void:
+	canvas.draw_set_transform(center, 0.0, radii)
+	var ink := SHADOW_COLOR
+	for radius: float in [1.17, 1.0, 0.79]:
+		ink.a = 0.036 if radius == 1.17 else 0.05
+		canvas.draw_circle(Vector2.ZERO, radius, ink, true, -1.0, true)
+	canvas.draw_set_transform(Vector2.ZERO)

@@ -2,6 +2,7 @@ extends Node
 ## Handbook presentation over the existing discovery and companion records.
 
 const RoomTheme := preload("res://scripts/room_ui_theme.gd")
+const AssetCatalog := preload("res://scripts/customization/asset_catalog.gd")
 const SECTIONS := ["Discoveries", "Preferences", "Memories"]
 
 var discovery
@@ -33,11 +34,16 @@ func setup(observer, onboarding) -> void:
 		index[title] = jump
 
 	var notes := _section("Discoveries")
-	for id in discovery.NOTES:
+	for id in discovery.visible_notes:
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", RoomTheme.surface(RoomTheme.CREAM, 16, 12))
 		var row := HBoxContainer.new()
-		row.add_child(RoomTheme.illustration(RoomTheme.DISCOVERIES[id]))
+		var illustration: Texture2D = RoomTheme.DISCOVERIES.get(id)
+		if illustration == null:
+			var reward: Dictionary = discovery.customization.catalog.item(discovery.REWARDS.get(id, ""))
+			illustration = AssetCatalog.resolve(reward.get("asset_id", "")).get("texture")
+		if illustration != null:
+			row.add_child(RoomTheme.illustration(illustration))
 		var body := VBoxContainer.new()
 		body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(body)

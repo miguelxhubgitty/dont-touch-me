@@ -727,3 +727,9 @@ The [player playtest](../plans/pre-m4-player.md) starts from the same controller
 The first implementation committed starter furniture during autoload startup. That made the Store mistake a clean profile for a returning visit. Starter ownership now commits after Meet or Skip, or once on entry for a returning profile. Existing counts and placements stay intact. The Sleeping receipt still publishes with its earnable Nightcap in one commit.
 
 Arrange now accepts pointer drags and an explicit Position and Place here flow through the same preview, footprint, occupancy and save checks. Select an existing floor piece to reposition or remove it. The focused Windows capture also exposed dock text clipping and an initial Nightcap gap. The shared dock now sizes labels within their cells and the stock cap has a playtest fit adjustment. Final proportions and visual review remain separate.
+
+## Pre-M4 room and companion content
+
+The [content pass](../plans/pre-m4-content.md) adds a move-in cap and floor mat, plus discovery rewards for the full Stretch and a completed duet with a player reply. The duet's first receipt, inventory grant and memory share one SaveStore promotion. The new fields are additive. A previously saved completed duet is sufficient to recover the first table once. The worn scarf uses the existing deforming Neck anchor. The mat uses the same projection and placement checks as furniture and stays outside the obstacle map.
+
+The first eligible offer after relaunch can name a saved tune or learned preference. It uses the existing offer, refusal and interruption rules. An accepted Humming request can complete before an automatic opening walk. Pending consent, purposeful walking and rest remain governed by the existing scheduler. Eye movement during lookout pauses and Stretch, softer floor shadows and box outlines, and distinct duet tone envelopes make those behaviors easier to read.

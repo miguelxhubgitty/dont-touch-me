@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://main.tscn")
 const Blob := preload("res://scripts/blob.gd")
 const Hooks := preload("res://scripts/customization/customization.gd")
+const IdleFixture := preload("res://tests/idle_fixture.gd")
 const DT := 1.0 / 60.0
 const HUM := Blob.SpecialIdle.HUMMING
 
@@ -90,8 +91,9 @@ func player_visit(returning: bool) -> void:
 		await capture_player("01-portrait-store")
 		await tap(book.m3.skip, true)
 	check(not book.store_open(), "return to room without reopening the Store")
-	check(items.count("bed-demo") == 1 and items.count("stool-stock-demo") == 1 and items.count("hat-stock-demo") == 0,
-		"one starter of each kind, no prototype hat")
+	for id in ["bed-demo", "stool-stock-demo", "day-cap", "woven-mat"]:
+		check(items.count(id) == 1, "exactly one starter: " + id)
+	check(items.count("hat-stock-demo") == 0, "no prototype hat")
 	for key in [KEY_F, KEY_P, KEY_N]:
 		press_key(key)
 	check(not actor.spatial.diagnostics and not actor.spatial.help.visible and not actor.spatial.overlay.visible,
@@ -100,12 +102,15 @@ func player_visit(returning: bool) -> void:
 		"developer arguments and hotkeys do not change the ordinary room")
 	check(actor.get_node("SoundHUD").get_node_or_null("DeveloperAnnoyanceMeter") == null, "no developer meter")
 	if returning:
-		check(book.receipts.has_all(["humming", "sleeping", "personal-space"]) and room.pieces.size() == 2,
+		check(book.receipts.has_all(["humming", "sleeping", "personal-space", book.STRETCH]) and room.pieces.size() == 3,
 			"separate landscape launch restores the notes and room")
-		check(items.count("nightcap") == 1 and items.visible().get("head") == "wear-nightcap",
-			"separate landscape launch restores one worn Nightcap")
+		check(items.count("nightcap") == 1 and items.visible().get("head") == "wear-nightcap"
+			and items.count("soft-scarf") == 1 and items.visible().get("neck") == "wear-soft-scarf",
+			"separate landscape launch restores a worn Nightcap and scarf")
 		await capture_player("03-landscape-return")
 		await tap(book.handbook, true)
+		book.m3.expanded.open_section("Discoveries", book.STRETCH)
+		await layout()
 		await capture_player("04-landscape-handbook")
 		check(book.book.is_visible_in_tree() and book.record("sleeping"), "restored Handbook opens and a second receipt is idempotent")
 		await tap(dock("Room"), true)
@@ -125,8 +130,13 @@ func player_visit(returning: bool) -> void:
 	check(wait_for(func(): return book.receipts.has("personal-space"), 240), "ordinary quiet watch earns Personal Space")
 	await tap(book.handbook, true)
 	await tap(book.actions["humming"], true)
+	actor.spatial.wander_time = 0.08
 	check(wait_for(func(): return book.receipts.has("humming"), 480), "ordinary visual Humming earns a muted discovery")
+	check(not actor.spatial.walking, "a requested hum finishes before an early autonomous walk")
+	check(wait_for(func(): return actor.spatial.wander == actor.spatial.Wander.REST, 660), "autonomous wandering resumes after the requested hum")
+	await earn_stretch()
 
+	var previous_streak: int = actor.successful_poke_streak
 	await tap(dock("Room"), true)
 	await tap(room.arrange_button, true)
 	await tap(room.add_buttons["bed-demo"], true)
@@ -146,7 +156,7 @@ func player_visit(returning: bool) -> void:
 	check(room.candidate_valid, "pressing the floor positions the bed without a drag")
 	press_key(KEY_ENTER)
 	await layout()
-	check(room.pieces.size() == 1 and actor.successful_poke_streak == 0, "keyboard confirmation saves the bed without poking")
+	check(room.pieces.size() == 1 and actor.successful_poke_streak == previous_streak, "keyboard confirmation saves the bed without poking")
 
 	await tap(room.add_buttons["stool-stock-demo"], true)
 	press_key(KEY_ENTER)
@@ -157,6 +167,17 @@ func player_visit(returning: bool) -> void:
 	press_key(KEY_ENTER)
 	await layout()
 	check(room.pieces.size() == 2, "the same room retains both placed pieces")
+	var solid_floor: Array = room.navigation_footprints().duplicate()
+	await tap(room.add_buttons["woven-mat"], true)
+	press_key(KEY_ENTER)
+	await layout()
+	point_input(Vector2(426, 980), true)
+	check(room.candidate_valid, "woven mat can sit under a placed bed")
+	press_key(KEY_ENTER)
+	await layout()
+	var mat: Array = room.pieces.values().filter(func(piece): return piece.record.item == "woven-mat")
+	check(mat.size() == 1 and mat[0].z_index < actor.z_index and room.navigation_footprints() == solid_floor,
+		"woven mat renders behind occupants and leaves navigation unchanged")
 	await tap(room.arrange_actions.get_child(0), true)
 	while book.notice_time > 0.0:
 		book._process(book.NOTICE_SECONDS + 0.01)
@@ -167,9 +188,46 @@ func player_visit(returning: bool) -> void:
 	await tap(dock("Wardrobe"), true)
 	var wardrobe = book.settings.panel.get_node_or_null("WardrobeMenu")
 	if wardrobe != null:
+		await tap(wardrobe.tiles.get("head/day-cap"), true)
+		await tap(wardrobe.tiles.get("neck/soft-scarf"), true)
+		await capture_player("06-portrait-wardrobe")
+		await tap(dock("Wardrobe"), true)
+		check(wait_for(func(): return not actor.asleep, 1400), "ordinary nap ends before the outfit review")
+		while book.notice_time > 0.0:
+			book._process(book.NOTICE_SECONDS + 0.01)
+		await capture_player("07-portrait-day-outfit")
+		actor.use_adobe_idle = false
+		actor.use_adobe_reactions = false
+		tick(1)
+		check(not actor.uses_authored_visual() and actor.attachments.equipped.has_all(["head", "neck"]),
+			"the cap and scarf remain equipped in the procedural renderer")
+		await capture_player("10-portrait-fallback-outfit")
+		actor.use_adobe_idle = true
+		actor.use_adobe_reactions = true
+		tick(1)
+		await tap(dock("Wardrobe"), true)
 		await tap(wardrobe.tiles.get("head/nightcap"), true)
 	check(items.visible().get("head") == "wear-nightcap" and store.flush(), "player equips and saves the earned Nightcap")
 	print("PASS: ordinary portrait Store, muted discoveries, accessible Arrange and earned wardrobe")
+
+func earn_stretch() -> void:
+	# Schedule the real existing idle at an eligible slot, then interrupt it through normal input.
+	check(wait_for(func(): return actor.active_idle == Blob.SpecialIdle.NONE, 280), "idle slot available for Stretch")
+	IdleFixture.arm(actor, Blob.SpecialIdle.STRETCH, actor.idle_time + DT)
+	tick(18)
+	check(actor.active_idle == Blob.SpecialIdle.STRETCH, "scheduled natural Stretch begins")
+	poke()
+	check(not book.receipts.has(book.STRETCH) and items.count("soft-scarf") == 0, "interrupted Stretch has no reward")
+	actor.next_idle_at = INF
+	check(wait_for(func(): return actor.idle_time >= 4.5 and actor.reaction == Blob.Reaction.NONE and actor.active_idle == Blob.SpecialIdle.NONE and not actor.spatial.walking, 480),
+		"the blob settles after the interruption")
+	actor.last_special_idle = Blob.SpecialIdle.NONE
+	IdleFixture.arm(actor, Blob.SpecialIdle.STRETCH, actor.idle_time + DT)
+	tick(48)
+	await capture_player("08-portrait-stretch")
+	check(wait_for(func(): return book.receipts.has(book.STRETCH), 90), "fully observed Stretch earns the note")
+	check(items.count("soft-scarf") == 1 and book.record(book.STRETCH) and items.count("soft-scarf") == 1,
+		"Stretch records exactly one Soft Scarf")
 
 func dock(title: String) -> Button:
 	for entry in book.settings.extra_entries:

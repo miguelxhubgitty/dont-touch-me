@@ -2,6 +2,102 @@
   "version": 1,
   "notes": "Runtime asset catalog (adobe-production two-track contract). Gameplay refers to asset_id only. Placeholders (shippable: false) live under tests/, which every export preset excludes, and the game refuses them outside debug builds. Swap to approved originals by changing an entry and its file only. Each wearable has a fit: slot, mode (rigid follows position and tilt only; deform also follows squash and stretch; default rigid), offset (px), scale and rotation_degrees, applied around its pivot.",
   "assets": {
+    "wear-day-cap": {
+      "active_path": "assets/customization/player/day-cap.svg",
+      "track": "stock",
+      "license_type": "MIT",
+      "shippable": true,
+      "status": "playtest-review",
+      "family": "clothing",
+      "dimensions": [
+        180,
+        108
+      ],
+      "pivot": [
+        105,
+        65
+      ],
+      "sha256": "977562ceffabe6d91a3d56dc3c3b4e3a156e446cdf9af132a4a4611932c21dad",
+      "source_origin": "Microsoft Fluent Emoji Flat Billed cap",
+      "source_url": "https://github.com/microsoft/fluentui-emoji/blob/main/assets/Billed%20cap/Flat/billed_cap_flat.svg",
+      "fit": {
+        "slot": "head",
+        "mode": "rigid",
+        "offset": [
+          0,
+          7
+        ]
+      }
+    },
+    "wear-soft-scarf": {
+      "active_path": "assets/customization/player/soft-scarf.svg",
+      "track": "stock",
+      "license_type": "MIT",
+      "shippable": true,
+      "status": "playtest-review",
+      "family": "clothing",
+      "dimensions": [
+        190,
+        105
+      ],
+      "pivot": [
+        98,
+        54
+      ],
+      "sha256": "6813f318fce81aa54e6a2e0cb5cda3f3224be138334cc44579c422aa28c6f5c7",
+      "source_origin": "Microsoft Fluent Emoji Flat Scarf",
+      "source_url": "https://github.com/microsoft/fluentui-emoji/blob/main/assets/Scarf/Flat/scarf_flat.svg",
+      "fit": {
+        "slot": "neck",
+        "mode": "deform",
+        "scale": [0.91, 0.88],
+        "offset": [0, -11]
+      }
+    },
+    "prop-side-table": {
+      "active_path": "assets/customization/player/side-table.svg",
+      "track": "stock",
+      "license_type": "CC0",
+      "shippable": true,
+      "status": "playtest-review",
+      "family": "furniture",
+      "dimensions": [
+        256,
+        152
+      ],
+      "pivot": [
+        128,
+        121
+      ],
+      "sha256": "ea86770947fc3c9376bbbb3432582382d6feb1bff7b95af496827454b1e1f75e",
+      "source_origin": "Table from Glitch, simplified by anarres, Openclipart",
+      "source_url": "https://openclipart.org/detail/281233/table-from-glitch",
+      "fit": {
+        "slot": "floor_left"
+      }
+    },
+    "prop-woven-mat": {
+      "active_path": "assets/customization/player/woven-mat.svg",
+      "track": "stock",
+      "license_type": "CC0",
+      "shippable": true,
+      "status": "playtest-review",
+      "family": "furniture",
+      "dimensions": [
+        256,
+        102
+      ],
+      "pivot": [
+        128,
+        52
+      ],
+      "sha256": "c51a0561067117f02cd52f7cfdc862d8e3a1cd70ca99e7770cf64d2eeccf1a0f",
+      "source_origin": "Carpet Pattern by rfc1394a, Openclipart",
+      "source_url": "https://openclipart.org/detail/102493/carpet-pattern",
+      "fit": {
+        "slot": "floor_left"
+      }
+    },
     "prop-bed-demo": {
       "active_path": "assets/customization/player/bed.svg",
       "track": "stock",
@@ -11,7 +107,7 @@
       "family": "furniture",
       "dimensions": [256, 150],
       "pivot": [128, 134],
-      "sha256": "7f85171ed223d9492c93de7a0fdf0a39dfc66e601b682608dcf788dc8d148f11",
+      "sha256": "3a3797233d6011267ea134d06ce0a85f5e7917090395ff3347bee85eee262ba9",
       "source_origin": "Microsoft Fluent Emoji Flat Bed",
       "fit": {
         "slot": "floor_left"
@@ -27,7 +123,7 @@
       "family": "furniture",
       "dimensions": [256, 256],
       "pivot": [128, 236],
-      "sha256": "0bff3f1ef66c592ab0f29b4892d435a54cc4bf467cb781005f219598f19c3fd8",
+      "sha256": "386e28a84e6f998e7d7eabaaf9a0a51bc887cdd04f2e1b1011b90ae91956c8ca",
       "source_origin": "Stool by gramzon, Openclipart",
       "fit": {
         "slot": "floor_left"

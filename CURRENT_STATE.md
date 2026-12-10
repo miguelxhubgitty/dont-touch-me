@@ -15,7 +15,8 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 ## Recent integrations and review queue
 
-- The [ordinary Windows playtest candidate](plans/pre-m4-player.md) brings the approved room, discoveries, companion, Store, Handbook and relationship together with normal controls. The candidate includes an unplaced starter bed and stool, one earned Nightcap, and an accessible way to position and confirm furniture without dragging. Stock fit and the final player study remain in review. M4 is paused.
+- [PR #104](https://github.com/miguelxhubgitty/dont-touch-me/pull/104) merged the [ordinary Windows playtest](plans/pre-m4-player.md). It includes the unplaced bed and stool, earned Nightcap, and positioning with mouse, keyboard or touch.
+- The [pre-M4 content candidate](plans/pre-m4-content.md) adds a Day Cap, Woven Mat, two earned items, familiar duet offers and refined room, animation and sound cues. The visual review and owner playtest precede the uncoached study. M4 is paused.
 - [PR #103](https://github.com/miguelxhubgitty/dont-touch-me/pull/103) completes the [relationship milestone](plans/relationship.md) for the isolated combined source-run playtest. It adds slow approach, persistent comfort, consensual petting, voluntary welcomes, and a restored developer annoyance meter. The original reaction pools and temporary annoyance remain.
 
 - The [cream-and-charcoal UI redesign](plans/ui-redesign.md) landed in [#102](https://github.com/miguelxhubgitty/dont-touch-me/pull/102). It establishes the six dock destinations, shared theme, illustrated cards, contextual cues and observation mode.

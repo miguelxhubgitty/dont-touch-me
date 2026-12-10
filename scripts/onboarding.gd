@@ -138,7 +138,7 @@ func leave_store(guide: bool) -> void:
 	if not store_card.visible:
 		return
 	_save_choice(GUIDED if guide else DISMISSED)
-	discovery.customization.grant_move_in_furniture()
+	discovery.customization.grant_move_in_items()
 	store_card.hide()
 	_room_controls(true)
 	discovery.actor.audio_manager.play_event("user.game_start")

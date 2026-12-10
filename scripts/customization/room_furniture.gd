@@ -18,8 +18,7 @@ class GroundShadow extends Node2D:
 	var radii := Vector2.ZERO
 
 	func _draw() -> void:
-		draw_set_transform(Vector2.ZERO, 0.0, radii)
-		draw_circle(Vector2.ZERO, 1.0, RoomFloor.SHADOW_COLOR)
+		RoomFloor.draw_shadow(self, Vector2.ZERO, radii)
 
 class RoomGeometry extends Node2D:
 	var room: Node2D
@@ -33,11 +32,26 @@ class RoomGeometry extends Node2D:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(geometry.wall_color))
 		draw_polygon(PackedVector2Array([floor.position, Vector2(floor.end.x, floor.position.y),
 			floor.end, Vector2(floor.position.x, floor.end.y)]), PackedColorArray([back, back, front, front]))
+		draw_rect(Rect2(floor.position - Vector2(0.0, 9.0), Vector2(floor.size.x, 9.0)),
+			Color(geometry.baseboard_color))
 		draw_line(floor.position, Vector2(floor.end.x, floor.position.y), Color(geometry.seam_color), 2.0)
+		_draw_window(room._window_rect(size), geometry)
 		if room.arranging:
 			if floor.has_area():
 				draw_rect(floor, Color(0.27, 0.50, 0.36, 0.10))
 				draw_rect(floor, Color(0.27, 0.50, 0.36, 0.44), false, 2.0)
+
+	func _draw_window(reserve: Rect2, geometry: Dictionary) -> void:
+		var dimensions := Vector2(minf(171.0, reserve.size.x * 0.88), minf(144.0, reserve.size.y * 0.72))
+		var frame := Rect2(reserve.get_center() - dimensions * 0.5, dimensions)
+		var glass := frame.grow(-9.0)
+		var trim := Color(geometry.window_frame)
+		draw_rect(frame, Color(geometry.baseboard_color))
+		draw_rect(glass, Color(geometry.window_glass))
+		draw_rect(frame, trim, false, 2.0)
+		draw_line(Vector2(glass.get_center().x, glass.position.y), Vector2(glass.get_center().x, glass.end.y), trim, 4.0)
+		draw_line(Vector2(glass.position.x, glass.get_center().y), Vector2(glass.end.x, glass.get_center().y), trim, 4.0)
+		draw_rect(Rect2(frame.position.x - 8.0, frame.end.y, frame.size.x + 16.0, 6.0), trim)
 
 class Piece extends Sprite2D:
 	var key := ""
@@ -69,7 +83,7 @@ var arranging := false
 var arrange_button: Button
 var arrange_panel: PanelContainer
 var arrange_actions: HBoxContainer
-var add_actions: HBoxContainer
+var add_actions: HFlowContainer
 var arrange_note: Label
 var remove_button: Button
 var move_picker: OptionButton
@@ -122,6 +136,7 @@ func _layout_changed() -> void:
 	cancel_drag()
 	_position_pieces()
 	if arranging:
+		_fit_arrange_panel()
 		_refresh_arrange_buttons()
 
 func _position_pieces() -> void:
@@ -146,7 +161,12 @@ func _project_piece(piece: Piece, size: Vector2) -> void:
 	piece.valid = _fits_placement(piece, size)
 	piece.visible = piece.valid or arranging
 	piece.modulate = Color.WHITE if piece.valid else Color(1.0, 0.39, 0.39, 0.62)
-	piece.z_index = -1100 if _wall_piece(piece) else (1 if ground.y >= 0.0 else -1) * clampi(int(layout.render_order), 1, 64)
+	if _wall_piece(piece):
+		piece.z_index = -1100
+	elif _floor_covering(piece):
+		piece.z_index = -1000
+	else:
+		piece.z_index = (1 if ground.y >= 0.0 else -1) * clampi(int(layout.render_order), 1, 64)
 	if piece.shadow != null:
 		piece.shadow.radii = piece.region_rect.size.x * Vector2(layout.shadow_width_fraction, layout.shadow_depth_fraction)
 		piece.shadow.queue_redraw()
@@ -172,6 +192,12 @@ func _art_rect(piece: Piece) -> Rect2:
 
 func _wall_piece(piece: Piece) -> bool:
 	return piece.layout.get("surface", "floor") == "wall"
+
+func _floor_covering(piece: Piece) -> bool:
+	return piece.layout.get("surface") == "floor_covering"
+
+func _solid_floor(piece: Piece) -> bool:
+	return not _wall_piece(piece) and not _floor_covering(piece)
 
 func placement_area(size: Vector2) -> Rect2:
 	return RoomFloor.floor_rect(size, room_layout.room).intersection(_art_safe_area(size))
@@ -212,14 +238,14 @@ func spatial_approach() -> Dictionary:
 func navigation_id() -> String:
 	var ids := PackedStringArray()
 	for piece: Piece in pieces.values():
-		if piece.valid and not _wall_piece(piece):
+		if piece.valid and _solid_floor(piece):
 			ids.append(piece.key + "/" + piece.record.item)
 	return "|".join(ids)
 
 func navigation_footprints() -> Array[Rect2]:
 	var occupied: Array[Rect2] = []
 	for piece: Piece in pieces.values():
-		if piece.valid and not _wall_piece(piece):
+		if piece.valid and _solid_floor(piece):
 			occupied.append(_footprint(piece, get_viewport_rect().size))
 	return occupied
 
@@ -231,7 +257,7 @@ func _footprint(piece: Piece, size: Vector2) -> Rect2:
 func spatial_approaches() -> Array[Dictionary]:
 	var anchors: Array[Dictionary] = []
 	for piece: Piece in pieces.values():
-		if not piece.valid or _wall_piece(piece):
+		if not piece.valid or not _solid_floor(piece):
 			continue
 		var ground := SpatialMovement.ground_from_view(piece.position, get_viewport_rect().size)
 		var configured: Array = piece.layout.get("approaches", [])
@@ -284,13 +310,14 @@ func set_spatial_projection(spatial: SpatialMovement) -> void:
 
 func sync_spatial_display(actor_ground_row: float, occupant_id := "") -> void:
 	var size := get_viewport_rect().size
-	var ordered: Array = pieces.values().filter(func(piece): return not _wall_piece(piece))
+	for piece: Piece in pieces.values():
+		if not _wall_piece(piece) and not is_equal_approx(piece.scale.x, _fit_scale(piece, size) * _piece_depth_scale(piece, size)):
+			_project_piece(piece, size)
+	var ordered: Array = pieces.values().filter(_solid_floor)
 	ordered.sort_custom(func(a: Piece, b: Piece):
 		return a.key < b.key if is_equal_approx(a.position.y, b.position.y) else a.position.y < b.position.y)
 	for index in range(ordered.size()):
 		var piece: Piece = ordered[index]
-		if not is_equal_approx(piece.scale.x, _fit_scale(piece, size) * _piece_depth_scale(piece, size)):
-			_project_piece(piece, size)
 		piece.z_index = 2 * (index + 1) if piece.position.y >= actor_ground_row else 2 * (index - ordered.size() - 1)
 		if piece.key == occupant_id:
 			piece.z_index = -2
@@ -304,7 +331,7 @@ func _sync_sprite() -> void:
 		var piece := _make_piece(key, records[key])
 		if piece == null:
 			continue
-		if not _wall_piece(piece):
+		if _solid_floor(piece):
 			piece.shadow = GroundShadow.new()
 			piece.shadow.z_index = -1
 			piece.add_child(piece.shadow)
@@ -387,7 +414,7 @@ func _setup_arrange() -> void:
 	arrange_panel = PanelContainer.new()
 	arrange_panel.theme = settings.get_parent().skin
 	arrange_actions = HBoxContainer.new()
-	add_actions = HBoxContainer.new()
+	add_actions = HFlowContainer.new()
 	arrange_note = Label.new()
 	arrange_note.add_theme_font_size_override("font_size", 21)
 	arrange_note.custom_minimum_size.x = 320.0
@@ -463,11 +490,15 @@ func _enter_arrange() -> void:
 	pending_item = ""
 	get_parent().intro_alpha = 0.0
 	arrange_note.text = ARRANGE_HINT
+	_fit_arrange_panel()
 	_refresh_arrange_buttons()
 	arrange_panel.show()
 	arrange_actions.get_child(0).grab_focus()
 	arrangement_changed.emit()
 	_position_pieces()
+
+func _fit_arrange_panel() -> void:
+	arrange_note.custom_minimum_size.x = clampf(get_viewport_rect().size.x - 54.0, 270.0, 486.0)
 
 func _finish_arrange() -> void:
 	cancel_drag()
@@ -587,7 +618,7 @@ func _valid_preview() -> bool:
 		var valid := _fits_placement(preview, size, true)
 		var occupied := Rect2() if wall else _footprint(preview, size)
 		for piece: Piece in pieces.values():
-			if piece.key == selected or _wall_piece(piece) != wall:
+			if piece.key == selected or _wall_piece(piece) != wall or _floor_covering(piece) != _floor_covering(preview):
 				continue
 			# Evaluate the saved projection without moving the visible scene.
 			var projected := _make_piece(piece.key, piece.record)
@@ -599,7 +630,7 @@ func _valid_preview() -> bool:
 			_project_piece(preview, live_size)
 			return false
 	_project_piece(preview, live_size)
-	if wall:
+	if not _solid_floor(preview):
 		return true
 	var live := _footprint(preview, live_size).grow(movement.navigation.CLEARANCE + movement.navigation.CONTACT_GAP * 0.5)
 	var floor := movement.ground_point(actor)
@@ -613,7 +644,7 @@ func _valid_preview() -> bool:
 			return false
 		var occupied: Array[Rect2] = [_footprint(preview, live_size)]
 		for piece: Piece in pieces.values():
-			if piece.key != selected and piece.valid and not _wall_piece(piece):
+			if piece.key != selected and piece.valid and _solid_floor(piece):
 				occupied.append(_footprint(piece, live_size))
 		candidate_relocation = movement.navigation.nearest_free(floor, movement.bounds(live_size), occupied)
 		return candidate_relocation.is_finite()

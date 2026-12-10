@@ -24,6 +24,8 @@ var next_ask := 0.0
 var phase_time := 0.0
 var preferred_offer_count := 0
 var next_unlearned_tune := ""
+var returning_tune := ""
+var familiar_offer := false
 var tune := ""
 var duet_id := ""
 var chosen := false
@@ -57,13 +59,17 @@ func setup(blob, handbook, controls) -> void:
 	settings = controls
 	store = get_node("/root/SaveStore")
 	memory = store.register(SECTION, 1, {"last": {}, "choices": []}, validate)
+	if book.customization.player_session and not memory.last.is_empty():
+		returning_tune = preferred_tune()
+		if returning_tune.is_empty():
+			returning_tune = memory.last.tune
 	rest.rng.randomize()
 	rest.restart()
 	next_offer = timing.first_offer_at
 	add_child(tone)
 	tone.bus = "CharacterSFX"
 	tone.volume_db = -12.0
-	sounds = [_note_sound(261.63), _note_sound(329.63)]
+	sounds = [_note_sound(261.63, 0.09), _note_sound(392.0, 0.25)]
 	_build_panel()
 	_build_book()
 	settings.panel.visibility_changed.connect(func():
@@ -191,6 +197,10 @@ func knows_hum() -> bool:
 func preferred_tune() -> String:
 	return memory.choices[0] if memory.choices.size() == 2 and memory.choices[0] == memory.choices[1] else ""
 
+func recover_duet_reward() -> void:
+	if not str(memory.last.get("id", "")).is_empty() and book.can_claim_reward(book.DUET):
+		book.record(book.DUET)
+
 func _other_tune(id: String) -> String:
 	return "step-up" if id == "up-and-back" else "up-and-back"
 
@@ -225,6 +235,12 @@ func try_offer() -> bool:
 		or book.blocks_activity_offer() or not _free():
 		return false
 	tune = _offered_tune()
+	familiar_offer = not returning_tune.is_empty()
+	if familiar_offer:
+		tune = returning_tune
+		returning_tune = ""
+		if preferred_tune().is_empty():
+			next_unlearned_tune = _other_tune(tune)
 	phase = Phase.OFFER
 	phase_time = 0.0
 	_refresh_panel()
@@ -391,14 +407,18 @@ func _finish() -> void:
 		draft.choices.append(tune)
 		if draft.choices.size() > 2:
 			draft.choices.pop_front()
-	if store.commit_sections({SECTION: draft}):
+	var awards_table: bool = book.can_claim_reward(book.DUET)
+	var sections := {SECTION: draft}
+	var saved: bool = book.record(book.DUET, sections) if awards_table else store.commit_sections(sections)
+	if saved:
 		var previous_preference := preferred_tune()
 		memory = draft
 		if preferred_tune() != previous_preference:
 			preferred_offer_count = 0
 			next_unlearned_tune = ""
 		refresh_book()
-		book.show_notice("We traded a tune.")
+		if not awards_table:
+			book.show_notice("We traded a tune.")
 	else:
 		book.show_notice("This duet couldn't be saved.")
 
@@ -415,7 +435,7 @@ func _refresh_panel() -> void:
 	skip_reply.disabled = phase != Phase.REPLY
 	var title: String = TUNES[tune][0]
 	match phase:
-		Phase.OFFER: caption.text = "♫ Trade a tune? · " + title
+		Phase.OFFER: caption.text = "♫ %s again?" % title if familiar_offer else "♫ Trade a tune? · " + title
 		Phase.LISTEN: caption.text = "Listen · " + title
 		Phase.HANDOFF, Phase.REPLY: caption.text = "Your turn"
 		Phase.ACKNOWLEDGE: caption.text = "♪" if reply.any(func(note): return note >= 0) else "Listen again" if round_index < 2 else "All done"
@@ -444,16 +464,18 @@ func _play(note: int) -> void:
 		tone.stream = sounds[note]
 		tone.play()
 
-static func _note_sound(frequency: float) -> AudioStreamWAV:
+static func _note_sound(frequency: float, overtone: float) -> AudioStreamWAV:
 	var stream := AudioStreamWAV.new()
 	stream.mix_rate = 22050
 	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	var frames := roundi(stream.mix_rate * 0.16)
+	var frames := roundi(stream.mix_rate * 0.18)
 	var samples := PackedByteArray()
 	samples.resize(frames * 2)
 	for i in range(frames):
-		var envelope := minf(1.0, i / 110.0) * (1.0 - float(i) / frames)
-		var sample := sin(TAU * frequency * i / stream.mix_rate) * envelope
+		var progress := float(i) / frames
+		var envelope := minf(1.0, i / 150.0) * pow(1.0 - progress, 2.0)
+		var wave := TAU * frequency * i / stream.mix_rate
+		var sample := (sin(wave) + overtone * sin(2.0 * wave) * (1.0 - progress)) * envelope
 		samples.encode_s16(i * 2, roundi(11000.0 * sample))
 	stream.data = samples
 	return stream

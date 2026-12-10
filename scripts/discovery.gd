@@ -6,7 +6,11 @@ const VERSION := 1
 const HUMMING := "humming"
 const SLEEPING := "sleeping"
 const SPACE := "personal-space"
+const STRETCH := "big-stretch"
+const DUET := "tune-together"
 const NIGHTCAP := "nightcap"
+const REWARDS := {SLEEPING: NIGHTCAP, STRETCH: "soft-scarf", DUET: "side-table"}
+const REWARD_MENUS := {SLEEPING: "Wardrobe", STRETCH: "Wardrobe", DUET: "Room"}
 const INTRO_SEEN := "intro_seen"
 const SLEEP_SECONDS := 0.9
 const SPACE_SECONDS := 3.0
@@ -15,6 +19,8 @@ const NOTES := {
 	HUMMING: ["Humming", "While it's awake, watch its eyes and body.", "Three little bobs."],
 	SLEEPING: ["Sleeping", "Stay a while and see what it does when it gets tired.", "It gets there on its own. You earned a Nightcap."],
 	SPACE: ["Personal Space", "Give it a quiet moment while it's awake.", "A little room goes a long way."],
+	STRETCH: ["The Big Stretch", "Watch what it does when it has a quiet moment to itself.", "A long stretch from top to bottom. You earned a Soft Scarf."],
+	DUET: ["A Tune Together", "Trade a tune all the way to the end. Play at least one note on your turn.", "You both played a part. You earned a Side Table."],
 }
 
 var actor
@@ -26,6 +32,8 @@ var new_notes: Dictionary = {}
 var _read_new_notes := false
 var hum_requested := false
 var watching_hum := false
+var requested_hum_playing := false
+var watching_stretch := false
 var watching_space := false
 var quiet_seconds := 0.0
 var sleep_seconds := 0.0
@@ -40,6 +48,7 @@ var book_page := VBoxContainer.new()
 var handbook: Button
 var actions: Dictionary = {}
 var entries: Dictionary = {}
+var visible_notes: Array
 var reading: Label
 var prompt := PanelContainer.new()
 var toast := PanelContainer.new()
@@ -53,6 +62,7 @@ func setup(blob, controls) -> void:
 	store = get_node("/root/SaveStore")
 	customization = get_node("/root/Customization")
 	receipts = store.register(SECTION, VERSION, {}, validate)
+	visible_notes = NOTES.keys().filter(func(id): return id not in [STRETCH, DUET] or customization.player_session)
 	_build_book()
 	_build_notices()
 	settings.panel.visibility_changed.connect(_panel_changed)
@@ -75,7 +85,7 @@ static func validate(data) -> bool:
 	for id in NOTES:
 		if data.has(id):
 			var receipt = data[id]
-			if not receipt is Dictionary or id == SLEEPING and receipt.get("reward") != NIGHTCAP:
+			if not receipt is Dictionary or (REWARDS.has(id) and receipt.get("reward") != REWARDS[id]):
 				return false
 	return true
 
@@ -87,7 +97,7 @@ func _build_book() -> void:
 	book_scroll.add_child(book_page)
 	book.add_child(book_scroll)
 	book_page.minimum_size_changed.connect(settings.get_parent().request_layout)
-	for id in NOTES:
+	for id in visible_notes:
 		entries[id] = _label(book_page, "")
 		actions[id] = _button(book_page, "", _choose.bind(id))
 	reading = _label(book_page, "Reading the blob\nIf it pulls away or looks bothered, pause and let it settle.")
@@ -162,13 +172,15 @@ func position_notices(safe: Rect2) -> void:
 		m3.place_cards(safe)
 
 func _refresh_book() -> void:
-	for id in NOTES:
+	for id in visible_notes:
 		var note: Array = NOTES[id]
 		var title: String = note[0] + (" (new)" if new_notes.has(id) else "")
 		entries[id].text = title + "\n" + note[2 if receipts.has(id) else 1]
 	actions[HUMMING].text = "Invite a hum" if receipts.has(HUMMING) else "Watch for a hum"
-	actions[SLEEPING].text = "View in Wardrobe"
-	actions[SLEEPING].visible = receipts.has(SLEEPING) and customization.count(NIGHTCAP) > 0
+	for id in REWARDS:
+		if actions.has(id):
+			actions[id].text = "View in " + REWARD_MENUS[id]
+			actions[id].visible = receipts.has(id) and customization.count(REWARDS[id]) > 0
 	actions[SPACE].text = "Watch quietly"
 	actions[SPACE].visible = not receipts.has(SPACE)
 	reading.visible = receipts.has(SPACE)
@@ -241,8 +253,8 @@ func _choose(id: String) -> void:
 		SPACE:
 			watching_space = true
 			quiet_seconds = 0.0
-		SLEEPING:
-			open_item_menu("Wardrobe")
+		SLEEPING, STRETCH, DUET:
+			open_item_menu(REWARD_MENUS[id])
 
 func request_hum() -> bool:
 	if actor.active_idle == actor.SpecialIdle.HUMMING or hum_requested:
@@ -274,6 +286,8 @@ func cancel_observation(left_room := false) -> void:
 	if watching_hum and m3 != null:
 		m3.hum_interrupted()
 	watching_hum = false
+	requested_hum_playing = false
+	watching_stretch = false
 	quiet_seconds = 0.0
 	sleep_seconds = 0.0
 	if left_room:
@@ -293,6 +307,8 @@ func room_tapped(accepted: bool) -> void:
 			m3.hum_interrupted()
 		watching_space = true
 		watching_hum = false
+		requested_hum_playing = false
+		watching_stretch = false
 		sleep_seconds = 0.0
 		_decline_request()
 
@@ -300,7 +316,11 @@ func select_hum(eligible: bool) -> bool:
 	if not hum_requested or not eligible or not _room_visible() or _busy():
 		return false
 	hum_requested = false
+	requested_hum_playing = true
 	return true
+
+func reserves_humming() -> bool:
+	return (hum_requested or requested_hum_playing) and _room_visible()
 
 func hum_started() -> void:
 	watching_hum = _room_visible()
@@ -314,6 +334,15 @@ func hum_ended(completed: bool) -> void:
 	elif watching_hum and m3 != null:
 		m3.hum_interrupted()
 	watching_hum = false
+	requested_hum_playing = false
+
+func stretch_started() -> void:
+	watching_stretch = STRETCH in visible_notes and not receipts.has(STRETCH) and _room_visible()
+
+func stretch_ended(completed: bool) -> void:
+	if completed and watching_stretch and _room_visible():
+		record(STRETCH)
+	watching_stretch = false
 
 func advance_observation(delta: float, was_asleep: bool) -> void:
 	if not _room_visible():
@@ -334,23 +363,32 @@ func advance_observation(delta: float, was_asleep: bool) -> void:
 			watching_space = false
 			record(SPACE)
 
-func record(id: String) -> bool:
+func can_claim_reward(id: String) -> bool:
+	return id in visible_notes and not receipts.has(id) and store.can_write(SECTION) \
+		and customization.can_change() and customization.is_available(REWARDS[id])
+
+func record(id: String, related_sections: Dictionary = {}) -> bool:
+	if id not in visible_notes:
+		return false
 	if receipts.has(id):
 		return true
 	var draft := receipts.duplicate(true)
-	draft[id] = {"reward": NIGHTCAP} if id == SLEEPING else {}
+	var reward: String = REWARDS.get(id, "")
+	draft[id] = {} if reward.is_empty() else {"reward": reward}
+	var sections := related_sections.duplicate()
+	sections[SECTION] = draft
 	var saved: bool
-	if id == SLEEPING:
-		saved = customization.commit_reward(NIGHTCAP, SECTION, draft)
+	if not reward.is_empty():
+		saved = customization.commit_reward(reward, sections)
 	else:
-		saved = store.commit_sections({SECTION: draft})
+		saved = store.commit_sections(sections)
 	if not saved:
 		_notice("This discovery couldn't be saved.")
 		return false
 	receipts = draft
 	intro_pending = false
 	prompt.hide()
-	if id == SLEEPING:
+	if not reward.is_empty():
 		customization.announce_reward()
 	new_notes[id] = true
 	_refresh_book()
