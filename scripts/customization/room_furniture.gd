@@ -1,6 +1,8 @@
 extends Node2D
 ## Room decor consumes saved placements independently of the blob and its animation.
 
+signal arrangement_changed
+
 const AssetCatalog := preload("res://scripts/customization/asset_catalog.gd")
 const WardrobeMenu := preload("res://scripts/customization/wardrobe_menu.gd")
 const RoomFloor := preload("res://scripts/room_floor.gd")
@@ -102,7 +104,7 @@ func _setup() -> void:
 	notice.custom_minimum_size.x = 234
 	remove_child(menu)
 	settings.add_menu("Furniture", menu, func(): return not customization.furniture_options().is_empty())
-	menu.visibility_changed.connect(func(): if menu.visible: _refresh_menu())
+	menu.visibility_changed.connect(func(): if menu.is_visible_in_tree(): _refresh_menu())
 	customization.placement_changed.connect(_sync_sprite)
 	if movement != null:
 		_setup_arrange()
@@ -369,10 +371,13 @@ func _setup_arrange() -> void:
 	var enter := _arrange_button(menu, "Arrange", _enter_arrange)
 	menu.move_child(enter, 0)
 	arrange_panel = PanelContainer.new()
+	arrange_panel.add_theme_stylebox_override("panel", settings.get_parent().readable_panel)
 	arrange_actions = HBoxContainer.new()
 	add_actions = HBoxContainer.new()
 	arrange_note = Label.new()
 	arrange_note.add_theme_font_size_override("font_size", 21)
+	arrange_note.custom_minimum_size.x = 320.0
+	arrange_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var content := VBoxContainer.new()
 	arrange_panel.add_child(content)
 	content.add_child(arrange_actions)
@@ -413,15 +418,16 @@ func _refresh_arrange_buttons() -> void:
 func _enter_arrange() -> void:
 	if not customization.can_change():
 		return
-	settings.panel.hide()
 	arranging = true
+	settings.panel.hide()
 	movement.help.hide()
 	selected = ""
 	pending_item = ""
 	get_parent().intro_alpha = 0.0
-	arrange_note.text = "Add an item or drag furniture"
+	arrange_note.text = "Choose an item, or drag furniture on the floor."
 	_refresh_arrange_buttons()
 	arrange_panel.show()
+	arrangement_changed.emit()
 	_position_pieces()
 
 func _finish_arrange() -> void:
@@ -429,13 +435,14 @@ func _finish_arrange() -> void:
 	arranging = false
 	movement.help.show()
 	arrange_panel.hide()
+	arrangement_changed.emit()
 	_position_pieces()
 
 func _select_item(id: String) -> void:
 	cancel_drag()
 	selected = ""
 	pending_item = id
-	arrange_note.text = "Drag into the room to place"
+	arrange_note.text = "%s selected. Start a drag on the floor." % customization.display_name(id)
 	_refresh_arrange_buttons()
 
 func _remove_selected() -> void:
@@ -545,9 +552,9 @@ func _end_drag(point: Vector2, cancelled := false) -> void:
 			else:
 				arrange_note.text = "Placement could not be saved"
 		else:
-			arrange_note.text = "Invalid drop"
+			arrange_note.text = "Invalid drop. Drag to a clear floor spot."
 	else:
-		arrange_note.text = "Add an item or drag furniture"
+		arrange_note.text = "Choose an item, or drag furniture on the floor."
 	cancel_drag()
 	_refresh_arrange_buttons()
 

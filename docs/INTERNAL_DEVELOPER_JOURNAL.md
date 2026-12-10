@@ -699,3 +699,9 @@ The duet uses the existing HUD input path, shared humming motion, and provisiona
 The Store pauses the hidden room until Meet or Skip. The room hint calls the existing Humming request and waits for the actual observation. T02 still commits discoveries and rewards together. A separate first-visit choice in the same save section lets a guided visit resume its hint and lets a skipped visit return to the room. Help opens the Handbook, and replay follows the normal Humming cue while reading the existing profile.
 
 The Handbook keeps its section index and Back control above and below the scrolling content. Its Activities and Preferences read M2, Items reads Customization, and Memories provides an entry point for a future story. See [the combined playtest](../plans/m3-handbook-playtest.md).
+
+## M0–M3 playtest follow-up
+
+The Furniture menu refresh now checks effective tree visibility. A direct tile click can hide its parent and open Arrange while the button is still emitting its signal. The hidden menu leaves those buttons intact until the next visible refresh. Furniture and Arrange reuse the opaque Handbook panel style. Placement help tells the player to select an item and start the drag on the floor.
+
+Arrange temporarily hides discovery cues and restores pending progress feedback on return. Autonomous duet offers wait while a discovery cue is pending. A newly earned discovery can withdraw an open offer before acceptance. Refusals explain when to retry, and the timed duet has larger controls and a higher-contrast reply marker. The changes use the existing timing, consent, save and reward paths.

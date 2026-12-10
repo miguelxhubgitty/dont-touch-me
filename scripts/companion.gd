@@ -35,7 +35,9 @@ var heard_reply := false
 var reply_window_open := false
 var panel := PanelContainer.new()
 var caption := Label.new()
-var notation := Label.new()
+var notation := HBoxContainer.new()
+var note_slots: Array[Label] = []
+var active_note_style := StyleBoxFlat.new()
 var offer_row := HBoxContainer.new()
 var reply_row := HBoxContainer.new()
 var stop: Button
@@ -78,12 +80,24 @@ static func validate(data) -> bool:
 
 func _build_panel() -> void:
 	panel.name = "CompanionDuet"
+	panel.add_theme_stylebox_override("panel", settings.get_parent().readable_panel)
 	var content := VBoxContainer.new()
-	for label in [caption, notation]:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.custom_minimum_size.x = 330.0
-		label.add_theme_font_size_override("font_size", 21)
-		content.add_child(label)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.custom_minimum_size.x = 330.0
+	caption.add_theme_font_size_override("font_size", 24)
+	content.add_child(caption)
+	content.add_child(notation)
+	notation.alignment = BoxContainer.ALIGNMENT_CENTER
+	active_note_style.bg_color = Color("fff1ce")
+	active_note_style.set_corner_radius_all(4)
+	for i in range(3):
+		var slot := Label.new()
+		slot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		slot.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		slot.custom_minimum_size = Vector2(95, 37)
+		slot.add_theme_font_size_override("font_size", 25)
+		notation.add_child(slot)
+		note_slots.append(slot)
 	panel.add_child(content)
 	for row in [offer_row, reply_row]:
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -94,6 +108,10 @@ func _build_panel() -> void:
 	high = _button(reply_row, NOTES[1], play_note.bind(1))
 	skip_reply = _button(reply_row, "Pass", _pass_reply)
 	stop = _button(content, "Stop", interrupt)
+	for button in [low, high, skip_reply]:
+		button.custom_minimum_size = Vector2(99, 56)
+		button.add_theme_font_size_override("font_size", 21)
+	stop.custom_minimum_size.y = 48
 	panel.gui_input.connect(func(event):
 		if event is InputEventScreenTouch or event is InputEventScreenDrag:
 			panel.accept_event())
@@ -196,7 +214,8 @@ func _free() -> bool:
 		and actor.reaction == actor.Reaction.NONE and not actor.jump_returning and _grounded()
 
 func try_offer() -> bool:
-	if phase != Phase.ROOM or room_time < next_offer or not knows_hum() or book.hum_requested or not _free():
+	if phase != Phase.ROOM or room_time < next_offer or not knows_hum() or book.hum_requested \
+		or book.blocks_activity_offer() or not _free():
 		return false
 	tune = _offered_tune()
 	phase = Phase.OFFER
@@ -213,10 +232,21 @@ func accept() -> void:
 func ask(id: String) -> void:
 	book.dismiss_book()
 	if phase != Phase.ROOM or room_time < next_ask or not knows_hum() or book.hum_requested or not _free():
-		book.show_notice("Maybe later.")
+		book.show_notice(_retry_cue())
 		return
 	tune = id
 	_start(true)
+
+func _retry_cue() -> String:
+	if actor.asleep or rest.drowsy() or rest.wake_remaining > 0.0:
+		return "Maybe later. Ask when it’s awake and settled."
+	if room_time < next_ask:
+		return "Maybe later. Give it a short break, then ask again."
+	return "Maybe later. Ask when it’s still and calm."
+
+func withdraw_offer() -> void:
+	if phase == Phase.OFFER:
+		interrupt()
 
 func _start(explicit: bool) -> void:
 	duet_id = Crypto.new().generate_random_bytes(12).hex_encode()
@@ -381,7 +411,6 @@ func _refresh_panel() -> void:
 		Phase.HANDOFF, Phase.REPLY: caption.text = "Your turn"
 		Phase.ACKNOWLEDGE: caption.text = "♪" if reply.any(func(note): return note >= 0) else "Listen again" if round_index < 2 else "All done"
 	notation.visible = duet_active()
-	var marks := PackedStringArray()
 	for i in range(3):
 		var expected: int = TUNES[tune][1][i]
 		var mark := "·"
@@ -390,8 +419,15 @@ func _refresh_panel() -> void:
 		if reply[i] >= 0:
 			mark += " ✓" if reply[i] == expected else " / " + GLYPHS[reply[i]]
 		var cursor := reply.find(-1) if untimed else call_slot
-		marks.append("[" + mark + "]" if phase == Phase.REPLY and i == cursor and (untimed or reply_window_open) else mark)
-	notation.text = "   ".join(marks)
+		var slot := note_slots[i]
+		var active := phase == Phase.REPLY and i == cursor and (untimed or reply_window_open)
+		slot.text = "[" + mark + "]" if active else mark
+		if active:
+			slot.add_theme_stylebox_override("normal", active_note_style)
+			slot.add_theme_color_override("font_color", Color("25231e"))
+		else:
+			slot.remove_theme_stylebox_override("normal")
+			slot.remove_theme_color_override("font_color")
 	settings.get_parent().request_layout()
 
 func _play(note: int) -> void:

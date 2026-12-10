@@ -31,6 +31,8 @@ var quiet_seconds := 0.0
 var sleep_seconds := 0.0
 var focused := true
 var m3: Node
+var intro_pending := false
+var discovery_messages: Dictionary = {}
 
 var book := VBoxContainer.new()
 var handbook: Button
@@ -52,8 +54,11 @@ func setup(blob, controls) -> void:
 	_build_book()
 	_build_notices()
 	settings.panel.visibility_changed.connect(_panel_changed)
+	if actor.spatial != null:
+		actor.spatial.furniture.arrangement_changed.connect(_arrangement_changed)
 
 func enable_m3() -> void:
+	intro_pending = false
 	prompt.hide()
 	m3 = preload("res://scripts/onboarding.gd").new()
 	add_child(m3)
@@ -97,7 +102,8 @@ func _build_notices() -> void:
 		if event is InputEventScreenTouch or event is InputEventScreenDrag:
 			prompt.accept_event())
 	hud.add_child(prompt)
-	prompt.visible = receipts.is_empty()
+	intro_pending = receipts.is_empty()
+	prompt.visible = intro_pending
 	message = _label(toast, "")
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -107,8 +113,9 @@ func _build_notices() -> void:
 	hud.request_layout()
 
 func _dismiss_prompt() -> void:
-	if not prompt.visible:
+	if not intro_pending:
 		return
+	intro_pending = false
 	prompt.hide()
 	var draft := receipts.duplicate(true)
 	draft[INTRO_SEEN] = true
@@ -174,6 +181,27 @@ func _book_changed() -> void:
 func _panel_changed() -> void:
 	if settings.panel.visible:
 		cancel_observation()
+
+func room_arranging() -> bool:
+	return actor.spatial != null and actor.spatial.furniture.arranging
+
+func _arrangement_changed() -> void:
+	if m3 != null:
+		m3._sync_hint()
+	else:
+		sync_notices()
+
+func sync_notices() -> void:
+	prompt.visible = intro_pending and not room_arranging()
+	toast.visible = notice_time > 0.0 and not room_arranging() and (m3 == null or not panel_open())
+	if m3 != null and actor.spatial != null:
+		actor.spatial.help.visible = not store_open() and not m3.hint.visible and not toast.visible \
+			and not panel_open() and not room_arranging()
+
+func blocks_activity_offer() -> bool:
+	return intro_pending or (m3 != null and m3.has_guide_prompt()) \
+		or (notice_time > 0.0 and discovery_messages.has(message.text)) \
+		or notices.any(func(caption): return discovery_messages.has(caption))
 
 func panel_open() -> bool:
 	return settings.panel.visible
@@ -294,12 +322,17 @@ func record(id: String) -> bool:
 		_notice("This discovery couldn't be saved.")
 		return false
 	receipts = draft
+	intro_pending = false
 	prompt.hide()
 	if id == SLEEPING:
 		customization.announce_reward()
 	new_notes[id] = true
 	_refresh_book()
-	_notice(NOTES[id][0] + ". " + NOTES[id][2])
+	var caption: String = NOTES[id][0] + ". " + NOTES[id][2]
+	discovery_messages[caption] = true
+	if actor.companion != null:
+		actor.companion.withdraw_offer()
+	_notice(caption)
 	if m3 != null:
 		m3.discovery_saved(id)
 	return true
@@ -318,12 +351,13 @@ func _show_next_notice() -> void:
 		return
 	message.text = notices.pop_front()
 	notice_time = NOTICE_SECONDS
-	toast.show()
+	sync_notices()
 	settings.get_parent().request_layout()
 
 func _process(delta: float) -> void:
 	if notice_time > 0.0:
 		notice_time -= delta
 		if notice_time <= 0.0:
-			toast.hide()
+			sync_notices()
+			settings.get_parent().request_layout()
 			_show_next_notice()

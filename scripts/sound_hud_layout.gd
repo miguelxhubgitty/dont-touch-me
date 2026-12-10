@@ -10,6 +10,15 @@ const MIN_DESKTOP_HEIGHT := 540
 var customization_bar := HBoxContainer.new()
 var discovery: Node
 var companion: Node
+var readable_panel := _readable_panel_style()
+
+static func _readable_panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("383632")
+	style.set_corner_radius_all(5)
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		style.set_content_margin(side, 12.0)
+	return style
 
 func _ready() -> void:
 	customization_bar.name = "CustomizationBar"
@@ -43,6 +52,15 @@ func _refresh() -> void:
 	_place(HudSafeArea.from_window(get_viewport(), get_window()) if _uses_safe_area() else viewport)
 
 func _place(safe_rect: Rect2) -> void:
+	var panel: PanelContainer = volume.panel
+	var room_menu := panel.get_node_or_null("RoomMenu") as Control
+	var expanded_book: bool = discovery != null and discovery.m3 != null and discovery.book.is_visible_in_tree()
+	var readable := expanded_book or (room_menu != null and room_menu.is_visible_in_tree())
+	var using_readable := panel.get_theme_stylebox("panel") == readable_panel
+	if readable and not using_readable:
+		panel.add_theme_stylebox_override("panel", readable_panel)
+	elif using_readable and not readable:
+		panel.remove_theme_stylebox_override("panel")
 	if discovery != null:
 		discovery.position_notices(safe_rect)
 	var top := safe_rect.position.y + MARGIN
@@ -58,14 +76,13 @@ func _place(safe_rect: Rect2) -> void:
 		companion.place_panel(safe_rect, customization_bar.position.y)
 	if discovery != null and discovery.m3 != null:
 		discovery.m3.expanded.place(safe_rect, customization_bar.position.y)
-	var panel: PanelContainer = volume.panel
 	if not panel.visible:
 		return
 	var panel_size := panel.size.max(panel.get_combined_minimum_size())
 	var anchor: Button = volume.panel_anchor
 	var anchor_rect := anchor.get_global_rect()
 	var preferred_left := anchor_rect.position.x if anchor == volume else anchor_rect.get_center().x - panel_size.x * 0.5
-	if discovery != null and discovery.m3 != null and discovery.book.is_visible_in_tree():
+	if expanded_book:
 		preferred_left = safe_rect.get_center().x - panel_size.x * 0.5
 	var left := clampf(preferred_left, safe_rect.position.x,
 		maxf(safe_rect.position.x, safe_rect.end.x - panel_size.x))

@@ -4,7 +4,7 @@ The owner approved the three room rearrangement phases. Use the isolated combine
 
 ## Playtest
 
-Run `pwsh -File tests/playtest.ps1 -Feature combined -Spatial -Orientation portrait` from the checkout. Use `landscape` for the other orientation. Open **Furniture → Arrange**. Choose **+ Test bed** or **+ Stock stool**, then drag into the room and release over a valid area. Drag an existing item to move it, or select it and choose **Remove selected**. **Done** resumes the game. Escape cancels a pending placement or closes Arrange. A window resize cancels the current drag and reprojects the saved layout.
+Run `pwsh -File tests/playtest.ps1 -Feature combined -Spatial -Orientation portrait` from the checkout. Use `landscape` for the other orientation. Open **Furniture → Arrange** and choose **+ Test bed** or **+ Stock stool**. A furniture tile in the main menu also opens Arrange. With an item selected, start the drag on the floor and release over a valid area. Drag an existing piece to move it, or select it and choose **Remove selected**. **Done** resumes the game. Escape cancels a pending placement or closes Arrange. A window resize cancels the current drag and reprojects the saved layout.
 
 The translucent preview turns green for a valid drop and red for a blocked one. Arrange pauses gameplay input and the movement clock, so mouse or touch editing cannot poke the blob. An invalid drop or refused save keeps the committed layout. WASD, Q/E, F, P, and N are still available after leaving Arrange in the isolated developer playtest.
 
