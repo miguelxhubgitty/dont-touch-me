@@ -157,6 +157,10 @@ func _ready() -> void:
 		discovery = preload("res://scripts/discovery.gd").new()
 		add_child(discovery)
 		discovery.setup(self, volume_button)
+		if "--dtm-companion" in OS.get_cmdline_user_args():
+			companion = preload("res://scripts/companion.gd").new()
+			add_child(companion)
+			companion.setup(self, discovery, volume_button)
 	# On the initial launch only; respected by the saved mute preference.
 	audio_manager.play_event("user.game_start")
 
@@ -173,6 +177,8 @@ func _resize() -> void:
 	if size == last_size:
 		return
 	last_size = size
+	if companion != null:
+		companion.interrupt()
 	if discovery != null:
 		discovery.cancel_observation()
 	if audio_manager != null:
@@ -201,6 +207,8 @@ func set_spatial_ground(point: Vector2) -> void:
 		idle_handoff.position += shift
 
 func _notification(what: int) -> void:
+	if companion != null and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED]:
+		companion.interrupt()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if discovery != null:
 			discovery.focused = false
@@ -215,6 +223,10 @@ func _notification(what: int) -> void:
 		if audio_manager != null:
 			audio_manager.set_focused(true)
 
+func _input(event: InputEvent) -> void:
+	if companion != null and companion.duet_active() and event is InputEventKey and event.echo and event.is_action("ui_accept"):
+		get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if spatial != null and spatial.furniture.arranging:
 		spatial.furniture.arrange_input(event)
@@ -223,6 +235,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if discovery != null and discovery.panel_open():
 		if event.is_action_pressed("ui_cancel"):
 			discovery.dismiss_book()
+		get_viewport().set_input_as_handled()
+		return
+	if companion != null and companion.holds_idle() and event.is_action_pressed("ui_cancel"):
+		companion.interrupt()
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton:
@@ -257,10 +273,13 @@ func _handle_player_touch(point: Vector2) -> void:
 		audio_manager.play_event("user.tap_miss", audio_manager.click_attenuation_db())
 
 var discovery: Node
+var companion: Node
 
 func _process(delta: float) -> void:
 	_resize()
 	if spatial != null and spatial.furniture.arranging:
+		if companion != null:
+			companion.interrupt()
 		if discovery != null:
 			discovery.cancel_observation(true)
 		if spatial.activity.startled:
@@ -309,6 +328,8 @@ func advance(delta: float) -> void:
 		anchor.x = move_toward(anchor.x,jump_return_target.x,JUMP_RETURN_SPEED*return_delta)
 		destination = anchor
 		if anchor.x == jump_return_target.x: jump_returning = false
+	if companion != null and companion.advance(delta):
+		_wake_naturally()
 	_update_special_idle()
 	blink_timer -= delta
 	blink_remaining = maxf(0.0, blink_remaining - delta)
@@ -333,6 +354,8 @@ func _decay_at(time: float) -> float:
 	return 0.45 * after_grace * after_grace
 
 func wake_from_furniture_edit() -> void:
+	if companion != null:
+		companion.rest.restart(true)
 	asleep = false
 	idle_time = 0.0
 	blink_remaining = 0.0
@@ -343,8 +366,25 @@ func wake_from_furniture_edit() -> void:
 	_update_pose()
 	queue_redraw()
 
+func _wake_naturally() -> void:
+	asleep = false
+	blink_remaining = 0.0
+	_reset_special_idle()
+	next_idle_at = idle_time + companion.timing.wake_seconds
+	if spatial != null:
+		spatial.finish_nap()
+
+func sleep_due(quiet_seconds: float) -> bool:
+	if companion == null:
+		return quiet_seconds >= SLEEP_AFTER
+	return companion.rest.sleep_due(quiet_seconds) and companion.room_visible() and not companion.duet_active()
+
 func _stage_for(time: float) -> IdleStage:
-	if time >= SLEEP_AFTER: return IdleStage.ASLEEP
+	if sleep_due(time): return IdleStage.ASLEEP
+	if companion != null:
+		if companion.rest.drowsy():
+			return IdleStage.FALLING_ASLEEP if companion.rest.awake_seconds <= -companion.timing.drowsy_seconds * 0.5 else IdleStage.SLEEPY
+		return IdleStage.AWAKE if time >= 3.0 else IdleStage.SETTLING
 	if time >= 12.0: return IdleStage.FALLING_ASLEEP
 	if time >= 9.0: return IdleStage.SLEEPY
 	if time >= 3.0: return IdleStage.AWAKE
@@ -394,7 +434,7 @@ func _update_special_idle() -> void:
 			_interrupt_special_idle()
 		return
 	var latest := _stage_for(idle_time)
-	if spatial != null and spatial.walking and latest != IdleStage.ASLEEP and not asleep:
+	if spatial != null and spatial.walking and (companion != null or latest != IdleStage.ASLEEP) and not asleep:
 		if active_idle != SpecialIdle.NONE:
 			_interrupt_special_idle()
 		idle_handoff.clear()
@@ -403,6 +443,8 @@ func _update_special_idle() -> void:
 	# A fixture or caller can restore an already sleeping pose.
 	if asleep:
 		latest = IdleStage.ASLEEP
+	if companion != null and companion.holds_idle():
+		return
 	if active_idle != SpecialIdle.NONE:
 		if idle_time < special_idle_started + float(IDLE_DURATIONS[active_idle]):
 			return
@@ -414,8 +456,11 @@ func _update_special_idle() -> void:
 			_schedule_next_idle(latest)
 	elif latest != idle_stage and latest != IdleStage.AWAKE:
 		_update_pose() # Sample the outgoing base pose with current head/body transforms.
-	if latest == IdleStage.ASLEEP and not asleep and spatial != null and spatial.activity.defer_sleep(self, spatial):
-		return
+	if latest == IdleStage.ASLEEP and not asleep and spatial != null:
+		if companion != null and spatial.elevation > 0.0:
+			return
+		if spatial.activity.defer_sleep(self, spatial):
+			return
 	if latest != idle_stage:
 		# Settling and awake share the same resting pose and breathing phase.
 		if latest != IdleStage.AWAKE:
@@ -429,6 +474,8 @@ func _update_special_idle() -> void:
 			asleep = true
 			_schedule_next_idle(latest)
 	if latest == IdleStage.SETTLING or idle_time < next_idle_at:
+		return
+	if companion != null and companion.try_offer():
 		return
 	var choice := SpecialIdle.HUMMING if discovery != null and discovery.select_hum(IDLE_WEIGHTS[latest][SpecialIdle.HUMMING] > 0) \
 		else _idle_choice(latest, idle_rng.randi_range(0, 99))
@@ -499,6 +546,10 @@ func contains_touch(point: Vector2) -> bool:
 func touch_at(point: Vector2) -> bool:
 	if not contains_touch(point):
 		return false
+	if companion != null:
+		companion.interrupt()
+		if asleep:
+			companion.rest.restart(true)
 	if discovery != null:
 		discovery.room_tapped(true)
 	if spatial != null:
@@ -706,7 +757,7 @@ func _apply_stage_idle_pose() -> void:
 				[.54,.095,-.085,7.,.07],[.81,.095,-.085,7.,.07],[.90,1.08,.035,-4.,-.023],
 				[1.08,.78,.004,0.,.01],[duration,-1.,0.,0.,0.]], time, rest_eye)
 		SpecialIdle.FIGHTING_SLEEP:
-			var finish := 0.095 if special_idle_started + duration >= SLEEP_AFTER else rest_eye
+			var finish := 0.095 if sleep_due(special_idle_started + duration) else rest_eye
 			pose = _sample_idle_keys([[0.,-1.,0.,0.,0.],[.45,.18,-.045,3.,-.04],
 				[.72,.095,-.09,6.,-.09],[.81,.96,.023,-3.,.020],[1.08,.68,0.,0.,0.],
 				[1.44,.18,-.049,4.,.043],[1.71,.095,-.09,7.,.085],[1.80,.78,.018,-2.,-.01],
@@ -766,9 +817,17 @@ func _update_pose() -> void:
 		var stretch := _stretch_strength()
 		body_scale = body_scale.lerp(STRETCH_SCALE, stretch)
 		eye_open = minf(eye_open, 1.0 - stretch)
+		var beat := -1.0
 		if active_idle == SpecialIdle.HUMMING:
-			var phase := clampf(idle_time - special_idle_started, 0.0, HUMMING_DURATION)
-			var beat := phase / HUMMING_BEAT
+			beat = clampf(idle_time - special_idle_started, 0.0, HUMMING_DURATION) / HUMMING_BEAT
+		elif companion != null:
+			if companion.holds_idle():
+				gaze = Vector2.ZERO
+				body_position.y += 5.0 * companion.nod()
+			beat = companion.hum_beat()
+			if companion.rest.wake_remaining > 0.0:
+				eye_open = lerpf(0.07, 1.0, _ease(1.0 - companion.rest.wake_remaining / companion.timing.wake_seconds))
+		if beat >= 0.0:
 			var strength := _ease(beat) * _ease(3.0 - beat)
 			var bob := sin(PI * beat)
 			body_position.y -= 9.0 * strength * bob * bob

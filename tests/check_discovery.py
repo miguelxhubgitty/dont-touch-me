@@ -53,12 +53,12 @@ func _ready() -> void:
     print("PASS: playtest launcher completes missing imports and forwards the discovery flag")
 
 
-def run(godot, profile, mode, *flags):
+def run(godot, profile, mode, *flags, script="discovery"):
     profile.mkdir(parents=True, exist_ok=True)
     env = {**os.environ, **dict.fromkeys(PROFILE_VARS, str(profile))}
     result = subprocess.run(
         [godot, "--headless", "--audio-driver", "Dummy", "--path", str(ROOT),
-         "--script", "res://tests/discovery.gd", "--", mode, *flags],
+         "--script", f"res://tests/{script}.gd", "--", mode, *flags],
         env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
     )
     if result.returncode or result.stderr:
@@ -102,6 +102,23 @@ def verify(godot, profiles):
     run(godot, profiles / "preowned", "preowned", flag)
     run(godot, profiles / "combined", "bed", "--dtm-playtest=combined", "--dtm-discovery", "--dtm-spatial")
     run(godot, profiles / "ordinary", "ordinary")
+
+    m2 = ("--dtm-playtest=discovery", "--dtm-companion")
+    companion = profiles / "companion"
+    run(godot, companion, "duet", *m2, script="companion")
+    save, = companion.rglob("save.json")
+    committed = json.loads(save.read_text(encoding="utf-8"))
+    older = json.loads(save.read_text(encoding="utf-8"))
+    older["sections"]["companion"]["data"]["choices"].pop()
+    pending = save.with_name("save.json.tmp")
+    save.rename(pending)
+    save.with_name("save.json.previous").write_text(json.dumps(older), encoding="utf-8")
+    run(godot, companion, "resume", *m2, script="companion")
+    assert not pending.exists() and json.loads(save.read_text(encoding="utf-8")) == committed
+    run(godot, profiles / "companion-floor", "floor", *m2, script="companion")
+    run(godot, profiles / "companion-bed", "bed", "--dtm-playtest=combined", "--dtm-discovery",
+        "--dtm-spatial", "--dtm-companion", script="companion")
+    run(godot, profiles / "companion-isolation", "isolation", "--dtm-companion", script="companion")
 
 
 if __name__ == "__main__":
