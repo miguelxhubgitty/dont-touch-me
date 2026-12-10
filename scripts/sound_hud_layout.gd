@@ -56,6 +56,8 @@ func _place(safe_rect: Rect2) -> void:
 	customization_bar.position = Vector2(safe_rect.get_center().x - customization_bar.size.x * 0.5, bottom - customization_bar.size.y)
 	if companion != null:
 		companion.place_panel(safe_rect, customization_bar.position.y)
+	if discovery != null and discovery.m3 != null:
+		discovery.m3.expanded.place(safe_rect, customization_bar.position.y)
 	var panel: PanelContainer = volume.panel
 	if not panel.visible:
 		return
@@ -63,6 +65,8 @@ func _place(safe_rect: Rect2) -> void:
 	var anchor: Button = volume.panel_anchor
 	var anchor_rect := anchor.get_global_rect()
 	var preferred_left := anchor_rect.position.x if anchor == volume else anchor_rect.get_center().x - panel_size.x * 0.5
+	if discovery != null and discovery.m3 != null and discovery.book.is_visible_in_tree():
+		preferred_left = safe_rect.get_center().x - panel_size.x * 0.5
 	var left := clampf(preferred_left, safe_rect.position.x,
 		maxf(safe_rect.position.x, safe_rect.end.x - panel_size.x))
 	var below := anchor_rect.end.y + PANEL_GAP

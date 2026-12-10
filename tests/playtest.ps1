@@ -12,12 +12,13 @@ enables the developer annoyance meter. Both require an isolated debug profile. U
 Wardrobe and Furniture buttons. Add -Spatial to combined mode for the room movement controls.
 Discovery mode starts with no grants. Use -ProfileName to return to the same handbook and wardrobe.
 Companion mode adds the M2 rest cycle, duet and memory. Add -Spatial for the combined room.
+Handbook mode adds the M3 store and guide to the companion playtest.
 
 .EXAMPLE
 pwsh -File tests/playtest.ps1 -Feature wardrobe
 #>
 param(
-    [ValidateSet('wardrobe', 'combined', 'discovery', 'companion')][string]$Feature = 'wardrobe',
+    [ValidateSet('wardrobe', 'combined', 'discovery', 'companion', 'handbook')][string]$Feature = 'wardrobe',
     [switch]$Fresh,
     [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9_-]{0,39}$')][string]$ProfileName,
     [ValidateSet('portrait', 'landscape')][string]$Orientation = 'portrait',
@@ -32,7 +33,7 @@ param(
     [ValidateRange(0, 3600)][int]$QuitAfterFrames = 0
 )
 $ErrorActionPreference = 'Stop'
-if ($Spatial -and $Feature -notin @('combined', 'companion')) { throw '-Spatial requires -Feature combined or companion.' }
+if ($Spatial -and $Feature -notin @('combined', 'companion', 'handbook')) { throw '-Spatial requires -Feature combined, companion or handbook.' }
 if ($Discovery -and $Feature -ne 'combined') { throw 'Use -Discovery with -Feature combined, or use -Feature discovery.' }
 if (($Perspective -or $Orthographic -or $Fallback) -and -not $Spatial) { throw '-Perspective, -Orthographic and -Fallback require -Spatial.' }
 if ($Perspective -and $Orthographic) { throw 'Choose either -Perspective or -Orthographic.' }
@@ -54,7 +55,7 @@ $size = if ($Orientation -eq 'landscape') { '1280x720' } else { '432x768' }
 $arguments = @('--path', $root, '--resolution', $size)
 if ($QuitAfterFrames) { $arguments += @('--quit-after', "$QuitAfterFrames") }
 $playtestMode = $Feature
-if ($Feature -eq 'companion') {
+if ($Feature -in @('companion', 'handbook')) {
     $playtestMode = if ($Spatial) { 'combined' } else { 'discovery' }
 }
 $arguments += @('--', "--dtm-playtest=$playtestMode")
@@ -62,8 +63,9 @@ if ($AnnoyanceMeter -or $playtestMode -eq 'combined') { $arguments += '--dtm-ann
 if ($Spatial) { $arguments += '--dtm-spatial' }
 if ($Orthographic) { $arguments += '--dtm-spatial-orthographic' }
 if ($Fallback) { $arguments += '--dtm-spatial-fallback' }
-if ($Discovery -or ($Feature -eq 'companion' -and $Spatial)) { $arguments += '--dtm-discovery' }
-if ($Feature -eq 'companion') { $arguments += '--dtm-companion' }
+if ($Discovery -or ($Feature -in @('companion', 'handbook') -and $Spatial)) { $arguments += '--dtm-discovery' }
+if ($Feature -in @('companion', 'handbook')) { $arguments += '--dtm-companion' }
+if ($Feature -eq 'handbook') { $arguments += '--dtm-handbook' }
 
 Write-Host "Checkout: $root"
 Write-Host "Isolated profile: $profileDir"

@@ -139,7 +139,7 @@ jobs:
         if: steps.plan.outputs.suite == '' && (steps.plan.outputs.mode == 'fast' || steps.plan.outputs.mode == 'full')
         run: python -B tests/check_profile_lock.py "$GODOT_BIN"
 
-      - name: Check discovery progression, companion play and save recovery
+      - name: Check discoveries, companion play, handbook and save recovery
         if: steps.plan.outputs.suite == '' && (steps.plan.outputs.mode == 'fast' || steps.plan.outputs.mode == 'full')
         run: python -B tests/check_discovery.py "$GODOT_BIN"
 

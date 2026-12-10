@@ -120,6 +120,19 @@ def verify(godot, profiles):
         "--dtm-spatial", "--dtm-companion", script="companion")
     run(godot, profiles / "companion-isolation", "isolation", "--dtm-companion", script="companion")
 
+    m3 = (*m2, "--dtm-handbook")
+    combined_m3 = ("--dtm-playtest=combined", "--dtm-discovery", "--dtm-spatial", "--dtm-companion", "--dtm-handbook")
+    handbook = profiles / "handbook"
+    run(godot, handbook, "fresh", *combined_m3, script="handbook")
+    run(godot, handbook, "complete", *combined_m3, script="handbook")
+    run(godot, profiles / "handbook-quiet", "quiet", flag, "--dtm-handbook", script="handbook")
+    run(godot, companion, "returning", *m3, script="handbook")
+    assert json.loads(save.read_text(encoding="utf-8")) == committed
+    run(godot, profiles / "handbook-skip", "skip", flag, "--dtm-handbook", script="handbook")
+    run(godot, profiles / "handbook-skip", "skipped", flag, "--dtm-handbook", script="handbook")
+    run(godot, visit, "uncertain", *m3, script="handbook")
+    run(godot, profiles / "handbook-isolation", "isolation", "--dtm-handbook", script="handbook")
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
