@@ -46,7 +46,7 @@ func run() -> void:
 			"skipped":
 				check(not onboarding.store_card.visible and not onboarding.guiding, "skip survives a new process")
 				await open_help()
-				await tap(onboarding.expanded.replay)
+				await tap(onboarding.replay)
 				check(onboarding.guiding and onboarding.replaying, "skipped player can replay")
 				await tap(onboarding.skip_guide)
 				check(book.receipts.get(onboarding.CHOICE) == onboarding.DISMISSED, "replay keeps prior first-visit choice")
@@ -93,7 +93,7 @@ func first_discovery() -> void:
 	check(book.book.is_visible_in_tree() and book.entries[book.HUMMING].has_focus(), "discovery link focuses the actual note")
 	await capture("discoveries")
 	var bounds: Rect2 = book.settings.panel.get_global_rect()
-	check(Rect2(Vector2.ZERO, Vector2(view.size)).encloses(bounds), "portrait book stays inside the HUD")
+	check(Rect2(Vector2.ZERO, Vector2(view.size)).encloses(bounds), "portrait book stays inside the HUD (%s)" % bounds)
 	poke()
 	check(actor.successful_poke_streak == 0 and actor.audio_manager.muted, "book navigation and touches do not poke or toggle audio")
 	await press(KEY_ESCAPE)
@@ -106,7 +106,7 @@ func check_furniture_from_discovery() -> void:
 	var room: Node = actor.spatial.furniture
 	var button: Button
 	for entry in book.settings.extra_entries:
-		if entry[0].text == "Furniture":
+		if entry[0].text == "Room":
 			button = entry[0]
 	await tap(button, true)
 	var style: StyleBoxFlat = book.settings.panel.get_theme_stylebox("panel")
@@ -120,7 +120,7 @@ func check_furniture_from_discovery() -> void:
 
 func open_help() -> void:
 	await tap(onboarding.help, true)
-	check(book.book.is_visible_in_tree() and onboarding.expanded.replay.has_focus(), "Help opens and focuses replay in the same book")
+	check(not book.book.is_visible_in_tree() and onboarding.replay.has_focus(), "Help owns and focuses replay independently")
 
 func quiet_discovery() -> void:
 	await tap(onboarding.meet)
@@ -141,18 +141,21 @@ func returning() -> void:
 	check(before.discoveries.has("humming") and items.count("nightcap") == 1 and actor.companion.preferred_tune() == "step-up",
 		"returning profile retains real discoveries, reward, and learned preference")
 	await tap(book.handbook)
+	var page_top: float = book.settings.panel.get_global_rect().position.y
 	for title in onboarding.expanded.SECTIONS:
 		onboarding.expanded.scroll.scroll_vertical = 0
 		await layout()
 		await tap(onboarding.expanded.index[title])
 		check(onboarding.expanded.headings[title].has_focus(), "section index focuses " + title)
-		if title in ["Preferences", "Items"]:
+		check(is_equal_approx(page_top, book.settings.panel.get_global_rect().position.y), "Handbook tabs stay in place while switching")
+		if title in ["Preferences", "Memories"]:
 			await capture(title.to_lower())
-	check("Step Up" in onboarding.expanded.preference.text and "Nightcap" in onboarding.expanded.items.text,
-		"the sections show the stored facts and owned item")
+	check("Step Up" in onboarding.expanded.preference.text and "Step Up" in onboarding.expanded.memory.text,
+		"the sections show the saved preference and remembered duet")
 	var bounds: Rect2 = book.settings.panel.get_global_rect()
 	check(Rect2(Vector2.ZERO, Vector2(view.size)).encloses(bounds), "landscape Handbook stays on-screen")
 	await press(KEY_ESCAPE)
+	await observation()
 	await open_help()
 	await capture("help")
 	await press(KEY_ESCAPE)
@@ -164,6 +167,30 @@ func returning() -> void:
 	check(wait_for(func(): return onboarding.revealed == book.HUMMING, 1100), "actual completed replay points to the saved note")
 	check(book.receipts == before.discoveries and items.data == before.inventory and actor.companion.memory == before.companion,
 		"replay leaves receipts, inventory, and learned preferences intact")
+
+func observation() -> void:
+	var hud: Node = book.settings.get_parent()
+	await tap(book.settings, true)
+	check(book.settings.settings_menu.is_visible_in_tree(), "Settings has its own page")
+	for child in book.settings.settings_menu.get_children():
+		if child is Button and child.text == "Accessibility":
+			await tap(child, true)
+			break
+	var observe: Button
+	for menu in book.settings.panel.get_children():
+		if menu.visible:
+			for child in menu.get_children():
+				if child is Button and child.text == "Observe without HUD":
+					observe = child
+	await tap(observe, true)
+	check(hud.observing and not hud.customization_bar.visible and hud.restore.visible and not book.panel_open(),
+		"observation dismisses the page and hides the dock")
+	var clock: float = actor.companion.room_time
+	tick(15)
+	check(actor.companion.room_time > clock, "observation leaves ordinary room time running")
+	await press(KEY_ESCAPE)
+	check(not hud.observing and hud.customization_bar.visible and not hud.restore.visible,
+		"Escape restores the dock")
 
 func capture(name: String) -> void:
 	var folder := OS.get_environment("DTM_M3_CAPTURE")

@@ -48,9 +48,11 @@ func run() -> void:
 
 func visit() -> void:
 	check(actor.audio_manager.muted and not partner.knows_hum(), "fresh muted room needs the Humming discovery")
+	check(not partner.activities.visible, "locked Activities has no dock control")
 	await tap(book.handbook)
 	await tap(book.actions["humming"])
 	check(wait_for(partner.knows_hum, 600), "full solo hum still earns T02")
+	check(partner.activities.visible, "Humming unlocks the independent Activities menu")
 	check(wait_for(func(): return partner.phase == Phase.OFFER, 1600), "blob initiates the duet")
 	check(partner.room_time >= partner.timing.first_offer_at, "first offer waits at least eighteen seconds")
 	await layout()
@@ -86,10 +88,10 @@ func visit() -> void:
 	print("PASS: mutual invitations, timed and untimed duets, learned preference, and normal poke interruption")
 
 func ask_for_step_up(enable_untimed := false) -> void:
-	await tap(book.handbook)
+	await tap(partner.activities)
 	if enable_untimed:
 		await tap(partner.mode_button)
-	await tap(partner.book_section.get_child(1).get_child(1))
+	await tap(partner.activity_menu.get_child(2).get_child(1))
 
 func answer_timed() -> void:
 	check(wait_for(func(): return partner.phase == Phase.REPLY, 250), "timed handoff reaches the reply")
@@ -123,18 +125,18 @@ func answer_untimed() -> void:
 func resume() -> void:
 	check(not actor.asleep and partner.phase == Phase.ROOM and partner.room_time == 0.0, "restart restores no transient activity")
 	check(partner.preferred_tune() == "step-up", "a real restart keeps the preference")
-	await tap(book.handbook)
+	await tap(partner.activities)
 	await capture("memory")
 	var handbook_bounds: Rect2 = book.settings.panel.get_global_rect()
-	check(Rect2(Vector2.ZERO, Vector2(view.size)).encloses(handbook_bounds) and handbook_bounds.end.y <= book.handbook.position.y + book.settings.get_parent().customization_bar.position.y,
-		"wide companion handbook stays above the bottom controls")
-	check("Last duet: Step Up" in partner.journal.text and "Often offers Step Up" in partner.journal.text, "wide handbook shows saved memory and preference")
+	check(Rect2(Vector2.ZERO, Vector2(view.size)).encloses(handbook_bounds) and handbook_bounds.end.y <= book.settings.get_parent().customization_bar.position.y,
+		"wide Activities menu stays above the bottom controls (%s, dock %s)" % [handbook_bounds, book.settings.get_parent().customization_bar.position])
+	check("Last duet: Step Up" in partner.journal.text and "Often offers Step Up" in partner.journal.text, "wide Activities menu shows saved memory and preference")
 	var prior: Dictionary = partner.memory.duplicate(true)
 	check(book.receipts.has("humming") and items.count("nightcap") == 1, "existing T02 discoveries and earned reward survive")
 	await ask_for_retry(prior)
 
 func ask_for_retry(prior: Dictionary) -> void:
-	await tap(partner.book_section.get_child(1).get_child(0))
+	await tap(partner.activity_menu.get_child(2).get_child(0))
 	check(partner.phase == Phase.LISTEN, "player can ask again after restart")
 	actor.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	actor.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)

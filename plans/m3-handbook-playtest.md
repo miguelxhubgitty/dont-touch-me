@@ -1,5 +1,7 @@
 # M3 Blob Store and Handbook playtest
 
+For the redesigned menu locations and current screenshots, see the [UI review playtest](ui-redesign.md#combined-windows-playtest). The steps below describe the original M3 review layout.
+
 ```powershell
 pwsh -NoProfile -File tests/playtest.ps1 -Feature handbook -Spatial -Fresh -ProfileName m3-review -Orientation portrait
 ```

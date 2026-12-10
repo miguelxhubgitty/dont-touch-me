@@ -12,6 +12,7 @@ const LATER := "Try when it’s awake and settled."
 var discovery
 var settings
 var expanded: Node
+var replay: Button
 var store_card := ColorRect.new()
 var attendant := PanelContainer.new()
 var meet: Button
@@ -36,12 +37,20 @@ func setup(observer) -> void:
 	settings = observer.settings
 	discovery.actor.intro_alpha = 0.0
 	card_style = settings.get_parent().readable_panel
-	discovery.toast.add_theme_stylebox_override("panel", card_style)
 	expanded = preload("res://scripts/expanded_handbook.gd").new()
 	add_child(expanded)
 	expanded.setup(discovery, self)
 	var hud: Node = settings.get_parent()
-	help = discovery._button(hud.customization_bar, "Help", _open_help)
+	var help_menu := VBoxContainer.new()
+	help_menu.name = "HelpMenu"
+	discovery._label(help_menu, "Watch the blob to learn what it does on its own. Tap or click to see how it reacts.")
+	discovery._label(help_menu, "Discoveries go in the Handbook. If the blob pulls away or looks bothered, give it a moment.")
+	replay = discovery._button(help_menu, "Replay guide", start_guide.bind(true))
+	help = settings.add_menu("Help", help_menu, func(): return true)
+	hud.menu_header(help_menu, "Help")
+	help_menu.visibility_changed.connect(func():
+		if help_menu.is_visible_in_tree():
+			replay.grab_focus.call_deferred())
 	help.name = "HandbookHelp"
 	help.tooltip_text = "Replay the discovery guide"
 	help.custom_minimum_size.x = 67.0
@@ -63,18 +72,25 @@ func setup(observer) -> void:
 
 func _build_store(hud: Node) -> void:
 	store_card.name = "BlobStore"
-	store_card.color = Color("f6f2ea")
+	store_card.color = settings.get_parent().RoomTheme.CREAM
 	store_card.focus_mode = Control.FOCUS_NONE
 	_block_touch(store_card)
 	store_card.add_child(attendant)
+	attendant.theme = hud.skin
 	attendant.add_theme_stylebox_override("panel", card_style)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 12)
 	attendant.add_child(content)
-	discovery._label(content, "Blob Store").add_theme_font_size_override("font_size", 28)
-	discovery._label(content, ATTENDANT).add_theme_font_size_override("font_size", 19)
+	var identity := HBoxContainer.new()
+	identity.add_child(hud.RoomTheme.illustration(hud.RoomTheme.DISCOVERIES["personal-space"], 76))
+	var title: Label = hud.RoomTheme.heading("Blob Store", 37)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	identity.add_child(title)
+	content.add_child(identity)
+	discovery._label(content, ATTENDANT)
 	var row := HBoxContainer.new()
 	content.add_child(row)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	meet = discovery._button(row, "Meet the blob", leave_store.bind(true))
 	skip = discovery._button(row, "Skip", leave_store.bind(false))
 	skip.custom_minimum_size.x = 67.0
@@ -82,12 +98,13 @@ func _build_store(hud: Node) -> void:
 
 func _build_hint(hud: Node) -> void:
 	hint.name = "DiscoveryGuide"
+	hint.theme = hud.skin
 	hint.add_theme_stylebox_override("panel", card_style)
 	_block_touch(hint)
 	var content := VBoxContainer.new()
 	hint.add_child(content)
 	instruction = discovery._label(content, "")
-	var row := HBoxContainer.new()
+	var row := HFlowContainer.new()
 	content.add_child(row)
 	watch = discovery._button(row, "Watch for a hum", _request)
 	reveal = discovery._button(row, "Find it in your Handbook", _open_result)
@@ -102,12 +119,12 @@ func _block_touch(control: Control) -> void:
 func place_cards(safe: Rect2) -> void:
 	store_card.position = safe.position
 	store_card.size = safe.size
-	attendant.size.x = minf(432.0, safe.size.x - 36.0)
+	attendant.size.x = minf(480.0, safe.size.x - 36.0)
 	attendant.size.y = attendant.get_combined_minimum_size().y
 	attendant.position = (safe.size - attendant.size) * 0.5
-	hint.size.x = minf(380.0, safe.size.x - 36.0)
+	hint.size.x = minf(478.0, safe.size.x - 36.0)
 	hint.size.y = hint.get_combined_minimum_size().y
-	var top: float = safe.position.y + settings.size.y + 28.0
+	var top: float = safe.position.y + 18.0
 	if discovery.toast.visible:
 		top = maxf(top, discovery.toast.position.y + discovery.toast.size.y + 8.0)
 	hint.position = Vector2(safe.get_center().x - hint.size.x * 0.5, top)
@@ -127,9 +144,7 @@ func leave_store(guide: bool) -> void:
 		discovery.handbook.grab_focus()
 
 func _room_controls(shown: bool) -> void:
-	var hud: Node = settings.get_parent()
-	for control in [hud.sound, settings, hud.customization_bar]:
-		control.visible = shown
+	settings.get_parent().set_room_controls(shown)
 
 func _save_choice(choice: String) -> void:
 	if discovery.receipts.get(CHOICE) == choice:
@@ -187,7 +202,8 @@ func has_guide_prompt() -> bool:
 	return guiding or not revealed.is_empty()
 
 func _sync_hint() -> void:
-	hint.visible = not store_card.visible and not discovery.panel_open() and not discovery.room_arranging() and has_guide_prompt()
+	hint.visible = not settings.get_parent().observing and not store_card.visible and not discovery.panel_open() \
+		and not discovery.room_arranging() and has_guide_prompt()
 	discovery.sync_notices()
 	instruction.visible = guiding
 	watch.visible = guiding
@@ -195,9 +211,6 @@ func _sync_hint() -> void:
 	reveal.visible = not revealed.is_empty()
 	skip_guide.text = "Skip guide" if guiding else "Dismiss"
 	settings.get_parent().request_layout()
-
-func _open_help() -> void:
-	_open_book("Help", "", help)
 
 func _open_result() -> void:
 	var id := revealed

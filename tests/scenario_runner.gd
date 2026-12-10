@@ -526,12 +526,10 @@ func tap_settings(step: Dictionary) -> String:
 		match step.settings:
 			"open", "close": button = settings_button()
 			"wardrobe": button = wardrobe_entry()
-			"room": button = settings_entry("Furniture")
+			"room": button = settings_entry("Room")
 			"back":
 				var open_menu = room().menu if room().menu.visible else wardrobe_menu()
-				for child in open_menu.get_children():
-					if child is Button and child.text == "Back":
-						button = child
+				button = open_menu.get_node("MenuHeader").get_child(0)
 	if button == null or not button.is_visible_in_tree():
 		return "settings action has no visible target: %s" % JSON.stringify(step)
 	var point := button.get_global_transform_with_canvas() * (button.size / 2)

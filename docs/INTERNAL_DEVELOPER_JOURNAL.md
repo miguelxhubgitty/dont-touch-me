@@ -705,3 +705,9 @@ The Handbook keeps its section index and Back control above and below the scroll
 The Furniture menu refresh now checks effective tree visibility. A direct tile click can hide its parent and open Arrange while the button is still emitting its signal. The hidden menu leaves those buttons intact until the next visible refresh. Furniture and Arrange reuse the opaque Handbook panel style. Placement help tells the player to select an item and start the drag on the floor.
 
 Arrange temporarily hides discovery cues and restores pending progress feedback on return. Autonomous duet offers wait while a discovery cue is pending. A newly earned discovery can withdraw an open offer before acceptance. Refusals explain when to retry, and the timed duet has larger controls and a higher-contrast reply marker. The changes use the existing timing, consent, save and reward paths.
+
+## UI redesign milestone
+
+The [approved board](art-references/ui-cream-charcoal-concept.png) informed the shared [room theme](../scripts/room_ui_theme.gd). The dock only presents registered menu entries. They open through the existing shared panel and touch handler, so switching from Handbook to Activities or Help activates one page. Activities uses the existing Humming receipt, and Wardrobe and Room keep their inventory gates. The Handbook and all illustrated tiles read existing records.
+
+The UI uses a bottom dock in both orientations. The wide panels open beside the room. The reply panel moves clear of the blob on short viewports so accepted pokes can still interrupt a duet. Observation hides the HUD without pausing the room, and reduced menu motion uses the existing settings file. The [review playtest](../plans/ui-redesign.md) describes the layout and save-continuity checks.
