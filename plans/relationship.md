@@ -18,6 +18,8 @@ Any positive annoyance blocks petting and the existing duet offer and acceptance
 
 At high comfort the blob can look toward the player and invite one closer visit in a session, after a quiet opportunity at least 27 seconds into the visit. It still yields to rest, movement, tutorial prompts and established companion cues. A mutually accepted gentle pet uses relaxed eyes and a brief lean for 1.8 seconds. Affection is derived from comfort and present conditions. No separate affection or visit timers persist. Poke, movement, a menu, editor, sleep, focus loss, resize, observation mode or Escape can end contact. Furniture and wardrobe use the same save and visual ownership as before.
 
+Passive discovery notices leave the approach available. Interactive guide prompts and active duets keep their priority. An eligible voluntary welcome is checked before a new duet offer when both are due. Following a refusal, the approach button reads **Try approaching again**. The affectionate pose eases from a subtle consent lean into a clearer lean and squash, then returns to idle within the existing contact and recovery windows.
+
 ## Implementation order
 
 1. Restore the developer diagnostic. Leave the reaction tier math and persistence untouched.

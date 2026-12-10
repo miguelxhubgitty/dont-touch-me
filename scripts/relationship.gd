@@ -26,6 +26,8 @@ var comfortable_at_start := false
 var may_move := false
 var save_failed := false
 var contact_completed := false
+var pet_entry_lean := 0.0
+var retry_hint := false
 var side := -1.0
 var aura_visible := false
 var safe_area := Rect2()
@@ -114,7 +116,7 @@ func _position_prompt() -> void:
 func _room_visible() -> bool:
 	var book = actor.discovery
 	return not hud.observing and actor.companion.room_visible() and not book.store_open() \
-		and not book.blocks_activity_offer() and actor.companion.phase == actor.companion.Phase.ROOM
+		and not book.guide_pending() and actor.companion.phase == actor.companion.Phase.ROOM
 
 func _available(allow_finishing_idle := false) -> bool:
 	var partner = actor.companion
@@ -156,6 +158,7 @@ func begin(invited := false) -> void:
 	if not _available(true) or actor.annoyance > approach_annoyance_limit or actor.clock < next_approach:
 		_enter(Phase.SPACE)
 		return
+	retry_hint = false
 	comfortable_at_start = comfortable()
 	var center: Vector2 = actor.get_global_transform_with_canvas() * actor.body_position
 	side = -1.0 if center.x > 0.5 * actor.last_size.x else 1.0
@@ -165,7 +168,8 @@ func begin(invited := false) -> void:
 
 func try_welcome() -> bool:
 	if welcomed or phase != Phase.ROOM or not comfortable() or actor.companion.room_time < welcome_at \
-		or actor.clock < next_approach or not _room_visible() or not _available() or actor.annoyance > 0.0:
+		or actor.clock < next_approach or not _room_visible() or not _available() or actor.annoyance > 0.0 \
+		or actor.discovery.blocks_activity_offer():
 		return false
 	welcomed = true
 	begin(true)
@@ -179,6 +183,7 @@ func _act() -> void:
 				_enter(Phase.MOVE)
 		Phase.NEAR:
 			if comfortable_at_start and comfortable() and _available() and actor.annoyance <= 0.0:
+				pet_entry_lean = 0.45 * smoothstep(0.0, 0.45, elapsed)
 				_enter(Phase.PET)
 
 func give_space() -> void:
@@ -270,6 +275,8 @@ func _remember(fact: String) -> void:
 func _enter(next: Phase, allow_now := false) -> void:
 	var focus := action.has_focus() or leave.has_focus()
 	phase = next
+	if next == Phase.SPACE:
+		retry_hint = true
 	elapsed = 0.0
 	may_move = allow_now
 	_refresh()
@@ -286,7 +293,7 @@ func _refresh() -> void:
 	action.disabled = phase == Phase.WATCH and not may_move
 	caption.visible = phase != Phase.ROOM
 	match phase:
-		Phase.ROOM: action.text = "Approach gently"
+		Phase.ROOM: action.text = "Try approaching again" if retry_hint else "Approach gently"
 		Phase.WATCH:
 			caption.text = "It’s watching. Let it notice you." if not may_move else "It noticed you. Move closer?"
 			if not may_move and actor.active_idle != actor.SpecialIdle.NONE:
@@ -302,15 +309,15 @@ func _refresh() -> void:
 			elif actor.asleep:
 				caption.text = "It’s asleep. Give it a little room."
 			elif actor.annoyance > 0.0:
-				caption.text = "It wants some room."
+				caption.text = "It wants some room. Try again when it settles."
 			elif actor.companion.rest.drowsy() or actor.companion.rest.wake_remaining > 0.0:
 				caption.text = "It’s sleepy. Try when it’s awake and settled."
 			elif actor.clock < next_approach:
-				caption.text = "It needs a short break."
+				caption.text = "It needs a short break. Wait a moment before trying again."
 			elif not _available():
-				caption.text = "Maybe later. Let it finish what it’s doing."
+				caption.text = "Maybe later. Try again when it’s still."
 			elif facts.approached:
-				caption.text = "That’s close enough for now."
+				caption.text = "That’s close enough for now. Give it space, then try again later."
 			else:
 				caption.text = "A little more space, please."
 		Phase.PET: caption.text = "It settles into your touch."
@@ -330,13 +337,17 @@ func apply_expression() -> void:
 	elif phase == Phase.WATCH or phase == Phase.MOVE:
 		actor.gaze = Vector2(side * 10.0, 3.0)
 	elif phase in [Phase.NEAR, Phase.PET] or (phase == Phase.AFTER and contact_completed):
-		var lean := smoothstep(0.0, 0.3, elapsed)
+		var lean := 0.45 * smoothstep(0.0, 0.45, elapsed)
 		if phase == Phase.PET:
-			lean = 1.0 - 0.52 * smoothstep(contact_seconds * 0.65, contact_seconds, elapsed)
+			lean = lerpf(pet_entry_lean, 1.0, smoothstep(0.0, contact_seconds * 0.22, elapsed))
+			lean -= 0.64 * smoothstep(contact_seconds * 0.7, contact_seconds, elapsed)
 		elif phase == Phase.AFTER:
-			lean = 0.48 * (1.0 - smoothstep(0.0, 0.9, elapsed))
-		actor.gaze *= 0.35
-		actor.body_angle += side * 0.035 * lean
+			lean = 0.36 * (1.0 - smoothstep(0.0, 0.9, elapsed))
+		actor.gaze = actor.gaze.lerp(Vector2(side * 7.0, 5.0), lean)
+		actor.body_angle += side * 0.105 * lean
+		var settle := Vector2(0.045, -0.055) * lean
+		actor.idle_scale_offset += settle
+		actor.body_scale += settle * actor.idle_scale_factor
 		actor.eye_open = minf(actor.eye_open, 1.0 - 0.73 * lean)
 
 func _draw() -> void:

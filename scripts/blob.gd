@@ -507,9 +507,9 @@ func _update_special_idle() -> void:
 			_schedule_next_idle(latest)
 	if latest == IdleStage.SETTLING or idle_time < next_idle_at:
 		return
-	if companion != null and companion.try_offer():
-		return
 	if relationship != null and relationship.try_welcome():
+		return
+	if companion != null and companion.try_offer():
 		return
 	var choice := SpecialIdle.HUMMING if discovery != null and discovery.select_hum(IDLE_WEIGHTS[latest][SpecialIdle.HUMMING] > 0) \
 		else _idle_choice(latest, idle_rng.randi_range(0, 99))

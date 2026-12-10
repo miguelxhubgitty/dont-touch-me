@@ -110,13 +110,16 @@ func returning() -> void:
 	check(relation.facts == before, "poking changes no lasting relationship fact")
 	actor.next_idle_at = 1000.0
 	actor.advance(18.0)
-	check(book.receipts.has(book.SPACE) and not relation.prompt.visible,
-		"existing Personal Space discovery takes priority over the relationship cue")
-	book._process(book.NOTICE_SECONDS)
+	check(book.receipts.has(book.SPACE) and book.toast.visible and relation.prompt.visible,
+		"passive discovery feedback keeps the approach available")
 	tick(1)
 	await layout()
 	await reach_pet("after poke recovery")
-	tick(109)
+	book._process(book.NOTICE_SECONDS)
+	tick(36)
+	check(absf(actor.body_angle) >= 0.09 and actor.idle_scale_offset.y < -0.04,
+		"petting settles into a readable lean and squash")
+	tick(73)
 	await layout()
 	check(relation.phase == Phase.AFTER and "settles beside" in relation.caption.text, "uninterrupted pet shows brief contentment")
 	tick(110)

@@ -217,8 +217,11 @@ func sync_notices() -> void:
 		actor.spatial.help.visible = not store_open() and not m3.hint.visible and not toast.visible \
 			and shown
 
+func guide_pending() -> bool:
+	return intro_pending or (m3 != null and m3.has_guide_prompt())
+
 func blocks_activity_offer() -> bool:
-	return intro_pending or (m3 != null and m3.has_guide_prompt()) \
+	return guide_pending() \
 		or (notice_time > 0.0 and discovery_messages.has(message.text)) \
 		or notices.any(func(caption): return discovery_messages.has(caption))
 
@@ -356,8 +359,6 @@ func record(id: String) -> bool:
 	if actor.companion != null:
 		actor.companion.withdraw_offer()
 	_notice(caption)
-	if actor.relationship != null:
-		actor.relationship.cancel()
 	if m3 != null:
 		m3.discovery_saved(id)
 	return true
