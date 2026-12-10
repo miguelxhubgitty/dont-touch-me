@@ -13,7 +13,7 @@ func run() -> void:
 	store = root.get_node("SaveStore")
 	items = root.get_node("Customization")
 	view = SubViewport.new()
-	view.size = Vector2i(432, 768) if mode in ["visit", "player-visit"] else Vector2i(1280, 720)
+	view.size = Vector2i(432, 768) if mode in ["visit", "player-visit", "first-minutes"] else Vector2i(1280, 720)
 	view.handle_input_locally = true
 	if not OS.get_environment("DTM_PLAYER_SCREENSHOTS").is_empty():
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -39,6 +39,7 @@ func run() -> void:
 			"return", "player-return": await returning()
 			"legacy": legacy()
 			"future": await future()
+			"first-minutes": await first_minutes()
 	print("Relationship %s: %d failure(s)" % [mode, failures])
 	await audio_cleanup.finish(self, 1 if failures else 0)
 
@@ -87,6 +88,7 @@ func visit() -> void:
 	await layout()
 	check(relation.phase == Phase.SPACE and relation.facts.approached and not relation.comfortable(),
 		"first completed approach records one fact and establishes a boundary")
+	check("Choose Farther" in relation.caption.text, "the first boundary says how to earn trust: " + relation.caption.text)
 	tick(65)
 	check(is_equal_approx(view.canvas_transform.x.length(), 1.36) and relation.phase == Phase.SPACE
 		and actor.spatial.ground_point(actor).distance_to(before_refusal) >= 45.0,
@@ -103,7 +105,8 @@ func visit() -> void:
 	check(view.canvas_transform.is_equal_approx(Transform2D.IDENTITY), "giving space restores the base camera")
 	await layout()
 	await tap(relation.closer, true)
-	check(relation.phase == Phase.SPACE, "trust does not bypass a recent request for space")
+	check(relation.phase == Phase.SPACE and "Try again in" in relation.caption.text,
+		"trust does not bypass a recent request for space, and the wait is stated: " + relation.caption.text)
 	await tap(relation.farther)
 	check(relation.facts == saved, "repeat boundary response grants no additional progress")
 	await rub(false)
@@ -277,6 +280,7 @@ func reach_near(context: String) -> void:
 		"slow approach grants explicit permission for a physical gesture")
 	check(view.canvas_transform.x.length() > 1.34 and actor.contains_touch(body_contact(0.0)),
 		"the visible body remains hittable through the closer camera")
+	check_framing(context)
 
 func step_back() -> void:
 	for _step in range(relation.camera_level):
@@ -344,3 +348,118 @@ func legacy() -> void:
 	check(relation.facts == Relationship.DEFAULTS and not relation.comfortable(), "an older save starts with no approach fact")
 	check(book.receipts.has(book.SLEEPING) and items.count("nightcap") == 1 and actor.companion.preferred_tune() == "step-up",
 		"older discoveries, rewards and learned preference still load")
+
+## A new player who follows the on-screen lines reaches consensual petting within the first minutes,
+## with the scheduler, wandering and idles all running.
+func first_minutes() -> void:
+	await tap(book.m3.skip, true)
+	check(relation.prompt.visible and not relation.comfortable(), "a fresh room starts without trust")
+	var started: float = actor.clock
+	var asked_space := false
+	var framed_steps := {}
+	while relation.phase != Phase.NEAR and actor.clock - started < 180.0:
+		var line: String = relation.caption.text if relation.caption.visible else ""
+		if relation.camera_level > 0 and relation.phase in [Phase.WATCH, Phase.MOVE] and not framed_steps.has(relation.camera_level):
+			tick(60)
+			await layout()
+			framed_steps[relation.camera_level] = true
+			check_framing("first approach at step %d" % relation.camera_level)
+		elif relation.phase == Phase.SPACE and "Choose Farther" in line:
+			asked_space = true
+			await tap(relation.farther, true)
+		elif not relation.closer.disabled and (relation.phase == Phase.WATCH
+			or (relation.phase == Phase.ROOM and (line.is_empty() or "Closer" in line))):
+			await tap(relation.closer, true)
+		tick(15)
+		await layout()
+	var seconds: float = actor.clock - started
+	check(relation.phase == Phase.NEAR and asked_space and relation.comfortable() and seconds <= 120.0,
+		"following the prompts reaches an invitation within two minutes: %.0f s, phase=%s line=%s" % [
+			seconds, relation.phase, relation.caption.text])
+	print("First-minutes invitation after %.1f s of play" % seconds)
+	check(not relation.closer.disabled or relation.camera_level == Relationship.CLOSEST, "Closer is not stranded")
+	check_framing("closest invitation")
+	actor.next_idle_at = 1000.0
+	await rub(true)
+	check(relation.phase == Phase.PET, "the first consensual rub is accepted")
+	var angles: Array[float] = []
+	for sample in range(14):
+		tick(18)
+		angles.append(actor.body_angle)
+	check(relation.phase == Phase.PET and actor.contact_squint > 0.9 and angles.max() - angles.min() > 0.03,
+		"a still, held pet keeps a contented sway: %s" % [angles])
+	await layout()
+	check("loving this" in relation.caption.text, "sustained petting is acknowledged: " + relation.caption.text)
+	release_contact(true)
+	tick(16)
+	await layout()
+	check(relation.phase == Phase.MORE and actor.eye_open > 1.0, "a willing release invites one more rub")
+	await rub(true)
+	release_contact(true)
+	await layout()
+	check(relation.phase == Phase.AFTER, "the repeat ends in a short break")
+	tick(110)
+	start_contact(true)
+	var cues := 0
+	var last := 0.0
+	for motion in range(27):
+		stroke(true, 44.0 if motion % 2 == 0 else -44.0)
+		tick(9)
+		if relation.refusal_time > last + 0.5:
+			cues += 1
+		last = relation.refusal_time
+	release_contact(true)
+	await layout()
+	check(cues >= 3 and actor.annoyance == 0.0 and actor.successful_poke_streak == 0
+		and "Try again in" in relation.caption.text,
+		"rubbing on through a refusal keeps turning away and states the wait: cues=%d line=%s" % [cues, relation.caption.text])
+	actor.clock = relation.next_approach
+	tick(200)
+	await layout()
+	check(relation.phase == Phase.ROOM and not relation.closer.disabled and relation.camera_level == Relationship.CLOSEST,
+		"Closer stays available at the closest view")
+	book.hum_requested = true
+	await tap(relation.closer, true)
+	check(relation.phase == Phase.ROOM and "humming" in relation.caption.text and not relation.closer.disabled,
+		"a busy blob explains itself without locking the approach: " + relation.caption.text)
+	book.hum_requested = false
+	tick(240)
+	await layout()
+	await tap(relation.closer, true)
+	check(relation.phase == Phase.WATCH, "a settled blob can be approached again from the closest view")
+	book.show_notice("Queued note.")
+	await layout()
+	check(not book.toast.visible, "a discovery notice waits while the approach line is shown")
+	await press(KEY_ESCAPE)
+	book._process(DT)
+	await layout()
+	check(book.toast.visible and book.message.text == "Queued note.", "the waiting notice appears afterwards")
+	book._process(book.NOTICE_SECONDS)
+	await step_back()
+	var partner = actor.companion
+	book.receipts["humming"] = {}
+	partner.room_time = 1000.0
+	partner.next_offer = 0.0
+	check(wait_for(func(): return not actor.spatial.walking and actor.active_idle == Blob.SpecialIdle.NONE, 600)
+		and partner.try_offer(), "an activity offer appears")
+	await layout()
+	await layout()
+	check(relation.prompt.visible and not relation.closer.disabled and not relation.caption.visible,
+		"Closer and Farther stay available beside an activity offer")
+	check(partner.panel.get_global_rect().end.y <= relation.prompt.get_global_rect().position.y + 1.0,
+		"the offer sits above the distance controls")
+	await tap(relation.closer, true)
+	tick(60)
+	check(partner.phase == partner.Phase.OFFER and relation.camera_level == 1 and relation.phase == Phase.ROOM,
+		"during an offer Closer changes only the view")
+	await tap(relation.farther, true)
+	check(relation.camera_level == 0, "Farther steps back during an offer")
+	var settings: Button = actor.get_node("SoundHUD").volume
+	check(settings.tooltip_text.is_empty() and settings.text == "Settings", "labeled dock buttons add no covering tooltip")
+
+func check_framing(context: String) -> void:
+	var frame: Rect2 = actor.get_global_transform_with_canvas() * Rect2(actor.anchor + Relationship.FRAME.position,
+		Relationship.FRAME.size)
+	var screen := Rect2(Vector2.ZERO, Vector2(view.size))
+	check(screen.encloses(frame) and frame.end.y <= relation.prompt.get_global_rect().position.y + 1.0,
+		"%s keeps the whole blob clear of the edges and controls: %s in %s" % [context, frame, screen])

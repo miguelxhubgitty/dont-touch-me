@@ -14,6 +14,11 @@ const RETREAT_SPEED := 180.0
 const REFUSAL_SECONDS := 2.7
 const REFUSAL_POSE_SECONDS := 0.9
 const MORE_SECONDS := 9.0
+const HINT_SECONDS := 3.6
+const PURR_SECONDS := 1.8
+const DELIGHT_SECONDS := 3.6
+## Ground-anchored room the close camera keeps visible, including a full stretch or a worn hat.
+const FRAME := Rect2(Vector2(-135.0, -252.0), Vector2(270.0, 270.0))
 
 @export var watch_seconds := 1.8
 @export var move_seconds := 0.9
@@ -46,6 +51,9 @@ var pet_rock := Vector2.ZERO
 var rub_strength := 0.0
 var pet_pose := 0.0
 var retry_hint := false
+var hint_time := 0.0
+var hint_text := ""
+var refusal_travel := 0.0
 var side := -1.0
 var aura_visible := false
 var safe_area := Rect2()
@@ -154,6 +162,51 @@ func _room_visible() -> bool:
 	return not hud.observing and actor.companion.room_visible() and not book.store_open() \
 		and not book.guide_pending() and actor.companion.phase == actor.companion.Phase.ROOM
 
+## Closer and Farther stay on screen beside an activity offer; there they change only the view.
+func _controls_visible() -> bool:
+	var book = actor.discovery
+	var partner = actor.companion
+	return not hud.observing and partner.room_visible() and not book.store_open() and not book.guide_pending() \
+		and partner.phase in [partner.Phase.ROOM, partner.Phase.OFFER]
+
+func _resting() -> bool:
+	var rest = actor.companion.rest
+	return actor.asleep or actor.sleep_due(actor.idle_time) or rest.drowsy() or rest.wake_remaining > 0.0
+
+## Why the blob is not ready right now, ignoring trust. Empty when nothing in its state stands in the way.
+func _state_reason() -> String:
+	var mood := _mood_reason()
+	return mood if not mood.is_empty() else _busy_reason()
+
+func _mood_reason() -> String:
+	if actor.asleep:
+		return "It’s asleep. Let it rest and try after it wakes."
+	if _resting():
+		return "It’s sleepy. Try again once it’s awake and settled."
+	if actor.annoyance > 0.0:
+		return "It wants some room. Try again when it settles."
+	if actor.clock < next_approach:
+		return "It needs a short break. Try again in %d s." % ceili(next_approach - actor.clock)
+	return ""
+
+func _busy_reason() -> String:
+	if actor.reaction != actor.Reaction.NONE or actor.jump_returning:
+		return "It’s still reacting. Wait a moment."
+	if actor.discovery.hum_requested:
+		return "It’s humming. Try again after its tune."
+	if actor.active_idle != actor.SpecialIdle.NONE:
+		return "It’s busy. Try again when it finishes."
+	if not actor.companion._grounded():
+		return "It’s on the move. Try again when it stops."
+	return ""
+
+func _trust_reason() -> String:
+	if comfortable():
+		return ""
+	if not facts.approached:
+		return "It doesn’t know you yet. Choose Closer and let it notice you."
+	return "It isn’t ready for touch yet. When it asks for space, choose Farther."
+
 func _available(allow_finishing_idle := false) -> bool:
 	var partner = actor.companion
 	return not actor.asleep and not actor.sleep_due(actor.idle_time) and not partner.rest.drowsy() \
@@ -164,6 +217,8 @@ func _available(allow_finishing_idle := false) -> bool:
 func _room_changed() -> void:
 	if not _room_visible():
 		cancel()
+		if prompt.visible != _controls_visible():
+			_refresh()
 		if actor.spatial != null and actor.spatial.furniture.arranging:
 			_restore_view()
 	else:
@@ -172,6 +227,10 @@ func _room_changed() -> void:
 func holds_idle() -> bool:
 	return phase in [Phase.MOVE, Phase.NEAR, Phase.PET, Phase.MORE] \
 		or (phase == Phase.WATCH and actor.active_idle == actor.SpecialIdle.NONE) or is_retreating()
+
+## Discovery notices wait while the approach line is speaking, so the two never compete.
+func holds_notices() -> bool:
+	return refusal_time > 0.0 or phase in [Phase.WATCH, Phase.MOVE, Phase.NEAR, Phase.SPACE, Phase.PET, Phase.MORE]
 
 func is_interacting() -> bool:
 	return phase != Phase.ROOM or refusal_time > 0.0
@@ -194,8 +253,12 @@ func begin(invited := false) -> void:
 	offered_repeat = false
 	var center: Vector2 = actor.global_transform * actor.body_position
 	side = -1.0 if center.x > 0.5 * actor.last_size.x else 1.0
-	if not _available(true) or actor.annoyance > approach_annoyance_limit or actor.clock < next_approach:
+	if _resting() or actor.annoyance > approach_annoyance_limit or actor.clock < next_approach:
 		_enter(Phase.SPACE)
+		return
+	if not _available(true):
+		# Busy, not unwilling: explain briefly and keep Closer ready for another try.
+		_hint(_state_reason())
 		return
 	retry_hint = false
 	comfortable_at_start = comfortable()
@@ -213,11 +276,15 @@ func try_welcome() -> bool:
 	return true
 
 func move_closer() -> void:
-	if not _room_visible() or not _can_move_closer():
+	if not _can_move_closer():
 		return
-	camera_level += 1
-	var center: Vector2 = actor.global_transform * actor.body_position
-	camera_focus.x = clampf(center.x / maxf(1.0, actor.last_size.x), 0.18, 0.82)
+	if camera_level < CLOSEST:
+		camera_level += 1
+		var center: Vector2 = actor.global_transform * actor.body_position
+		camera_focus.x = clampf(center.x / maxf(1.0, actor.last_size.x), 0.18, 0.82)
+	if not _room_visible():
+		_refresh()
+		return
 	match phase:
 		Phase.ROOM:
 			begin()
@@ -225,8 +292,16 @@ func move_closer() -> void:
 			_enter(Phase.MOVE)
 
 func _can_move_closer() -> bool:
-	return camera_level < CLOSEST and (phase == Phase.ROOM \
-		or (phase == Phase.WATCH and may_move and _available() and actor.annoyance <= 0.0))
+	if not _controls_visible():
+		return false
+	if not _room_visible():
+		return camera_level < CLOSEST
+	match phase:
+		Phase.ROOM:
+			return true # At the closest view, Closer still starts a new approach.
+		Phase.WATCH:
+			return may_move and _available() and actor.annoyance <= 0.0
+	return false
 
 func _can_pet() -> bool:
 	return _room_visible() and comfortable_at_start and comfortable() and _available() and actor.annoyance <= 0.0
@@ -292,6 +367,11 @@ func _track_motion(point: Vector2) -> void:
 			_enter(Phase.PET)
 		else:
 			_reject_rub(delta.x)
+	elif pointer_rubbed and phase != Phase.PET:
+		# Rubbing on after a refusal turns it away again once the previous turn has finished.
+		refusal_travel += delta.length()
+		if refusal_time <= REFUSAL_SECONDS - REFUSAL_POSE_SECONDS and refusal_travel >= stroke_distance * 2.0:
+			_reject_rub(delta.x)
 	if phase == Phase.PET and delta.length_squared() > 0.25:
 		rub_direction = delta.normalized()
 		rub_strength = maxf(rub_strength, clampf(delta.length() / 9.0, 0.45, 1.0))
@@ -324,6 +404,13 @@ func _reject_rub(direction: float) -> void:
 		return
 	refusal_side = -signf(direction) if absf(direction) > 0.5 else -side
 	refusal_time = REFUSAL_SECONDS
+	refusal_travel = 0.0
+	_refresh()
+
+func _hint(text: String) -> void:
+	hint_text = text
+	hint_time = HINT_SECONDS
+	retry_hint = true
 	_refresh()
 
 func _start_retreat() -> void:
@@ -380,6 +467,7 @@ func cancel(restore_focus := false) -> void:
 	pet_pose = 0.0
 	pet_rock = Vector2.ZERO
 	refusal_time = 0.0
+	hint_time = 0.0
 	rub_strength = 0.0
 	rub_direction = Vector2.ZERO
 	if phase == Phase.ROOM:
@@ -420,7 +508,7 @@ func _update_view(delta: float) -> void:
 		camera_amount = camera_level
 	var size := view.get_visible_rect().size
 	var extra := CAMERA_ZOOM * camera_amount
-	var target_offset := -camera_focus * CAMERA_ZOOM * camera_level
+	var target_offset := _framed_shift(size, CAMERA_ZOOM * camera_level) / size
 	camera_offset = camera_offset.lerp(target_offset, blend)
 	if camera_offset.distance_to(target_offset) < 0.0001:
 		camera_offset = target_offset
@@ -429,17 +517,39 @@ func _update_view(delta: float) -> void:
 	if previous != camera_amount and actor.companion.panel.visible:
 		hud.request_layout()
 
+## The view shift for a zoom step: centered on the chosen focus, then moved just enough to keep the
+## whole blob between the top controls and the approach prompt, and never past the room's edges.
+func _framed_shift(size: Vector2, extra: float) -> Vector2:
+	var shift := -size * camera_focus * extra
+	if safe_area.has_area() and dock_top > 0.0:
+		var scale := 1.0 + extra
+		var body: Rect2 = base_canvas * actor.global_transform * Rect2(actor.anchor + FRAME.position, FRAME.size)
+		var top := safe_area.position.y + 81.0
+		var bottom := dock_top - 12.0 - maxf(prompt.size.y, 117.0)
+		shift.x = _contain(shift.x, body.position.x * scale, body.end.x * scale,
+			safe_area.position.x + 18.0, safe_area.end.x - 18.0)
+		shift.y = _contain(shift.y, body.position.y * scale, body.end.y * scale, top, bottom)
+	return shift.clamp(-size * extra, Vector2.ZERO)
+
+static func _contain(value: float, low: float, high: float, start: float, finish: float) -> float:
+	var least := start - low
+	var most := finish - high
+	return (least + most) * 0.5 if least > most else clampf(value, least, most)
+
 func tick(delta: float) -> void:
 	if not _room_visible():
-		cancel()
+		if phase != Phase.ROOM or pointer != NO_POINTER or refusal_time > 0.0 or hint_time > 0.0 or is_retreating():
+			cancel()
+		if prompt.visible != _controls_visible():
+			_refresh()
 	else:
 		if not prompt.visible:
 			_refresh()
-		if refusal_time > 0.0:
-			refusal_time = move_toward(refusal_time, 0.0, delta)
-			if refusal_time == 0.0:
-				_refresh()
+		refusal_time = move_toward(refusal_time, 0.0, delta)
+		hint_time = move_toward(hint_time, 0.0, delta)
 		_advance_gesture(delta)
+		if prompt.visible and (caption.visible != _caption_shown() or (caption.visible and caption.text != _caption_text())):
+			_refresh()
 		var petting := phase == Phase.PET
 		pet_pose = move_toward(pet_pose, 1.0 if petting else 0.0, delta * (9.0 if petting else 1.8))
 		pet_rock = pet_rock.lerp(rub_direction * rub_strength if petting else Vector2.ZERO, 1.0 - exp(-18.0 * delta))
@@ -524,51 +634,63 @@ func _enter(next: Phase, allow_now := false) -> void:
 			next_focus.grab_focus.call_deferred()
 
 func _refresh() -> void:
-	prompt.visible = _room_visible()
+	prompt.visible = _controls_visible()
 	if not prompt.visible:
 		return
 	closer.disabled = not _can_move_closer()
 	farther.disabled = camera_level == 0
-	caption.visible = phase != Phase.ROOM or retry_hint or refusal_time > 0.0 or camera_level == CLOSEST
-	match phase:
-		Phase.ROOM:
-			caption.text = "Give it space before trying again." if camera_level == CLOSEST else "Try getting closer when it’s settled."
-		Phase.WATCH:
-			caption.text = "It’s watching. Let it notice you." if not may_move else "It noticed you. Move closer?"
-			if not may_move and actor.active_idle != actor.SpecialIdle.NONE:
-				caption.text = "Let it finish. Wait here or give space."
-		Phase.MOVE: caption.text = "A little closer…"
-		Phase.NEAR:
-			caption.text = "It leans in. Hold and gently rub to pet."
-		Phase.SPACE:
-			if save_failed:
-				caption.text = "This moment couldn’t be saved."
-			elif actor.asleep:
-				caption.text = "It’s asleep. Give it a little room."
-			elif actor.annoyance > 0.0:
-				caption.text = "It wants some room. Try again when it settles."
-			elif actor.companion.rest.drowsy() or actor.companion.rest.wake_remaining > 0.0:
-				caption.text = "It’s sleepy. Try when it’s awake and settled."
-			elif actor.clock < next_approach:
-				caption.text = "It needs a short break. Wait a moment before trying again."
-			elif not _available():
-				caption.text = "Maybe later. Try again when it’s still."
-			elif facts.approached:
-				caption.text = "That’s close enough for now. Give it space, then try again later."
-			else:
-				caption.text = "A little more space, please."
-		Phase.PET: caption.text = "It leans into your touch. Release to stop."
-		Phase.MORE: caption.text = "It liked that. Another rub?"
-		Phase.AFTER:
-			caption.text = "It settles beside you." if contact_completed else "You gave it space."
-			if save_failed:
-				caption.text = "This moment couldn’t be saved."
+	caption.visible = _caption_shown()
+	caption.text = _caption_text()
+	hud.request_layout()
+
+func _caption_shown() -> bool:
+	return _room_visible() and (phase != Phase.ROOM or retry_hint or refusal_time > 0.0 or hint_time > 0.0 \
+		or camera_level > 0)
+
+func _caption_text() -> String:
+	if save_failed and phase in [Phase.SPACE, Phase.AFTER]:
+		return "This moment couldn’t be saved."
+	var reason := _state_reason()
 	if refusal_time > 0.0:
 		if actor.asleep:
-			caption.text = "It’s asleep. Let it rest."
-		else:
-			caption.text = "It wants space. Wait for a welcome."
-	hud.request_layout()
+			return "It’s asleep. Let it rest."
+		var retry := reason if not reason.is_empty() else _trust_reason()
+		if retry.is_empty():
+			retry = "Choose Closer and wait for it to lean in first."
+		return "It wants space. " + retry
+	match phase:
+		Phase.ROOM:
+			if hint_time > 0.0:
+				return hint_text
+			if not reason.is_empty():
+				return reason
+			var trust := _trust_reason()
+			return trust if not trust.is_empty() else "It looks settled. Try Closer."
+		Phase.WATCH:
+			if not may_move and actor.active_idle != actor.SpecialIdle.NONE:
+				return "Let it finish. Wait here or give space."
+			return "It’s watching. Let it notice you." if not may_move else "It noticed you. Move closer?"
+		Phase.MOVE:
+			return "A little closer…"
+		Phase.NEAR:
+			return "It leans in. Hold and gently rub to pet."
+		Phase.SPACE:
+			var mood := _mood_reason()
+			if not mood.is_empty():
+				return mood
+			if not comfortable():
+				return "It’s asking for space. Choose Farther; it will remember."
+			if not reason.is_empty():
+				return reason
+			return "That’s close enough for now. Give it space, then try again later."
+		Phase.PET:
+			return "It’s loving this. Keep rubbing, or release to stop." if elapsed >= DELIGHT_SECONDS \
+				else "It leans into your touch. Release to stop."
+		Phase.MORE:
+			return "It liked that. Another rub?"
+		Phase.AFTER:
+			return "It settles beside you." if contact_completed else "You gave it space."
+	return caption.text
 
 func apply_expression() -> void:
 	if not _available() or (phase == Phase.ROOM and actor.annoyance <= 0.0 and refusal_time <= 0.0):
@@ -598,11 +720,15 @@ func apply_expression() -> void:
 			actor.body_angle += side * 0.081 * perk
 	elif phase == Phase.PET or (phase == Phase.AFTER and contact_completed):
 		var rock := pet_rock if not hud.reduce_motion else Vector2.ZERO
+		# A contented sway keeps a held pet alive between strokes; Reduced Motion keeps only the face.
+		var purr := 0.0
+		if phase == Phase.PET and not hud.reduce_motion:
+			purr = sin(elapsed * TAU / PURR_SECONDS) * smoothstep(0.45, 1.8, elapsed)
 		actor.contact_squint = pet_pose
 		actor.eye_open = lerpf(actor.eye_open, 0.88, pet_pose)
 		actor.gaze = actor.gaze.lerp(Vector2(rock.x * 22.0, 7.0), pet_pose)
-		actor.body_angle += rock.x * 0.21
-		var squeeze := (0.07 + rock.length() * 0.07 + rock.y * 0.036) * pet_pose
+		actor.body_angle += rock.x * 0.21 + purr * 0.036
+		var squeeze := (0.07 + rock.length() * 0.07 + rock.y * 0.036 + absf(purr) * 0.027) * pet_pose
 		var shape := Vector2(squeeze, -squeeze * 1.18)
 		actor.idle_scale_offset += shape
 		actor.body_scale += shape * actor.idle_scale_factor

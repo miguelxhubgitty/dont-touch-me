@@ -184,7 +184,7 @@ func _refresh_book() -> void:
 	actions[SPACE].text = "Watch quietly"
 	actions[SPACE].visible = not receipts.has(SPACE)
 	reading.visible = receipts.has(SPACE)
-	handbook.tooltip_text = "Handbook" if new_notes.is_empty() else "Handbook · New discoveries"
+	handbook.tooltip_text = "" if new_notes.is_empty() else "New discoveries"
 	if actor.companion != null:
 		actor.companion.refresh_book()
 	settings.get_parent().request_layout()
@@ -413,12 +413,16 @@ func _notice(caption: String) -> void:
 func _show_next_notice() -> void:
 	if notice_time > 0.0 or notices.is_empty():
 		return
+	if actor.relationship != null and actor.relationship.holds_notices():
+		return # Shown once the approach, contact or refusal line has finished.
 	message.text = notices.pop_front()
 	notice_time = NOTICE_SECONDS
 	sync_notices()
 	settings.get_parent().request_layout()
 
 func _process(delta: float) -> void:
+	if notice_time <= 0.0 and not notices.is_empty():
+		_show_next_notice()
 	if notice_time > 0.0:
 		notice_time -= delta
 		if notice_time <= 0.0:

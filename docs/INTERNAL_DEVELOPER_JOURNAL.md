@@ -751,3 +751,12 @@ During petting, horizontal and vertical strokes drive a damped rock and squeeze.
 The follow-up owner test still read the approach as marker movement. The earlier first zoom was about 6.5%, and repeating an approach could select the same target. The marker is gone. Each enabled control selects the next of three scales. The camera anchors its framing when the player goes closer, then stays there while the blob moves. Reduced Motion applies a selected view immediately and omits petting rock.
 
 The previous 18-second answer timer also applied to active petting. The active pose now passes control back on release, interruption, or an explicit withdrawal because the blob is no longer available. If it is still willing, it can ask for one repeat with a taller, open-eyed pose. An uninvited rub uses a short look away and a readable refusal cue, which restarts on each distinct gesture. This keeps existing consent and save rules and leaves protected reactions and sleep intact. [Windows evidence](art-references/contact-camera/README.md)
+
+### Making consent reachable
+
+In an independent desktop playtest, six Closer attempts produced no consent. The causes were structural, not tuning. [`_can_move_closer`](../scripts/relationship.gd) required a camera step to remain, so after one approach the closest view disabled Closer in the idle room. [`begin`](../scripts/relationship.gd) also treated "busy" like "unwilling" and entered the 18-second request for space while the blob merely walked. Meanwhile the room caption at the closest step said "Give it space before trying again" whatever the real state was.
+
+The fix separates distance from approach. It also gives busy states a short, explained hint that keeps the approach ready. Captions now come from one ordered reason function, `_mood_reason`/`_busy_reason`/`_trust_reason`. A refusal states the matching retry step. Within a request for space, the trust lesson ("choose Farther") outranks the refusal walk's own movement. Otherwise the line told new players to wait for a walk that the refusal itself had started.
+
+Camera containment (`_framed_shift`) clamps the zoomed shift so that a ground-anchored frame stays between the top inset and the prompt. This replaces the earlier fixed framing, as owner priority 3 directs. A scenario now plays as a new player following only the on-screen lines, with the scheduler running. It reaches the invitation after about 15 seconds. Discovery notices now queue behind an active approach line instead of competing with it.
+

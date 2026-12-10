@@ -192,6 +192,7 @@ def verify(godot, profiles):
     relationship_save.write_text(json.dumps(previous), encoding="utf-8")
     run(godot, relationship, "future", *relationship_flags, script="relationship")
     assert json.loads(relationship_save.read_text(encoding="utf-8")) == previous
+    run(godot, profiles / "relationship-first", "first-minutes", *relationship_flags, script="relationship")
     legacy = profiles / "relationship-legacy"
     legacy_save = legacy / save.relative_to(companion)
     legacy_save.parent.mkdir(parents=True)

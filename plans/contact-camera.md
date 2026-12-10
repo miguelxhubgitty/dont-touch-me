@@ -36,6 +36,28 @@ while contact continues: follow signed strokes with a damped rock and a relaxed 
 each update: ease to the player's camera target; keep the HUD fixed
 ```
 
+### Independent desktop playtest fixes
+
+In an independent Windows desktop playtest, none of six Closer attempts reached consent. After the first press, the closest view disabled Closer while the room was idle. Busy states entered a locked request for space. Several unrelated states shared one generic refusal line. The owner then set six priorities for this branch. Trust, consent, annoyance, saved facts and player control of the camera are unchanged.
+
+1. **Reachable consent.** At the closest view, Closer still starts a new approach without zooming further. A walking, idling, humming or reacting blob explains why it can't respond yet. The approach stays in the room phase, so the player can try again at once. Sleep, drowsiness, annoyance and the post-contact break still enter the existing request for space. The first boundary tells a new player to choose Farther, which saves the existing `gave_space` fact. A scenario now follows only the on-screen lines with the scheduler running. From a fresh save, it reaches the invitation after about 15 seconds of play. The limit is two minutes.
+2. **Sustained responses.** During held petting, the blob keeps a slow contented sway and a gentle squash pulse between strokes. After 3.6 seconds, the line acknowledges sustained petting. The repeat invitation keeps its perked, open-eyed pose. If the player keeps rubbing after a refusal, the turn-away and refusal line replay once the previous turn has finished. Annoyance and trust stay the same. Reduced Motion keeps the face and drops the sway.
+3. **Framing.** Each step still centers on the blob when Closer is pressed. The camera then moves only as much as needed to keep a ground-anchored frame visible between the top controls and the approach prompt. The frame is sized for a full Stretch and a worn hat, and the camera never shows past the room's edges. *This changes the earlier rule that the framing stays fixed while the blob moves.* A refusal walk is still visible, but the camera pans just enough to keep the blob in view.
+4. **Controls.** Closer and Farther remain visible during an activity offer. There they only change the view, and the offer sits above them.
+5. **Reasons and retry.** Lines are specific to each state: asleep, sleepy, annoyed, a break with a countdown in seconds, reacting, humming, busy, moving or not yet trusting. A refusal line adds the matching retry step. Once nothing stands in the way, the room line reads "It looks settled. Try Closer."
+6. **One message at a time.** Discovery notices wait until the approach, contact or refusal line ends. Dock buttons no longer repeat their visible label as a tooltip that covered the neighboring label. Help keeps its explanatory tooltip.
+
+```text
+on Closer: if below the closest step, zoom one step; if the room is idle, begin
+on begin: resting, annoyed or on a break -> request space; busy -> state the reason, remain ready
+each frame: camera target = focus shift, nudged to keep FRAME between the top inset and the prompt, clamped to the room
+while petting: rock follows strokes; add sin(t / 1.8 s) sway and |sway| squash after 0.45 s
+after a refusal, while still rubbing: when the turn has finished and the stroke continues, refuse again
+discovery notice: queue while an approach, contact or refusal line is showing
+```
+
+**Status:** Implemented on #106 by Claude. The relationship visit, return and first-minutes scenarios, `fast` and `animation` pass. The results of the repeated desktop playtest are below.
+
 ## Windows verification and playtest
 
 In the live returning Windows game, both Closer presses visibly changed the rendered room window. Native mouse drags produced the blob's repeat invitation, the second rub, and two visible refusals when rubbed without consent. The desktop driver releases after each drag, so a continuous long physical hold needs a separate manual check. The rendered relationship fixture held and reversed a rub for more than 18 seconds while the idle scheduler was due, then verified the repeat, two fresh refusals, and Reduced Motion. The fallback renderer passed the same scenarios. A physical touchscreen remains untested. [Rendered screenshots and motion capture](../docs/art-references/contact-camera/README.md)
