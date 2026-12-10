@@ -4,12 +4,16 @@ extends Node2D
 const SECTION := "relationship"
 const DEFAULTS := {"approached": false, "gave_space": false}
 const RoomTheme := preload("res://scripts/room_ui_theme.gd")
-enum Phase { ROOM, WATCH, MOVE, NEAR, SPACE, PET, AFTER }
+enum Phase { ROOM, WATCH, MOVE, NEAR, SPACE, PET, AFTER, MORE }
 
 const NO_POINTER := -2
 const MOUSE_POINTER := -1
 const CAMERA_ZOOM := 0.18
+const CLOSEST := 2
 const RETREAT_SPEED := 180.0
+const REFUSAL_SECONDS := 2.7
+const REFUSAL_POSE_SECONDS := 0.9
+const MORE_SECONDS := 9.0
 
 @export var watch_seconds := 1.8
 @export var move_seconds := 0.9
@@ -34,6 +38,9 @@ var comfortable_at_start := false
 var may_move := false
 var save_failed := false
 var contact_completed := false
+var offered_repeat := false
+var refusal_time := 0.0
+var refusal_side := 1.0
 var rub_direction := Vector2.ZERO
 var pet_rock := Vector2.ZERO
 var rub_strength := 0.0
@@ -49,10 +56,13 @@ var pointer_position := Vector2.ZERO
 var pointer_travel := 0.0
 var pointer_can_pet := false
 var pointer_cancelled := false
+var pointer_rubbed := false
 var owns_camera := false
 var base_canvas := Transform2D.IDENTITY
 var camera_amount := 0.0
-var camera_target := 0.0
+var camera_level := 0
+var camera_focus := Vector2(0.5, 0.52)
+var camera_offset := Vector2.ZERO
 var retreat_path := PackedVector2Array()
 var retreat_revision := -1
 
@@ -160,11 +170,11 @@ func _room_changed() -> void:
 		_refresh()
 
 func holds_idle() -> bool:
-	return phase in [Phase.MOVE, Phase.NEAR, Phase.PET] \
+	return phase in [Phase.MOVE, Phase.NEAR, Phase.PET, Phase.MORE] \
 		or (phase == Phase.WATCH and actor.active_idle == actor.SpecialIdle.NONE) or is_retreating()
 
 func is_interacting() -> bool:
-	return phase != Phase.ROOM
+	return phase != Phase.ROOM or refusal_time > 0.0
 
 func handle_key(event: InputEvent) -> bool:
 	if event.is_action_pressed("ui_cancel") and phase != Phase.ROOM:
@@ -181,6 +191,7 @@ func begin(invited := false) -> void:
 		return
 	save_failed = false
 	contact_completed = false
+	offered_repeat = false
 	var center: Vector2 = actor.global_transform * actor.body_position
 	side = -1.0 if center.x > 0.5 * actor.last_size.x else 1.0
 	if not _available(true) or actor.annoyance > approach_annoyance_limit or actor.clock < next_approach:
@@ -202,16 +213,20 @@ func try_welcome() -> bool:
 	return true
 
 func move_closer() -> void:
-	if not _room_visible():
+	if not _room_visible() or not _can_move_closer():
 		return
+	camera_level += 1
+	var center: Vector2 = actor.global_transform * actor.body_position
+	camera_focus.x = clampf(center.x / maxf(1.0, actor.last_size.x), 0.18, 0.82)
 	match phase:
 		Phase.ROOM:
-			camera_target = maxf(camera_target, 0.36)
 			begin()
 		Phase.WATCH:
-			if may_move and _available() and actor.annoyance <= 0.0:
-				camera_target = 1.0
-				_enter(Phase.MOVE)
+			_enter(Phase.MOVE)
+
+func _can_move_closer() -> bool:
+	return camera_level < CLOSEST and (phase == Phase.ROOM \
+		or (phase == Phase.WATCH and may_move and _available() and actor.annoyance <= 0.0))
 
 func _can_pet() -> bool:
 	return _room_visible() and comfortable_at_start and comfortable() and _available() and actor.annoyance <= 0.0
@@ -232,8 +247,9 @@ func begin_pointer(event: InputEvent) -> bool:
 	pointer_started = actor.clock
 	pointer_position = event.position
 	pointer_travel = 0.0
-	pointer_can_pet = phase == Phase.NEAR and _can_pet()
+	pointer_can_pet = phase in [Phase.NEAR, Phase.MORE] and _can_pet()
 	pointer_cancelled = false
+	pointer_rubbed = false
 	return true
 
 func track_pointer(event: InputEvent) -> bool:
@@ -253,29 +269,37 @@ func track_pointer(event: InputEvent) -> bool:
 		return false
 	return true
 
-func _track_motion(point: Vector2, allow_contact := true) -> void:
+func _track_motion(point: Vector2) -> void:
 	if pointer_cancelled:
-		return
-	if not actor.contains_touch(point):
-		pointer_cancelled = true
-		if phase == Phase.PET:
-			_finish_contact()
 		return
 	var delta: Vector2 = actor.get_canvas_transform().affine_inverse().basis_xform(point - pointer_position)
 	pointer_position = point
 	pointer_travel += delta.length()
-	if allow_contact and pointer_can_pet and phase == Phase.NEAR and _can_pet() \
-		and actor.clock - pointer_started >= hold_seconds and pointer_travel >= stroke_distance:
-		pet_pose = 0.54
-		_enter(Phase.PET)
-	if allow_contact and phase == Phase.PET and delta.length_squared() > 0.25:
+	var ready: bool = pointer_travel >= stroke_distance * 2.0 \
+		or (actor.clock - pointer_started >= hold_seconds and pointer_travel >= stroke_distance)
+	if not actor.contains_touch(point):
+		pointer_cancelled = true
+		if phase == Phase.PET:
+			_finish_contact(false)
+		elif ready and not pointer_rubbed:
+			_reject_rub(delta.x)
+		return
+	if ready and not pointer_rubbed:
+		pointer_rubbed = true
+		if pointer_can_pet and phase in [Phase.NEAR, Phase.MORE] and _can_pet():
+			refusal_time = 0.0
+			pet_pose = 0.72
+			_enter(Phase.PET)
+		else:
+			_reject_rub(delta.x)
+	if phase == Phase.PET and delta.length_squared() > 0.25:
 		rub_direction = delta.normalized()
 		rub_strength = maxf(rub_strength, clampf(delta.length() / 9.0, 0.45, 1.0))
 
 func _release_pointer(point: Vector2, cancelled := false) -> void:
 	if not cancelled:
-		_track_motion(point, false)
-	var tapped: bool = not cancelled and not pointer_cancelled and actor.clock - pointer_started < hold_seconds \
+		_track_motion(point)
+	var tapped: bool = not cancelled and not pointer_cancelled and not pointer_rubbed and actor.clock - pointer_started < hold_seconds \
 		and pointer_travel <= tap_slop
 	pointer = NO_POINTER
 	if phase == Phase.PET:
@@ -286,10 +310,21 @@ func _release_pointer(point: Vector2, cancelled := false) -> void:
 	elif tapped:
 		actor._handle_player_touch(point)
 
-func _finish_contact() -> void:
+func _finish_contact(may_invite := true) -> void:
 	contact_completed = true
-	next_approach = actor.clock + retry_seconds
-	_enter(Phase.AFTER)
+	if may_invite and not offered_repeat and _can_pet():
+		offered_repeat = true
+		_enter(Phase.MORE)
+	else:
+		next_approach = actor.clock + retry_seconds
+		_enter(Phase.AFTER)
+
+func _reject_rub(direction: float) -> void:
+	if not _room_visible():
+		return
+	refusal_side = -signf(direction) if absf(direction) > 0.5 else -side
+	refusal_time = REFUSAL_SECONDS
+	_refresh()
 
 func _start_retreat() -> void:
 	var room = actor.spatial
@@ -323,14 +358,17 @@ func retreat_step(ground: Vector2, delta: float) -> Vector2:
 	return next
 
 func give_space() -> void:
-	camera_target = 0.0
+	camera_level = maxi(0, camera_level - 1)
 	if phase == Phase.SPACE:
 		_remember("gave_space")
 		next_approach = actor.clock + retry_seconds
 		_enter(Phase.AFTER)
 	elif phase == Phase.PET:
 		pointer = NO_POINTER
-		_finish_contact()
+		_finish_contact(false)
+	elif phase == Phase.MORE:
+		next_approach = actor.clock + retry_seconds
+		_enter(Phase.AFTER)
 	elif phase != Phase.ROOM:
 		cancel(true)
 	else:
@@ -341,6 +379,7 @@ func cancel(restore_focus := false) -> void:
 	retreat_path.clear()
 	pet_pose = 0.0
 	pet_rock = Vector2.ZERO
+	refusal_time = 0.0
 	rub_strength = 0.0
 	rub_direction = Vector2.ZERO
 	if phase == Phase.ROOM:
@@ -358,15 +397,16 @@ func _restore_view() -> void:
 		get_viewport().canvas_transform = base_canvas
 		owns_camera = false
 	camera_amount = 0.0
+	camera_offset = Vector2.ZERO
 
 func _exit_tree() -> void:
 	_restore_view()
 
 func _update_view(delta: float) -> void:
-	if hud.reduce_motion or (actor.spatial != null and actor.spatial.furniture.arranging):
+	if actor.spatial != null and actor.spatial.furniture.arranging:
 		_restore_view()
 		return
-	if is_zero_approx(camera_target) and camera_amount < 0.002:
+	if camera_level == 0 and camera_amount < 0.002:
 		_restore_view()
 		return
 	var view := get_viewport()
@@ -374,12 +414,17 @@ func _update_view(delta: float) -> void:
 		base_canvas = view.canvas_transform
 		owns_camera = true
 	var previous := camera_amount
-	camera_amount = lerpf(previous, camera_target, 1.0 - exp(-8.0 * delta))
-	if absf(camera_amount - camera_target) < 0.002:
-		camera_amount = camera_target
+	var blend := 1.0 if hud.reduce_motion else 1.0 - exp(-8.0 * delta)
+	camera_amount = lerpf(previous, float(camera_level), blend)
+	if absf(camera_amount - camera_level) < 0.002:
+		camera_amount = camera_level
 	var size := view.get_visible_rect().size
 	var extra := CAMERA_ZOOM * camera_amount
-	var shift := -size * Vector2(0.5, 0.52) * extra
+	var target_offset := -camera_focus * CAMERA_ZOOM * camera_level
+	camera_offset = camera_offset.lerp(target_offset, blend)
+	if camera_offset.distance_to(target_offset) < 0.0001:
+		camera_offset = target_offset
+	var shift := (size * camera_offset).clamp(-size * extra, Vector2.ZERO)
 	view.canvas_transform = Transform2D(0.0, Vector2.ONE * (1.0 + extra), 0.0, shift) * base_canvas
 	if previous != camera_amount and actor.companion.panel.visible:
 		hud.request_layout()
@@ -390,6 +435,10 @@ func tick(delta: float) -> void:
 	else:
 		if not prompt.visible:
 			_refresh()
+		if refusal_time > 0.0:
+			refusal_time = move_toward(refusal_time, 0.0, delta)
+			if refusal_time == 0.0:
+				_refresh()
 		_advance_gesture(delta)
 		var petting := phase == Phase.PET
 		pet_pose = move_toward(pet_pose, 1.0 if petting else 0.0, delta * (9.0 if petting else 1.8))
@@ -398,7 +447,7 @@ func tick(delta: float) -> void:
 	_update_view(delta)
 	if prompt.visible and dock_top > 0.0:
 		_position_prompt()
-	var has_cue: bool = phase != Phase.ROOM or actor.annoyance > 0.0
+	var has_cue: bool = actor.annoyance > 0.0
 	if has_cue or aura_visible:
 		queue_redraw()
 	aura_visible = has_cue
@@ -407,18 +456,23 @@ func _advance_gesture(delta: float) -> void:
 	if phase == Phase.ROOM:
 		return
 	elapsed += delta
-	if phase in [Phase.WATCH, Phase.MOVE, Phase.NEAR, Phase.PET] \
+	if phase in [Phase.PET, Phase.MORE] and not _can_pet():
+		pointer_cancelled = true
+		pointer_rubbed = true
+		_enter(Phase.SPACE)
+		_reject_rub(rub_direction.x)
+		return
+	if phase in [Phase.WATCH, Phase.MOVE, Phase.NEAR] \
 		and (not _available(phase == Phase.WATCH) or actor.annoyance > approach_annoyance_limit):
-		if phase == Phase.PET:
-			cancel()
-		else:
-			_enter(Phase.SPACE)
+		_enter(Phase.SPACE)
 		return
 	match phase:
 		Phase.WATCH:
-			if not may_move and elapsed >= watch_seconds and _available():
+			if (not may_move or camera_level == CLOSEST) and elapsed >= watch_seconds and _available():
 				if actor.annoyance > 0.0:
 					_enter(Phase.SPACE)
+				elif camera_level == CLOSEST:
+					_enter(Phase.MOVE)
 				else:
 					may_move = true
 					elapsed = 0.0
@@ -428,11 +482,16 @@ func _advance_gesture(delta: float) -> void:
 				_remember("approached")
 				_enter(Phase.NEAR if comfortable_at_start and comfortable() else Phase.SPACE)
 		Phase.PET:
-			if not _can_pet():
-				cancel()
+			return
+		Phase.MORE:
+			if elapsed >= MORE_SECONDS:
+				next_approach = actor.clock + retry_seconds
+				_enter(Phase.AFTER)
+			return
 		Phase.AFTER:
 			if elapsed >= contact_seconds:
-				cancel()
+				_enter(Phase.ROOM)
+			return
 		_:
 			pass
 	if elapsed >= answer_seconds:
@@ -468,11 +527,12 @@ func _refresh() -> void:
 	prompt.visible = _room_visible()
 	if not prompt.visible:
 		return
-	closer.disabled = phase != Phase.ROOM and not (phase == Phase.WATCH and may_move)
-	farther.disabled = phase == Phase.ROOM and is_zero_approx(camera_target)
-	caption.visible = phase != Phase.ROOM or retry_hint
+	closer.disabled = not _can_move_closer()
+	farther.disabled = camera_level == 0
+	caption.visible = phase != Phase.ROOM or retry_hint or refusal_time > 0.0 or camera_level == CLOSEST
 	match phase:
-		Phase.ROOM: caption.text = "Try getting closer when it’s settled."
+		Phase.ROOM:
+			caption.text = "Give it space before trying again." if camera_level == CLOSEST else "Try getting closer when it’s settled."
 		Phase.WATCH:
 			caption.text = "It’s watching. Let it notice you." if not may_move else "It noticed you. Move closer?"
 			if not may_move and actor.active_idle != actor.SpecialIdle.NONE:
@@ -498,21 +558,44 @@ func _refresh() -> void:
 			else:
 				caption.text = "A little more space, please."
 		Phase.PET: caption.text = "It leans into your touch. Release to stop."
+		Phase.MORE: caption.text = "It liked that. Another rub?"
 		Phase.AFTER:
 			caption.text = "It settles beside you." if contact_completed else "You gave it space."
 			if save_failed:
 				caption.text = "This moment couldn’t be saved."
+	if refusal_time > 0.0:
+		if actor.asleep:
+			caption.text = "It’s asleep. Let it rest."
+		else:
+			caption.text = "It wants space. Wait for a welcome."
 	hud.request_layout()
 
 func apply_expression() -> void:
-	if not _available() or (phase == Phase.ROOM and actor.annoyance <= 0.0):
+	if not _available() or (phase == Phase.ROOM and actor.annoyance <= 0.0 and refusal_time <= 0.0):
 		return
 	var irritation: float = actor.annoyance / 100.0
-	if irritation > 0.0:
+	if refusal_time > 0.0:
+		var age := REFUSAL_SECONDS - refusal_time
+		var recoil := smoothstep(0.0, 0.108, age) * (1.0 - smoothstep(0.45, REFUSAL_POSE_SECONDS, age))
+		actor.eye_open = minf(actor.eye_open, 1.0 - 0.59 * recoil)
+		actor.gaze = actor.gaze.lerp(Vector2(refusal_side * 27.0, -4.0), recoil)
+		if not hud.reduce_motion:
+			actor.body_angle += refusal_side * 0.18 * recoil
+	elif irritation > 0.0:
 		actor.eye_open = minf(actor.eye_open, 1.0 - irritation * 0.54)
 		actor.gaze = actor.gaze.lerp(Vector2(side * -12.0, -3.0), 0.24 + irritation * 0.4)
 	elif phase == Phase.WATCH or phase == Phase.MOVE:
 		actor.gaze = Vector2(side * 10.0, 3.0)
+	elif phase == Phase.MORE:
+		var perk := smoothstep(0.0, 0.18, elapsed)
+		actor.eye_open = lerpf(actor.eye_open, 1.18, perk)
+		actor.contact_squint = pet_pose * 0.36
+		actor.gaze = actor.gaze.lerp(Vector2(side * 13.5, -11.0), perk)
+		if not hud.reduce_motion:
+			var stretch := Vector2(-0.045, 0.081) * perk
+			actor.idle_scale_offset += stretch
+			actor.body_scale += stretch * actor.idle_scale_factor
+			actor.body_angle += side * 0.081 * perk
 	elif phase == Phase.PET or (phase == Phase.AFTER and contact_completed):
 		var rock := pet_rock if not hud.reduce_motion else Vector2.ZERO
 		actor.contact_squint = pet_pose
@@ -543,11 +626,3 @@ func _draw() -> void:
 		tint.a = 0.10 + irritation * 0.16
 		draw_set_transform(ground, 0.0, Vector2(1.0, 0.18))
 		draw_circle(Vector2.ZERO, 120.0, tint)
-	if phase in [Phase.WATCH, Phase.MOVE, Phase.NEAR, Phase.PET]:
-		draw_set_transform(Vector2.ZERO)
-		var distance := 179.0
-		if phase == Phase.MOVE:
-			distance = lerpf(179.0, 117.0, smoothstep(0.0, move_seconds, elapsed))
-		elif phase in [Phase.NEAR, Phase.PET]:
-			distance = 117.0
-		draw_circle(ground + Vector2(side * distance, 8.0), 6.0, Color("a58266"))

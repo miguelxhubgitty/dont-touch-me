@@ -69,7 +69,7 @@ func visit() -> void:
 	var dock_position: Vector2 = actor.get_node("SoundHUD").dock.position
 	tick(24)
 	var approach_zoom: float = view.canvas_transform.x.length()
-	check(approach_zoom > 1.01 and approach_zoom < 1.18
+	check(approach_zoom > 1.12 and approach_zoom < 1.18
 		and actor.get_node("SoundHUD").dock.position == dock_position, "approach eases in with a fixed dock")
 	await capture_player("01-portrait-approach")
 	tick(83)
@@ -88,7 +88,7 @@ func visit() -> void:
 	check(relation.phase == Phase.SPACE and relation.facts.approached and not relation.comfortable(),
 		"first completed approach records one fact and establishes a boundary")
 	tick(65)
-	check(is_equal_approx(view.canvas_transform.x.length(), 1.18) and relation.phase == Phase.SPACE
+	check(is_equal_approx(view.canvas_transform.x.length(), 1.36) and relation.phase == Phase.SPACE
 		and actor.spatial.ground_point(actor).distance_to(before_refusal) >= 45.0,
 		"an awake refusal walks away without taking control of the camera")
 	await capture_player("02-portrait-refusal")
@@ -96,6 +96,9 @@ func visit() -> void:
 	check(relation.comfortable() and relation.facts.gave_space and relation.phase == Phase.AFTER,
 		"honoring the boundary is a distinct saved fact")
 	var saved: Dictionary = relation.facts.duplicate()
+	tick(110)
+	check(is_equal_approx(view.canvas_transform.x.length(), 1.18), "one Farther press steps back to the middle view")
+	await tap(relation.farther, true)
 	tick(110)
 	check(view.canvas_transform.is_equal_approx(Transform2D.IDENTITY), "giving space restores the base camera")
 	await layout()
@@ -106,6 +109,7 @@ func visit() -> void:
 	await rub(false)
 	release_contact(false)
 	check(relation.phase == Phase.AFTER or relation.phase == Phase.ROOM, "a rub without current consent grants no contact")
+	check("wants space" in relation.caption.text and relation.refusal_time > 0.0, "a new unwanted rub responds visibly")
 	check(actor.annoyance == 0.0 and actor.successful_poke_streak == 0, "an uninvited rub never becomes a poke")
 
 func check_tiers() -> void:
@@ -143,7 +147,7 @@ func returning() -> void:
 	start_contact(true)
 	tick(18)
 	check(relation.phase == Phase.NEAR, "holding still does not pet")
-	release_contact(true)
+	contact_button(body_contact(-44.0), true, false)
 	check(relation.phase == Phase.NEAR and actor.annoyance == 0.0, "a long stationary hold does not poke")
 	await rub(true)
 	check(relation.phase == Phase.PET and actor.annoyance == 0.0 and actor.reaction == Blob.Reaction.NONE,
@@ -159,12 +163,33 @@ func returning() -> void:
 		"reversing the rub reverses the rock without breaking contact")
 	await capture_player("04-landscape-rub-left")
 	await capture_rub_motion()
-	tick(88)
-	check(relation.phase == Phase.PET, "physical contact continues while held")
+	actor.next_idle_at = actor.idle_time
+	for stroke_index in range(42):
+		stroke(true, 44.0 if stroke_index % 2 == 0 else -44.0)
+		tick(27)
+	check(relation.phase == Phase.PET and actor.active_idle == Blob.SpecialIdle.NONE
+		and actor.contact_squint > 0.95, "sustained rubbing outlasts the old timeout and prevents unrelated idle poses")
+	actor.next_idle_at = 1000.0
+	release_contact(true)
+	tick(16)
+	await layout()
+	check(relation.phase == Phase.MORE and "Another rub" in relation.caption.text and actor.eye_open > 1.0,
+		"the blob clearly asks for another rub while willing")
+	await capture_player("05-landscape-another-rub")
+	await rub(true)
+	tick(12)
+	check(relation.phase == Phase.PET and actor.contact_squint > 0.95, "the invited repeat restores the sustained pet pose")
 	release_contact(true)
 	await layout()
-	check(relation.phase == Phase.AFTER and "settles beside" in relation.caption.text, "uninterrupted pet shows brief contentment")
-	await capture_player("05-landscape-release")
+	check(relation.phase == Phase.AFTER and "settles beside" in relation.caption.text, "the repeat ends with a break")
+	for attempt in range(2):
+		start_contact(true)
+		stroke(true, 44.0)
+		release_contact(true)
+		tick(16)
+		check("wants space" in relation.caption.text and relation.refusal_time > 0.45
+			and actor.annoyance == 0.0 and relation.facts == before, "unwanted repeat %d restarts the refusal cue" % attempt)
+	await capture_player("07-landscape-refusal")
 	var after_release: Transform2D = view.canvas_transform
 	tick(110)
 	check(view.canvas_transform.is_equal_approx(after_release) and after_release.x.length() > 1.17
@@ -175,8 +200,7 @@ func returning() -> void:
 		"opening a menu does not change the player's chosen camera distance")
 	await tap(book.handbook, true)
 	await layout()
-	await tap(relation.farther)
-	tick(110)
+	await step_back()
 	check(view.canvas_transform.is_equal_approx(Transform2D.IDENTITY), "Farther deliberately widens after contact")
 	await layout()
 	actor.clock = relation.next_approach
@@ -192,6 +216,7 @@ func returning() -> void:
 	check(actor.annoyance == 0.0, "dragging out and releasing does not poke")
 	tick(110)
 	await layout()
+	await step_back()
 	actor.companion.rest.awake_seconds = 0.0
 	await tap(relation.closer)
 	check(relation.phase == Phase.SPACE, "drowsiness takes priority even at high trust")
@@ -214,11 +239,16 @@ func returning() -> void:
 	tick(56)
 	await rub(true)
 	tick(8)
-	check(view.canvas_transform.is_equal_approx(Transform2D.IDENTITY) and relation.phase == Phase.PET
+	check(is_equal_approx(view.canvas_transform.x.length(), 1.36) and relation.phase == Phase.PET
 		and actor.contact_squint > 0.9 and is_zero_approx(actor.body_angle),
-		"reduced motion holds the camera and body angle but keeps an expressive contact cue")
+		"reduced motion applies the chosen view instantly and keeps the readable contact cue")
 	await capture_player("06-landscape-reduced-motion")
+	actor.companion.rest.awake_seconds = 0.0
+	tick(1)
+	check(relation.phase == Phase.SPACE and relation.refusal_time > 0.0 and "wants space" in relation.caption.text
+		and actor.annoyance == 0.0 and relation.facts == before, "a tired blob visibly withdraws during an active hold")
 	release_contact(true)
+	actor.companion.rest.awake_seconds = 100.0
 	tick(1)
 	relation.hud.reduce_motion = false
 	tick(30)
@@ -227,10 +257,11 @@ func returning() -> void:
 	tick(45)
 	await layout()
 	check(relation.phase == Phase.ROOM and not relation.try_welcome() and relation.facts == before
-		and is_equal_approx(view.canvas_transform.x.length(), 1.18) and actor.contains_touch(body_contact(0.0)),
+		and is_equal_approx(view.canvas_transform.x.length(), 1.36) and actor.contains_touch(body_contact(0.0)),
 		"resize keeps the chosen proximity and hit alignment without keeping the old consent")
 
 func reach_near(context: String) -> void:
+	await step_back()
 	await tap(relation.closer, true)
 	check(relation.phase == Phase.WATCH,
 		"%s waits nearby: phase=%s cue=%s annoyance=%s idle=%s reaction=%s walking=%s cooldown=%s" % [
@@ -244,8 +275,14 @@ func reach_near(context: String) -> void:
 	check(relation.phase == Phase.NEAR and relation.closer.disabled and not relation.farther.disabled
 		and "Hold and gently rub" in relation.caption.text,
 		"slow approach grants explicit permission for a physical gesture")
-	check(view.canvas_transform.x.length() > 1.14 and actor.contains_touch(body_contact(0.0)),
+	check(view.canvas_transform.x.length() > 1.34 and actor.contains_touch(body_contact(0.0)),
 		"the visible body remains hittable through the closer camera")
+
+func step_back() -> void:
+	for _step in range(relation.camera_level):
+		await tap(relation.farther, true)
+	tick(75)
+	await layout()
 
 func body_contact(x: float) -> Vector2:
 	return actor.get_global_transform_with_canvas() * (actor.body_position + Vector2(x, -74.0))
