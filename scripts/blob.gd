@@ -161,8 +161,11 @@ func _ready() -> void:
 			companion = preload("res://scripts/companion.gd").new()
 			add_child(companion)
 			companion.setup(self, discovery, volume_button)
+		if "--dtm-handbook" in OS.get_cmdline_user_args():
+			discovery.enable_m3()
 	# On the initial launch only; respected by the saved mute preference.
-	audio_manager.play_event("user.game_start")
+	if discovery == null or not discovery.store_open():
+		audio_manager.play_event("user.game_start")
 
 func _enable_spatial_playtest() -> void:
 	var room := get_node_or_null("RoomFurniture")
@@ -228,6 +231,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if discovery != null and discovery.store_open():
+		if event.is_action_pressed("ui_cancel"):
+			discovery.m3.leave_store(false)
+		get_viewport().set_input_as_handled()
+		return
 	if spatial != null and spatial.furniture.arranging:
 		spatial.furniture.arrange_input(event)
 		get_viewport().set_input_as_handled()
@@ -239,6 +247,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if companion != null and companion.holds_idle() and event.is_action_pressed("ui_cancel"):
 		companion.interrupt()
+		get_viewport().set_input_as_handled()
+		return
+	if discovery != null and discovery.m3 != null and discovery.m3.hint.visible and event.is_action_pressed("ui_cancel"):
+		discovery.m3.dismiss_guide()
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventMouseButton:
@@ -277,6 +289,8 @@ var companion: Node
 
 func _process(delta: float) -> void:
 	_resize()
+	if discovery != null and discovery.store_open():
+		return
 	if spatial != null and spatial.furniture.arranging:
 		if companion != null:
 			companion.interrupt()
@@ -298,6 +312,8 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 func advance(delta: float) -> void:
+	if discovery != null and discovery.store_open():
+		return
 	var was_asleep := asleep
 	var free_contact := reaction == Reaction.JUMP and _free_jump_enabled() and elapsed < FREE_JUMP_FLIGHT and elapsed+delta >= FREE_JUMP_FLIGHT
 	if free_contact and audio_manager != null:

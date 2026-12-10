@@ -15,6 +15,8 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 ## Recent integrations and review queue
 
+- The [M3 playtest](plans/m3-handbook-playtest.md) adds a skippable Blob Store encounter, an optional discovery guide, persistent Help and five sections in the existing Handbook.
+
 - The [M2 companion playtest](plans/m2-companion-playtest.md) adds natural naps, blob- and player-initiated duets, and one saved musical preference. It includes timed and untimed replies for review in an isolated source profile.
 
 - The T02 review branch adds a muted first visit with three persistent handbook entries and one earned Nightcap. The [discovery playtest](plans/t02-discovery.md) runs in an isolated Windows or Linux x86-64 source profile.

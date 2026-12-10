@@ -139,10 +139,11 @@ func _button(parent: Control, title: String, action: Callable) -> Button:
 func place_panel(safe_rect: Rect2, bottom: float) -> void:
 	panel.reset_size()
 	panel.position = Vector2(safe_rect.get_center().x - panel.size.x / 2.0, bottom - panel.size.y - 8.0)
-	var available: float = maxf(54.0, bottom - safe_rect.position.y - settings.size.y - 64.0)
-	book_scroll.custom_minimum_size.y = minf(available, book_page.get_combined_minimum_size().y)
-	if book.book.is_visible_in_tree():
-		settings.panel.reset_size()
+	if book.m3 == null:
+		var available: float = maxf(54.0, bottom - safe_rect.position.y - settings.size.y - 64.0)
+		book_scroll.custom_minimum_size.y = minf(available, book_page.get_combined_minimum_size().y)
+		if book.book.is_visible_in_tree():
+			settings.panel.reset_size()
 
 func refresh_book() -> void:
 	if mode_button == null:
@@ -151,7 +152,7 @@ func refresh_book() -> void:
 	journal.text = "Trade a tune"
 	if not memory.last.is_empty():
 		journal.text += "\nLast duet: " + TUNES[memory.last.tune][0]
-	if preferred_tune() != "":
+	if book.m3 == null and preferred_tune() != "":
 		journal.text += "\nOften offers " + TUNES[preferred_tune()][0]
 	mode_button.text = "Duet timing: Untimed" if untimed else "Duet timing: Timed"
 	settings.get_parent().request_layout()

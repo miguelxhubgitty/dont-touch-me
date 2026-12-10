@@ -239,6 +239,10 @@ func register(name: String, version: int, default_data, validate: Callable, migr
 func get_section(name: String):
 	return _copy(_sections[name].data) if _sections.has(name) else null
 
+## True when startup loaded an existing supported save, including one recovered from backup.
+func has_loaded_profile() -> bool:
+	return _loaded_schema > 0
+
 ## True when set_section(name, ...) would be accepted and written: registered, not locked by a
 ## newer game version, and saving enabled. Read-only: changes nothing.
 func can_write(name: String) -> bool:

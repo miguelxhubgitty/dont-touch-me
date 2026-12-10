@@ -30,6 +30,7 @@ var watching_space := false
 var quiet_seconds := 0.0
 var sleep_seconds := 0.0
 var focused := true
+var m3: Node
 
 var book := VBoxContainer.new()
 var handbook: Button
@@ -51,6 +52,15 @@ func setup(blob, controls) -> void:
 	_build_book()
 	_build_notices()
 	settings.panel.visibility_changed.connect(_panel_changed)
+
+func enable_m3() -> void:
+	prompt.hide()
+	m3 = preload("res://scripts/onboarding.gd").new()
+	add_child(m3)
+	m3.setup(self)
+
+func store_open() -> bool:
+	return m3 != null and m3.store_card.visible
 
 static func validate(data) -> bool:
 	if not data is Dictionary:
@@ -125,6 +135,8 @@ func position_notices(safe: Rect2) -> void:
 	for panel in [prompt, toast]:
 		panel.reset_size()
 		panel.position = Vector2(safe.get_center().x - panel.size.x * 0.5, safe.position.y + 81.0)
+	if m3 != null:
+		m3.place_cards(safe)
 
 func _refresh_book() -> void:
 	for id in NOTES:
@@ -146,13 +158,18 @@ func _book_changed() -> void:
 	if book.is_visible_in_tree():
 		_dismiss_prompt()
 		_refresh_book()
-		(actions[HUMMING] as Button).grab_focus.call_deferred()
-	elif _read_new_notes:
+		if m3 != null:
+			m3.book_opened()
+		else:
+			(actions[HUMMING] as Button).grab_focus.call_deferred()
+	elif _read_new_notes and (m3 == null or m3.saw_discoveries):
 		new_notes.clear()
 		_refresh_book()
-		if not panel_open():
+		if not panel_open() and m3 == null:
 			handbook.grab_focus.call_deferred()
 	_read_new_notes = book.is_visible_in_tree()
+	if m3 != null and not _read_new_notes:
+		m3.book_closed()
 
 func _panel_changed() -> void:
 	if settings.panel.visible:
@@ -163,36 +180,45 @@ func panel_open() -> bool:
 
 func dismiss_book() -> void:
 	settings.panel.hide()
-	if handbook.visible:
+	if m3 == null and handbook.visible:
 		handbook.grab_focus()
 
 func _choose(id: String) -> void:
 	dismiss_book()
 	match id:
 		HUMMING:
-			if actor.active_idle == actor.SpecialIdle.HUMMING or hum_requested:
-				return
-			if not _room_visible() or actor.asleep or actor.sleep_due(actor.idle_time) or _busy():
-				_notice("Maybe later.")
-			else:
-				hum_requested = true
+			request_hum()
 		SPACE:
 			watching_space = true
 			quiet_seconds = 0.0
 		SLEEPING:
-			for button in settings.get_parent().customization_bar.get_children():
-				if button.text == "Wardrobe" and button.visible:
-					button.pressed.emit()
-					break
+			open_item_menu("Wardrobe")
+
+func request_hum() -> bool:
+	if actor.active_idle == actor.SpecialIdle.HUMMING or hum_requested:
+		return true
+	if not _room_visible() or actor.asleep or actor.sleep_due(actor.idle_time) or _busy():
+		_notice("Maybe later.")
+		return false
+	hum_requested = true
+	return true
+
+func open_item_menu(title: String) -> void:
+	for button in settings.get_parent().customization_bar.get_children():
+		if button.text == title and button.visible:
+			button.pressed.emit()
+			return
 
 func _room_visible() -> bool:
-	return focused and actor.is_visible_in_tree() and not panel_open()
+	return focused and actor.is_visible_in_tree() and not panel_open() and not store_open()
 
 func _busy() -> bool:
 	return actor.reaction != actor.Reaction.NONE or actor.jump_returning \
 		or (actor.spatial != null and (actor.spatial.walking or actor.spatial.elevation > 0.0))
 
 func cancel_observation(left_room := false) -> void:
+	if watching_hum and m3 != null:
+		m3.hum_interrupted()
 	watching_hum = false
 	quiet_seconds = 0.0
 	sleep_seconds = 0.0
@@ -203,10 +229,14 @@ func _decline_request() -> void:
 	if hum_requested:
 		hum_requested = false
 		_notice("Maybe later.")
+		if m3 != null:
+			m3.hum_interrupted()
 
 func room_tapped(accepted: bool) -> void:
 	quiet_seconds = 0.0
 	if accepted:
+		if watching_hum and m3 != null:
+			m3.hum_interrupted()
 		watching_space = true
 		watching_hum = false
 		sleep_seconds = 0.0
@@ -223,7 +253,12 @@ func hum_started() -> void:
 
 func hum_ended(completed: bool) -> void:
 	if completed and watching_hum and _room_visible():
-		record(HUMMING)
+		if m3 != null and receipts.has(HUMMING):
+			m3.known_hum_observed()
+		else:
+			record(HUMMING)
+	elif watching_hum and m3 != null:
+		m3.hum_interrupted()
 	watching_hum = false
 
 func advance_observation(delta: float, was_asleep: bool) -> void:
@@ -265,6 +300,8 @@ func record(id: String) -> bool:
 	new_notes[id] = true
 	_refresh_book()
 	_notice(NOTES[id][0] + ". " + NOTES[id][2])
+	if m3 != null:
+		m3.discovery_saved(id)
 	return true
 
 func show_notice(caption: String) -> void:
