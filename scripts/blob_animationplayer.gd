@@ -280,7 +280,7 @@ func _update_pose() -> void:
 			eyes.scale.y = eye_open
 		else:
 			eyes.scale.y = maxf(2.0/21,eye_open)
-	_update_humming_eyes()
+	_update_eye_shapes()
 	if uses_authored_reaction() and _startled_active():
 		var left := _startled_aperture(eyes.scale.y * left_eye.scale.y)
 		var right := _startled_aperture(eyes.scale.y * right_eye.scale.y)
@@ -308,12 +308,12 @@ func _update_pose() -> void:
 	if attachments != null:
 		attachments.sync()
 
-func _update_humming_eyes() -> void:
-	if humming_squint > 0.0:
+func _update_eye_shapes() -> void:
+	if humming_squint > 0.0 or contact_squint > 0.0:
 		var shape := PackedVector2Array()
 		var radius := Vector2(13.5, 21.0)
 		for point in oval_eye:
-			shape.append(_soft_squint_point(point / radius, humming_squint) * radius)
+			shape.append(_eye_shape_point(point / radius, humming_squint, contact_squint) * radius)
 		left_eye.polygon = shape
 		right_eye.polygon = shape
 		eyes_morphed = true

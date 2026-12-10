@@ -107,6 +107,7 @@ var body_scale := Vector2.ONE
 var body_angle := 0.0
 var eye_open := 1.0
 var humming_squint := 0.0
+var contact_squint := 0.0
 var gaze := Vector2.ZERO
 var idle_gaze := Vector2.ZERO
 var gaze_timer := 1.0
@@ -194,7 +195,7 @@ func _resize() -> void:
 		return
 	last_size = size
 	if relationship != null:
-		relationship.suspend()
+		relationship.cancel()
 	if companion != null:
 		companion.interrupt()
 	if discovery != null:
@@ -226,7 +227,7 @@ func set_spatial_ground(point: Vector2) -> void:
 
 func _notification(what: int) -> void:
 	if relationship != null and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED]:
-		relationship.suspend()
+		relationship.cancel()
 	if companion != null and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED]:
 		companion.interrupt()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -841,6 +842,7 @@ func _update_pose() -> void:
 	body_scale = Vector2(1.0 + breath * 0.018, 1.0 - breath * 0.022)
 	body_angle = 0.0
 	eye_open = 0.07 if asleep else (0.08 if blink_remaining > 0.0 else 1.0)
+	contact_squint = 0.0
 	gaze = idle_gaze
 	spike_extension = 0.0
 	turn_amount = 0.0
@@ -1097,15 +1099,21 @@ func _soft_squint_point(unit_point: Vector2, strength: float) -> Vector2:
 	var arch_y := -0.18 * (1.0 - unit_point.x * unit_point.x)
 	return Vector2(unit_point.x, lerpf(unit_point.y, arch_y + 0.13 * unit_point.y, strength))
 
-func _ellipse(center: Vector2, radius: Vector2, color: Color, canvas: CanvasItem = null, squint := 0.0, fringe := 0.0) -> void:
+func _eye_shape_point(point: Vector2, squint: float, contact: float) -> Vector2:
+	var shape := _soft_squint_point(point, squint)
+	var smile := -0.42 * (1.0 - point.x * point.x) + 0.23 * point.y
+	return Vector2(point.x, lerpf(shape.y, smile, contact))
+
+func _ellipse(center: Vector2, radius: Vector2, color: Color, canvas: CanvasItem = null, squint := 0.0,
+	fringe := 0.0, contact := 0.0) -> void:
 	if canvas == null:
 		canvas = self
 	var points := PackedVector2Array()
 	for i in range(48):
 		var a := TAU * float(i) / 48.0
 		var point := Vector2(cos(a), sin(a))
-		if squint > 0.0:
-			point = _soft_squint_point(point, squint)
+		if squint > 0.0 or contact > 0.0:
+			point = _eye_shape_point(point, squint, contact)
 		points.append(center + point * radius)
 	canvas.draw_colored_polygon(points, color)
 	if fringe > 0.0:
@@ -1174,7 +1182,8 @@ func _draw() -> void:
 				radius_y = 21.0 * _startled_aperture(radius_y / 21.0)
 				if radius_y <= 0.0:
 					continue
-			_ellipse(eye, Vector2(13.5 * (1.0 - turn_amount * 0.8), radius_y), Color(WHITE, face_alpha), self, humming_squint, fringe)
+			_ellipse(eye, Vector2(13.5 * (1.0 - turn_amount * 0.8), radius_y), Color(WHITE, face_alpha), self,
+				humming_squint, fringe, contact_squint)
 	if turn_amount > 0.1:
 		draw_arc(Vector2(0, -105), 21, 0.35, 1.5, 20, Color(0.30, 0.30, 0.31, turn_amount * 0.45), 2.0, true)
 	if touch_flash > 0.0:

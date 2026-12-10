@@ -306,6 +306,9 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 			if route_path.is_empty():
 				target_id = ""
 				status = "At furniture anchor"
+	elif actor.relationship != null and actor.relationship.is_retreating() and is_zero_approx(elevation):
+		next = actor.relationship.retreat_step(ground, delta)
+		_defer_wander()
 	elif is_zero_approx(elevation):
 		var can_wander: bool = actor.idle_time < 12.0
 		if actor.relationship != null and actor.relationship.holds_idle():

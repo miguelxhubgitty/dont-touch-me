@@ -151,13 +151,15 @@ func _button(parent: Control, title: String, action: Callable) -> Button:
 func place_panel(safe_rect: Rect2, bottom: float) -> void:
 	panel.reset_size()
 	var center := Vector2(safe_rect.get_center().x, bottom)
+	var transform: Transform2D = actor.get_global_transform_with_canvas()
+	var subject: Vector2 = transform * (actor.body_position - Vector2(0.0, 184.0))
 	if phase == Phase.OFFER:
-		center.x = clampf(actor.body_position.x, safe_rect.position.x + panel.size.x * 0.5 + 18.0,
+		center.x = clampf(subject.x, safe_rect.position.x + panel.size.x * 0.5 + 18.0,
 			safe_rect.end.x - panel.size.x * 0.5 - 18.0)
-		center.y = clampf(actor.body_position.y - 184.0, safe_rect.position.y + panel.size.y + 90.0, bottom)
+		center.y = clampf(subject.y, safe_rect.position.y + panel.size.y + 90.0, bottom)
 	panel.position = center - Vector2(panel.size.x * 0.5, panel.size.y + 18.0)
 	if duet_active():
-		var body := Rect2(actor.body_position - Vector2(110.0, 165.0), Vector2(220.0, 180.0))
+		var body: Rect2 = transform * Rect2(actor.body_position - Vector2(110.0, 165.0), Vector2(220.0, 180.0))
 		if Rect2(panel.position, panel.size).intersects(body):
 			if safe_rect.size.x >= 950.0:
 				panel.position.x = safe_rect.position.x + 18.0 if body.get_center().x > safe_rect.get_center().x \
@@ -169,7 +171,8 @@ func place_panel(safe_rect: Rect2, bottom: float) -> void:
 func _draw_offer_tail() -> void:
 	if phase != Phase.OFFER:
 		return
-	var x := clampf(actor.body_position.x - panel.position.x, 30.0, panel.size.x - 30.0)
+	var subject: Vector2 = actor.get_global_transform_with_canvas() * actor.body_position
+	var x := clampf(subject.x - panel.position.x, 30.0, panel.size.x - 30.0)
 	var y := panel.size.y - 1.0
 	var fill: Color = settings.get_parent().RoomTheme.PAPER
 	panel.draw_colored_polygon(PackedVector2Array([Vector2(x - 11.0, y), Vector2(x + 11.0, y),
