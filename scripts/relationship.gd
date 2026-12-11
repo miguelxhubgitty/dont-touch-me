@@ -568,7 +568,7 @@ func _update_view(delta: float) -> void:
 		# Framed low, so stepping back into the room has space without a pan.
 		var low := INF if safe_area.has_area() and dock_top > 0.0 else -size.y * camera_focus.y * held_extra
 		held_shift = _framed_shift(size, held_extra, Vector2(-size.x * camera_focus.x * held_extra, low))
-	else:
+	elif _player_moves_blob():
 		held_extra = minf(held_extra, fit)
 		held_shift = _framed_shift(size, held_extra, held_shift)
 	var target_extra := held_extra
@@ -585,6 +585,15 @@ func _update_view(delta: float) -> void:
 	view.canvas_transform = Transform2D(0.0, Vector2.ONE * (1.0 + extra), 0.0, shift) * base_canvas
 	if (previous != camera_amount or previous_offset != camera_offset) and actor.companion.panel.visible:
 		hud.request_layout()
+
+## Whether the player's own action is moving the blob, so a held view may follow it: a poke reaction,
+## or an approach or contact phase. The blob's own walking, activities and refusal retreat never move
+## the view the player chose (plans/close-view-stationary.md).
+func _player_moves_blob() -> bool:
+	var room = actor.spatial
+	if is_retreating() or (room != null and (room.walking or room.activities.active())):
+		return false
+	return actor.reaction != actor.Reaction.NONE or phase != Phase.ROOM
 
 func _frame_bounds() -> Rect2:
 	var top := 54.0 + _offer_reserve()
