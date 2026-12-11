@@ -257,6 +257,7 @@ func run() -> void:
 	await check_furnished_edge(view, actor, room, bed)
 	view.free()
 	await process_frame
+	preload("res://tests/save_test_cleanup.gd").discard(self)
 	await cleanup.finish(self, 1 if failures else 0)
 
 func arm_sleep(actor: Node2D) -> void:

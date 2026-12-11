@@ -53,6 +53,7 @@ func run() -> void:
 			for perspective in [false, true]:
 				await exercise(customization, dimensions, authored, perspective)
 	await navigation_cases(customization)
+	preload("res://tests/save_test_cleanup.gd").discard(self)
 	await audio_cleanup.finish(self, 1 if failures else 0)
 
 func navigation_cases(customization: Node) -> void:
