@@ -1,6 +1,6 @@
 # Autonomous room activities, batch 2: tea, eating and knitting
 
-**Status:** Design approved by the owner on December 11, 2026 (all six decisions below). Implemented on `claude/room-activities-batch2` (draft PR #108), verified as listed under *Implementation*, awaiting review. It builds on batch 1 ([room-activities.md](room-activities.md), draft PR #107), which must merge first. Toys, M4 and general animation transitions stay paused.
+**Status:** Design approved by the owner on December 11, 2026 (all six decisions below). Merged on December 11, 2026 in PR #108 (merge `34d5aea`) after independent review, on top of batch 1 (PR #107). Verification is listed under *Implementation*. Toys, further activities, M4 and general animation transitions stay paused.
 
 ## What the player sees
 

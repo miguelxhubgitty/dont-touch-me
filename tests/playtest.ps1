@@ -15,6 +15,10 @@ Companion mode adds the M2 rest cycle, duet and memory. Add -Spatial for the com
 Handbook mode adds the M3 store and guide to the companion playtest.
 Add -Relationship to try slow approach, trust, and petting with the isolated Handbook profile.
 Player mode uses the ordinary Windows source entry with no developer flags or grants.
+-TimeScale runs game time faster (Godot's --time-scale) to shorten waits; sound keeps normal speed,
+so use it for waiting, not for timed duets or judging feel.
+-Godot must name Godot's console build on Windows (the default `godot` shim does); the windowed
+build returns no exit code, so the import check would fail.
 
 .EXAMPLE
 pwsh -File tests/playtest.ps1 -Feature wardrobe
@@ -33,7 +37,8 @@ param(
     [switch]$Fallback,
     [switch]$Discovery,
     [switch]$Relationship,
-    [ValidateRange(0, 3600)][int]$QuitAfterFrames = 0
+    [ValidateRange(0, 3600)][int]$QuitAfterFrames = 0,
+    [ValidateRange(1.0, 9.0)][double]$TimeScale = 1.0
 )
 $ErrorActionPreference = 'Stop'
 if ($Spatial -and $Feature -notin @('combined', 'companion', 'handbook')) { throw '-Spatial requires -Feature combined, companion or handbook.' }
@@ -61,6 +66,7 @@ $profileDir = (Resolve-Path -LiteralPath $profileDir).Path
 $size = if ($Orientation -eq 'landscape') { '1280x720' } else { '432x768' }
 $arguments = @('--path', $root, '--resolution', $size)
 if ($QuitAfterFrames) { $arguments += @('--quit-after', "$QuitAfterFrames") }
+if ($TimeScale -ne 1.0) { $arguments += @('--time-scale', $TimeScale.ToString([Globalization.CultureInfo]::InvariantCulture)) }
 $playtestMode = $Feature
 if ($Feature -in @('companion', 'handbook')) {
     $playtestMode = if ($Spatial) { 'combined' } else { 'discovery' }
