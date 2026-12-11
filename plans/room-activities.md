@@ -1,6 +1,6 @@
 # Autonomous room activities: reading and zoomies
 
-**Status:** Batch 1 (reading and zoomies) is approved by the owner, as of December 11, 2026. It comes from the private autonomous-activities proposal. Implementation is on `claude/room-activities`, and rendered previews come before any further activity. Tea, eating, knitting, toy play and the M4 backlog stay staged behind this review. General animation transitions remain paused.
+**Status:** Batch 1 (reading and zoomies) was approved by the owner and merged on December 11, 2026 in PR #107 (merge `4f76112`) after independent review, including the Zoomies completion fix below. Tea, snack and knitting followed in [batch 2](room-activities-batch2.md). No further activities are planned yet. General animation transitions and M4 remain paused.
 
 ## What the player sees
 
