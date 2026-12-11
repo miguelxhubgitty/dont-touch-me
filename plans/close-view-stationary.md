@@ -1,6 +1,6 @@
 # Close view stays still during autonomous movement
 
-**Status:** Requested by the owner on December 11, 2026: "The player's selected perspective should remain stationary during autonomous movement." Implemented on `claude/close-view-stationary` for review; not merged. It supersedes one rule of the approved [contact and camera framing](contact-camera.md) (item 3, "moves only if the blob would otherwise leave the frame") for the blob's own movement.
+**Status:** Requested by the owner on December 11, 2026: "The player's selected perspective should remain stationary during autonomous movement." Merged on December 11, 2026 in PR #111 (merge `65c2bef`) after independent review. It supersedes one rule of the approved [contact and camera framing](contact-camera.md) (item 3, "moves only if the blob would otherwise leave the frame") for the blob's own movement.
 
 ## Player-visible behavior
 

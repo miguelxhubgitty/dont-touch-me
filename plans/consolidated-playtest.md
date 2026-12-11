@@ -1,6 +1,6 @@
 # Consolidated Windows playtest
 
-**Status:** Prepared December 11, 2026 for the owner's playtest of `main` at `34d5aea` (after #107, #108 and #109). Only the walkthrough and one launcher option were added; no gameplay changed. Shortened to about 18 minutes on December 11, 2026 at the owner's request, using `-TimeScale 3` for the waiting. M4, general animation transitions and further activities stay paused.
+**Status:** Prepared December 11, 2026 for the owner's playtest of the integrated `main` (#107, #108, #109 and the close-view fix #111). Only the walkthrough and one launcher option were added; no gameplay changed. Shortened to about 18 minutes on December 11, 2026 at the owner's request, using `-TimeScale 3` for the waiting. M4, general animation transitions and further activities stay paused until the owner's playtest.
 
 One fresh profile covers every player-facing system on the ordinary Windows route. That route is the one a player gets, with no developer flags, grants or overlays. The launcher only moves the save into `test-output/playtest/player/profile-walkthrough`, so your real save is never read or written. Rewards are earned the ordinary way; the walkthrough orders them so each one unlocks the next. Times are estimates.
 
