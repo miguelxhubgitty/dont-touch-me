@@ -4,6 +4,8 @@ extends "res://tests/discovery.gd"
 ## (Windows); "activities" runs the same mechanics with the combined playtest flags on any platform,
 ## where the two Handbook entries stay hidden as before. DTM_ACTIVITY_FRAMES=<dir> also
 ## saves numbered frames of each activity for the rendered previews (needs a real renderer).
+## A "-procedural" suffix on any mode runs the same checks on the procedural fallback renderer.
+## DTM_ACTIVITY_SOUND=1 plays the game's sound (run with a real audio driver) and lists what played.
 const Activities := preload("res://scripts/room_activities.gd")
 const Kind := Activities.Kind
 const APhase := Activities.Phase
@@ -28,13 +30,18 @@ func run() -> void:
 	items = root.get_node("Customization")
 	frames_dir = OS.get_environment("DTM_ACTIVITY_FRAMES")
 	player = mode.begins_with("player")
+	var procedural := mode.ends_with("-procedural")
+	var shape := mode.trim_suffix("-procedural")
 	view = SubViewport.new()
-	view.size = Vector2i(720, 1280) if mode == "player-activities" else (Vector2i(2276, 1280) if player else Vector2i(1280, 720))
+	view.size = Vector2i(720, 1280) if shape == "player-activities" else (Vector2i(2276, 1280) if player else Vector2i(1280, 720))
 	if not frames_dir.is_empty() or not OS.get_environment("DTM_PLAYER_SCREENSHOTS").is_empty():
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	view.handle_input_locally = true
 	root.add_child(view)
 	actor = Game.instantiate()
+	if procedural:
+		actor.use_adobe_idle = false
+		actor.use_adobe_reactions = false
 	view.add_child(actor)
 	actor.set_process(false)
 	actor.rng.seed = 9
@@ -45,6 +52,15 @@ func run() -> void:
 		check(false, "the player room enables spatial movement, the companion and the Handbook")
 		await audio_cleanup.finish(self, 1)
 		return
+	check(actor.use_adobe_idle != procedural, "the requested renderer is in use")
+	if not OS.get_environment("DTM_ACTIVITY_SOUND").is_empty():
+		actor.audio_manager.muted = false
+		actor.audio_manager.set_focused(true)
+		actor.audio_manager.event_played.connect(func(event_name: String) -> void:
+			var during := "none"
+			if actor.spatial.activities.active():
+				during = Activities.Phase.keys()[actor.spatial.activities.phase]
+			print("SOUND %s during %s" % [event_name, during]))
 	motion = actor.spatial
 	acts = motion.activities
 	room = actor.get_node("RoomFurniture")
@@ -191,6 +207,20 @@ func interruptions() -> void:
 	check(not acts.active() and actor.reaction != Blob.Reaction.NONE and is_equal_approx(rest_alpha(stool_key), 1.0),
 		"a poke ends reading at once, plays the reaction and returns the book")
 	tick(240)
+	# Opening Arrange ends it the same way, and nothing starts until Done.
+	ready_quiet(Kind.ZOOM)
+	check(wait_for(func(): return acts.phase == APhase.READ, 900), "reading starts before Arrange opens")
+	room._enter_arrange()
+	tick(1)
+	check(room.arranging and not acts.active() and is_equal_approx(rest_alpha(stool_key), 1.0),
+		"opening Arrange ends reading at once and returns the book")
+	ready_quiet(Kind.ZOOM)
+	tick(180)
+	check(not acts.active(), "no activity starts while Arrange is open")
+	room._finish_arrange()
+	tick(1)
+	ready_quiet(Kind.ZOOM)
+	check(wait_for(func(): return acts.phase == APhase.READ, 900), "reading resumes after Arrange closes")
 	# Moving the furniture away ends it.
 	ready_quiet(Kind.ZOOM)
 	check(wait_for(func(): return acts.phase == APhase.READ, 900), "reading starts before the stool is removed")
@@ -206,6 +236,12 @@ func interruptions() -> void:
 	tick(1)
 	check(not acts.active(), "opening the Handbook ends zoomies")
 	await tap(dock("Handbook"), true)
+	ready_quiet(Kind.READ)
+	check(wait_for(func(): return acts.phase == APhase.DASH, 120), "zoomies start before Arrange opens")
+	room._enter_arrange()
+	tick(1)
+	check(room.arranging and not acts.active(), "opening Arrange ends zoomies at once")
+	room._finish_arrange()
 	# A player approach (relationship hold) ends it too.
 	ready_quiet(Kind.READ)
 	check(wait_for(func(): return acts.active(), 60), "zoomies start again")
