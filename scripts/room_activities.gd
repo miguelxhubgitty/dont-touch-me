@@ -56,6 +56,9 @@ var stand := Vector2.ZERO
 var side := 1.0
 ## Zoomies: remaining lookout points after the current leg, and the current leg's time budget.
 var legs := PackedVector2Array()
+## Ground distance actually covered during the dash; zoomies only count as seen when it is long enough.
+var dash_travel := 0.0
+var dash_from := Vector2.ZERO
 var leg_time := 0.0
 var leg_budget := 0.0
 var leg_goal := Vector2.ZERO
@@ -153,7 +156,9 @@ func zoom_loop(movement, ground: Vector2) -> PackedVector2Array:
 		var point: Vector2 = movement.keep_visible(area.position + fraction * area.size, viewport)
 		var reach: float = maxf(0.0, movement.visible_limit(point.y, viewport) - ZOOM_MARGIN)
 		point.x = clampf(point.x, -reach, reach)
-		if movement.navigation.segment_clear(point, point) and point.distance_to(ground) >= 81.0:
+		# At a held close view the blob's own walking stays inside it, so only points it can reach count.
+		var reachable: bool = movement.view_step(actor, ground, point, viewport).is_equal_approx(point)
+		if reachable and movement.navigation.segment_clear(point, point) and point.distance_to(ground) >= 81.0:
 			points.append(point)
 	if points.size() < 2:
 		return PackedVector2Array()
@@ -255,8 +260,12 @@ func step(movement, ground: Vector2, delta: float) -> Vector2:
 		Phase.WIND_UP:
 			if elapsed >= WIND_UP_TIME:
 				_enter(Phase.DASH)
+				dash_travel = 0.0
+				dash_from = ground
 				_next_leg(movement, ground)
 		Phase.DASH:
+			dash_travel += ground.distance_to(dash_from)
+			dash_from = ground
 			leg_time += delta
 			# A leg the band or the view keeps from arriving (no progress, or over its time) ends there.
 			var left := ground.distance_to(leg_goal)
@@ -264,6 +273,10 @@ func step(movement, ground: Vector2, delta: float) -> Vector2:
 			leg_left = left
 			if (movement.route_path.is_empty() or stalled or leg_time > leg_budget) and not _next_leg(movement, ground):
 				movement.route_path.clear()
+				if dash_travel < ZOOM_MIN:
+					# Kept from really running (the view or the band held it back): no landing, no record.
+					_finish(false)
+					return ground
 				_enter(Phase.LAND)
 				return ground
 			var next: Vector2 = movement.advance_route(ground, ZOOM_SPEED * delta)

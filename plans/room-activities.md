@@ -45,6 +45,7 @@ RoomActivities (owned by SpatialMovement, one per blob)
         -> RETURN 0.63 s (book closes and fades back to its rest) -> done(record "reading")
   ZOOM: WIND_UP 0.54 s (crouch, wide eyes, wiggle toward the first leg)
         -> DASH (2-3 lookout legs at 486/s in the visible band, stretched lean, speed lines)
+           if the dash covered less than 270 units: end, no landing, no record
         -> LAND 0.36 s (squash) -> PANT 1.8 s (curved eyes, quick breaths) -> done(record "zoomies")
   done: kind = NONE, wander stays REST, next_at = clock + rand(27, 45), last_kind = kind
   interrupt (poke, hold, sleep due, panel, Arrange, prop moved): end at once, no record, pause
@@ -54,7 +55,7 @@ RoomActivities (owned by SpatialMovement, one per blob)
 
 - The reading furniture is moved, removed or put into Arrange: the activity ends, and the book is back on the furniture or gone with it.
 - The route is blocked, or the stand point is too far: reading is not chosen. A route that changes during the approach is recomputed once; if it fails, the activity ends.
-- Zoomies use the room's navigation, so they never enter furniture footprints, and they keep the blob's own walking band and held view.
+- Zoomies use the room's navigation, so they never enter furniture footprints, and they keep the blob's own walking band and held view. They are planned only through lookouts the blob can reach within a held close view, and they count as seen only if the dash really covered the 270-unit loop minimum.
 - A poke during any phase plays the normal reaction from the blob's current position. An approach, offer or welcome waits until the activity ends.
 - Both renderers show the same pose layer. The book is drawn in code in front of the body. Both orientations are covered, the activities read in muted play, and saves are unchanged apart from the two Handbook receipts.
 - Verify: start, completion and each interruption; no repeats; pause timing; footprint safety; Handbook record and hint; both renderers and both orientations. Rendered previews go to the owner for review.
@@ -69,6 +70,15 @@ The owner approved these four deviations from the pseudocode above on December 1
 2. **Offers and welcomes come first.** No activity starts when a duet offer or the voluntary welcome is due within 13.5 s, which is about the longest activity. Without this, the returning-blob duet offer in `player-memory` was pushed past its window.
 3. **Zoom legs stay inside the walking band.** Lookouts sit 36 px inside the visible band, so the stretched dash pose never triggers the anti-clipping push. A leg that stops making progress (blocked by the view or band) or runs over its time ends early, and the next leg or the landing follows.
 4. **Reading spots stay in the visible band.** The stand points are 207 px (side table) and 198 px (stool) beside the furniture centre. Only spots inside the blob's own visible band count, so the whole reading stays on screen.
+
+### Review fix: zoomies completion (December 11, 2026)
+
+Codex's independent review of `00c2e23` found one blocker. With the camera held at the closest view, `zoom_loop` planned a loop across the whole floor band, but `SpatialMovement.view_step` keeps the blob's own walking inside the held view. Every leg stalled at once and ended early (deviation 3), and the routine still landed, panted and saved Zoomies after about 7 units of travel. Two changes, as the owner instructed:
+
+- **Completion criterion.** `RoomActivities` measures the ground distance actually covered during `DASH` (`dash_travel`). A dash that ends under `ZOOM_MIN` (270 units, the approved loop minimum) ends at once with no landing and no record; the usual pause and no-repeat rule apply. At the default view the shortest completed dash across all 23 seeded runs was 353 units, so ordinary zoomies are unaffected.
+- **Planning (root cause).** `zoom_loop` keeps only lookouts that `view_step` leaves unchanged from the current position, which carries out the "keep the held view" rule above. At the held closest view no loop fits, so zoomies are not offered; without a held view nothing changes, and seeded runs choose exactly as before.
+
+Tests: `zoomies_held_view` holds the closest view through the ordinary Closer control. It checks that every planned point is reachable, that anything the scheduler offers there records only after a real run, and that a dash shorter than the minimum neither lands nor records. Codex's reproduction now finds no loop at that view and no receipt.
 
 ## Verification
 

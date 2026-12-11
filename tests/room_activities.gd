@@ -17,6 +17,7 @@ var motion
 var acts
 var frames_dir := ""
 var frame_index := 0
+var focus_losses := 0
 var player := true
 
 func run() -> void:
@@ -29,6 +30,10 @@ func run() -> void:
 	store = root.get_node("SaveStore")
 	items = root.get_node("Customization")
 	frames_dir = OS.get_environment("DTM_ACTIVITY_FRAMES")
+	if not frames_dir.is_empty():
+		# Capturing frames needs a real window, which takes part in OS focus. Losing focus correctly
+		# leaves the room unwatched (activities end and none start), so keep the window out of it.
+		root.unfocusable = true
 	player = mode.begins_with("player")
 	var procedural := mode.ends_with("-procedural")
 	var shape := mode.trim_suffix("-procedural")
@@ -76,6 +81,7 @@ func run() -> void:
 	await zoomies(mode)
 	await interruptions()
 	choice_rules()
+	await zoomies_held_view()
 	handbook()
 	print("Room activities (%s): %d failure(s)" % [mode, failures])
 	await audio_cleanup.finish(self, 1 if failures else 0)
@@ -107,6 +113,17 @@ func place_only(item: String, point := Vector2.INF) -> void:
 func rest_alpha(key: String) -> float:
 	var piece = room.pieces.get(key)
 	return piece.book.alpha if piece != null and piece.book != null else -1.0
+
+## A real window can still lose OS focus (another window, or a parallel run). The game then
+## treats the room as unwatched and resumes the actor's own processing on focus in; the test
+## restores its own clock-driven state instead and reports the loss.
+func tick(count: int) -> void:
+	if not frames_dir.is_empty() and not book.focused:
+		focus_losses += 1
+		print("NOTE the preview window lost focus (%d); restoring the test's focus state" % focus_losses)
+		book.focused = true
+		actor.set_process(false)
+	super(count)
 
 func save_frame(prefix: String) -> void:
 	if frames_dir.is_empty():
@@ -249,6 +266,72 @@ func interruptions() -> void:
 	tick(1)
 	check(not acts.active(), "an approach takes priority over an activity")
 	actor.relationship.phase = actor.relationship.Phase.ROOM
+
+## At a held close view the blob's own walking stays inside it (SpatialMovement.view_step). Zoomies are
+## planned only through points it can reach there, and they record only when the dash really ran
+## (Codex review of #107: a held view once let a dash of a few units record Zoomies).
+func zoomies_held_view() -> void:
+	await place_only("", Vector2.ZERO)
+	ready_quiet(Kind.READ)
+	actor.next_idle_at = actor.idle_time + 1000.0
+	acts.next_at = acts.clock + 1000.0
+	var relation = actor.relationship
+	for press in range(4):
+		if relation.camera_level >= 2:
+			break
+		await tap(relation.closer, true)
+		tick(120)
+		await layout()
+	var escape := InputEventKey.new()
+	escape.keycode = KEY_ESCAPE
+	escape.pressed = true
+	view.push_input(escape, true)
+	tick(90)
+	await layout()
+	check(relation.phase == relation.Phase.ROOM and relation.camera_level == 2 and relation.held_view_rect().has_area(),
+		"two Closer presses and Escape leave the room held at the closest view")
+	var had: bool = book.receipts.has(book.ZOOMIES)
+	var receipt = book.receipts.get(book.ZOOMIES)
+	book.receipts.erase(book.ZOOMIES)
+	var ground: Vector2 = motion.ground_point(actor)
+	var size: Vector2 = actor.last_size
+	var planned: PackedVector2Array = acts.zoom_loop(motion, ground)
+	check(Array(planned).all(func(point): return motion.view_step(actor, ground, point, size).is_equal_approx(point)),
+		"zoomies plan only through points the held view lets the blob reach: %s" % [planned])
+	# Whatever the scheduler offers here, it records Zoomies only after a real run.
+	ready_quiet(Kind.READ)
+	tick(1)
+	if acts.kind == Kind.ZOOM:
+		check(wait_for(func(): return not acts.active(), 600), "zoomies offered at the held view end")
+		check(acts.completed != Kind.ZOOM or acts.dash_travel >= Activities.ZOOM_MIN,
+			"zoomies at the held view count only after %d units: ran %.0f" % [Activities.ZOOM_MIN, acts.dash_travel])
+	else:
+		check(not acts.active(), "with no room to run at the held view, zoomies are not offered")
+	# A dash shorter than the loop minimum (here, started directly) ends with no landing and no record.
+	acts.interrupt()
+	ready_quiet(Kind.READ)
+	acts.next_at = acts.clock + 1000.0
+	ground = motion.ground_point(actor)
+	acts.start_zoomies(motion, PackedVector2Array([ground + Vector2(63.0, 0.0), ground]))
+	var landed := {"seen": false}
+	check(wait_for(func():
+		landed.seen = landed.seen or acts.phase == APhase.LAND
+		return not acts.active(), 600), "a short dash ends")
+	check(not landed.seen and acts.completed == Kind.NONE and acts.dash_travel < Activities.ZOOM_MIN
+		and not book.receipts.has(book.ZOOMIES),
+		"a dash shorter than the loop minimum does not land or record Zoomies: ran %.0f" % acts.dash_travel)
+	if had:
+		book.receipts[book.ZOOMIES] = receipt
+	for press in range(4):
+		if relation.camera_level <= 0:
+			break
+		await tap(relation.farther, true)
+		tick(120)
+		await layout()
+	view.push_input(escape, true)
+	tick(90)
+	await layout()
+	check(relation.camera_level == 0, "the view is back to the whole room")
 
 func choice_rules() -> void:
 	ready_quiet(Kind.ZOOM)
