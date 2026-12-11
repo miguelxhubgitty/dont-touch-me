@@ -358,7 +358,11 @@ func write_failure() -> void:
 
 func settings_untouched() -> void:
 	var files := {"user://audio_settings.cfg": "[audio]\nmuted=false\n", "user://audio_volumes.cfg": "[volumes]\nMusic=36\n\n[display]\norientation=\"Portrait\"\n"}
+	# These are the shared test profile's real settings files. Put back what was
+	# there, so later suites keep the default (muted) sound.
+	var previous := {}
 	for file in files:
+		previous[file] = read_text(file) if FileAccess.file_exists(file) else null
 		write_text(file, files[file])
 	var store = store_at(new_case())
 	counter(store)
@@ -366,6 +370,11 @@ func settings_untouched() -> void:
 	store.flush()
 	for file in files:
 		check(read_text(file) == files[file], "%s unchanged by the save store" % file.get_file())
+	for file in previous:
+		if previous[file] == null:
+			DirAccess.remove_absolute(file)
+		else:
+			write_text(file, previous[file])
 
 func autoload_present() -> void:
 	var autoload := root.get_node_or_null("SaveStore")
