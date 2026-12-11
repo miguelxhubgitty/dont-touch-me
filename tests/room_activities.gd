@@ -18,6 +18,7 @@ var motion
 var acts
 var frames_dir := ""
 var frame_index := 0
+var focus_losses := 0
 var player := true
 
 func run() -> void:
@@ -30,6 +31,10 @@ func run() -> void:
 	store = root.get_node("SaveStore")
 	items = root.get_node("Customization")
 	frames_dir = OS.get_environment("DTM_ACTIVITY_FRAMES")
+	if not frames_dir.is_empty():
+		# Capturing frames needs a real window, which takes part in OS focus. Losing focus correctly
+		# leaves the room unwatched (activities end and none start), so keep the window out of it.
+		root.unfocusable = true
 	player = mode.begins_with("player")
 	var procedural := mode.ends_with("-procedural")
 	var shape := mode.trim_suffix("-procedural")
@@ -118,6 +123,17 @@ func rest_alpha(key: String) -> float:
 	var piece = room.pieces.get(key)
 	return piece.rests.book.alpha if piece != null and piece.rests.has("book") else -1.0
 
+## A real window can still lose OS focus (another window, or a parallel run). The game then
+## treats the room as unwatched and resumes the actor's own processing on focus in; the test
+## restores its own clock-driven state instead and reports the loss.
+func tick(count: int) -> void:
+	if not frames_dir.is_empty() and not book.focused:
+		focus_losses += 1
+		print("NOTE the preview window lost focus (%d); restoring the test's focus state" % focus_losses)
+		book.focused = true
+		actor.set_process(false)
+	super(count)
+
 func save_frame(prefix: String) -> void:
 	if frames_dir.is_empty():
 		return
@@ -136,11 +152,6 @@ func run_activity(prefix: String, limit: int, each: Callable = Callable()) -> vo
 		if not frames_dir.is_empty() and frame % 3 == 0:
 			await save_frame(prefix)
 		if not acts.active():
-			if acts.completed == Kind.NONE: # Diagnoses a rare windowed-preview failure (plans/room-activities-batch2.md).
-				var c = actor.companion
-				print("NOTE %s ended unfinished: rel_hold=%s comp_hold=%s visible=%s hum=%s cphase=%s notices=%d ntime=%.2f" % [prefix,
-					actor.relationship != null and actor.relationship.holds_idle(), c.holds_idle(), c.room_visible(),
-					actor.discovery.reserves_humming(), c.phase, actor.discovery.notices.size(), actor.discovery.notice_time])
 			break
 
 func reading(mode: String) -> void:
