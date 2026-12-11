@@ -378,6 +378,7 @@ func advance_route(ground: Vector2, distance: float) -> Vector2:
 
 func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 	refresh_navigation(actor.last_size)
+	activities.advance_effects(delta)
 	var was_walking := walking
 	walking = false
 	walk_hop = move_toward(walk_hop, 0.0, 90.0 * delta)
@@ -563,7 +564,7 @@ func sync_display(actor: Node2D) -> void:
 	actor.position = pivot * (1.0 - factor) + display_ground_offset - Vector2(0.0, (elevation + walk_hop + activity.support) * factor)
 	var docked := activity.docked_id()
 	furniture.sync_spatial_display(actor.anchor.y + display_ground_offset.y, docked)
-	furniture.set_book_held(activities.piece_id, activities.book_held())
+	activities.update_rests(furniture)
 	activities.prop.queue_redraw()
 	shadow.z_index = -1 if docked.is_empty() else -4
 	title.queue_redraw()

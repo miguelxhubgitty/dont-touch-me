@@ -10,6 +10,9 @@ const STRETCH := "big-stretch"
 const DUET := "tune-together"
 const READING := "reading"
 const ZOOMIES := "zoomies"
+const TEA := "tea"
+const SNACK := "snack"
+const KNITTING := "knitting"
 const NIGHTCAP := "nightcap"
 const REWARDS := {SLEEPING: NIGHTCAP, STRETCH: "soft-scarf", DUET: "side-table"}
 const REWARD_MENUS := {SLEEPING: "Wardrobe", STRETCH: "Wardrobe", DUET: "Room"}
@@ -25,9 +28,12 @@ const NOTES := {
 	DUET: ["A Tune Together", "Trade a tune all the way to the end. Play at least one note on your turn.", "You both played a part. You earned a Side Table."],
 	READING: ["A Good Book", "Place a side table or stool, then leave it a quiet moment.", "It picks up the book on its own and turns the pages itself."],
 	ZOOMIES: ["Zoomies", "Every so often, a wide-awake blob needs to run it off.", "Laps first, questions later."],
+	TEA: ["Tea Break", "Put a side table in the room and wait quietly.", "Two careful sips, then a very satisfied sigh."],
+	SNACK: ["A Little Snack", "Lay a woven mat down and give it a quiet moment.", "Three bites and a happy wiggle. The plate fills itself again."],
+	KNITTING: ["Knit One", "Place a stool and let it settle in.", "A few rows and one runaway ball of yarn."],
 }
 ## Autonomous activities, recorded the first time the player sees one through.
-const ACTIVITY_NOTES := [READING, ZOOMIES]
+const ACTIVITY_NOTES := [READING, ZOOMIES, TEA, SNACK, KNITTING]
 
 var actor
 var settings
@@ -68,7 +74,7 @@ func setup(blob, controls) -> void:
 	store = get_node("/root/SaveStore")
 	customization = get_node("/root/Customization")
 	receipts = store.register(SECTION, VERSION, {}, validate)
-	visible_notes = NOTES.keys().filter(func(id): return id not in [STRETCH, DUET, READING, ZOOMIES] or customization.player_session)
+	visible_notes = NOTES.keys().filter(func(id): return id not in [STRETCH, DUET] + ACTIVITY_NOTES or customization.player_session)
 	_build_book()
 	_build_notices()
 	settings.panel.visibility_changed.connect(_panel_changed)

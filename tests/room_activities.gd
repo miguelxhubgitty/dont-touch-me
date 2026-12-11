@@ -11,6 +11,7 @@ const Kind := Activities.Kind
 const APhase := Activities.Phase
 const STOOL := "stool-stock-demo"
 const TABLE := "side-table"
+const MAT := "woven-mat"
 
 var room
 var motion
@@ -77,8 +78,14 @@ func run() -> void:
 	if items.count(STOOL) == 0:
 		check(items.grant(STOOL) == 0, "a stool for the reading spot")
 	check(items.grant(TABLE) == 0, "a side table for the reading spot")
+	if items.count(MAT) == 0:
+		check(items.grant(MAT) == 0, "a woven mat for the snack")
 	await reading(mode)
 	await zoomies(mode)
+	await tea(mode)
+	await snack(mode)
+	await knitting(mode)
+	await routine_interruptions()
 	await interruptions()
 	choice_rules()
 	await zoomies_held_view()
@@ -87,7 +94,9 @@ func run() -> void:
 	await audio_cleanup.finish(self, 1 if failures else 0)
 
 ## Puts the blob in the quiet state that may start an activity: awake, rested, no idle, wander finished.
-func ready_quiet(exclude: Kind) -> void:
+## only: the one kind allowed to start (by default: reading when zoomies are excluded and the reverse,
+## so the batch-1 cases choose exactly as before batch 2 added kinds).
+func ready_quiet(exclude: Kind, only := Kind.NONE) -> void:
 	actor.companion.interrupt()
 	actor.companion.rest.awake_seconds = 54.0
 	actor.companion.rest.wake_remaining = 0.0
@@ -96,6 +105,7 @@ func ready_quiet(exclude: Kind) -> void:
 	actor.next_idle_at = actor.idle_time + 60.0
 	motion.wander = motion.Wander.REST
 	acts.last_kind = exclude
+	acts.allowed = [only] if only != Kind.NONE else ([Kind.READ] if exclude == Kind.ZOOM else ([Kind.ZOOM] if exclude == Kind.READ else []))
 	acts.next_at = acts.clock
 
 func place_only(item: String, point := Vector2.INF) -> void:
@@ -112,7 +122,7 @@ func place_only(item: String, point := Vector2.INF) -> void:
 
 func rest_alpha(key: String) -> float:
 	var piece = room.pieces.get(key)
-	return piece.book.alpha if piece != null and piece.book != null else -1.0
+	return piece.rests.book.alpha if piece != null and piece.rests.has("book") else -1.0
 
 ## A real window can still lose OS focus (another window, or a parallel run). The game then
 ## treats the room as unwatched and resumes the actor's own processing on focus in; the test
@@ -149,7 +159,7 @@ func reading(mode: String) -> void:
 	await place_only(STOOL)
 	var stool_key: String = items.visible_room().keys()[0]
 	var spots: Array = room.reading_spots()
-	check(spots.size() >= 1 and room.pieces[stool_key].book != null and is_equal_approx(rest_alpha(stool_key), 1.0),
+	check(spots.size() >= 1 and room.pieces[stool_key].rests.has("book") and is_equal_approx(rest_alpha(stool_key), 1.0),
 		"a placed stool shows a resting book and offers a reading spot: %d spots" % spots.size())
 	var start: Vector2 = spots[0].point + Vector2(-171.0 * spots[0].side, 63.0)
 	await place_only(STOOL, start)
@@ -210,6 +220,150 @@ func zoomies(mode: String) -> void:
 	check(inside == 0 and outside == 0, "zoomies stay on the floor and out of furniture: %d inside, %d outside" % [inside, outside])
 	check(seen.get("pushed", 0) == 0, "the dash pose stays whole without the anti-clipping push")
 	check(book.receipts.has(book.ZOOMIES) == player, "seeing zoomies through records Zoomies in the player room")
+
+func rest(key: String, prop: String):
+	var piece = room.pieces.get(key)
+	return piece.rests.get(prop) if piece != null else null
+
+## Places one piece and stands the blob a short walk from the first spot for this prop.
+func stage(item: String, prop: String) -> String:
+	await place_only(item)
+	var spots: Array = room.activity_spots(prop)
+	check(spots.size() >= 1, "%s offers a spot for the %s" % [item, prop])
+	if spots.is_empty():
+		return ""
+	await place_only(item, spots[0].point + Vector2(-171.0 * spots[0].side, 63.0))
+	return items.visible_room().keys()[0]
+
+func tea(mode: String) -> void:
+	var key := await stage(TABLE, "cup")
+	var cup = rest(key, "cup")
+	check(cup != null and is_equal_approx(cup.alpha, 1.0) and rest(key, "book") != null, "the side table rests a cup beside the book")
+	ready_quiet(Kind.NONE, Kind.TEA)
+	tick(1)
+	check(acts.kind == Kind.TEA, "a quiet blob can take a tea break at the side table")
+	var phases := {}
+	var seen := {"alpha": 1.0, "closed": false, "puffed": false, "book": 1.0}
+	await run_activity(mode + "-tea", 900, func():
+		phases[acts.phase] = true
+		seen.alpha = minf(seen.alpha, cup.alpha)
+		seen.book = minf(seen.book, rest(key, "book").alpha)
+		seen.closed = seen.closed or (acts.phase == APhase.SIP and actor.eye_open < 0.2)
+		seen.puffed = seen.puffed or acts.routines[Kind.TEA].puff() > 0.9)
+	check(not acts.active() and [APhase.REACH, APhase.BLOW, APhase.SIP, APhase.SIGH, APhase.RETURN].all(func(p): return phases.has(p)),
+		"tea: lift, blow, sip, sigh, put back: %s" % [phases.keys()])
+	check(seen.alpha <= 0.0 and is_equal_approx(cup.alpha, 1.0) and is_equal_approx(seen.book, 1.0),
+		"the cup leaves the saucer while held and is back afterwards; the book stays put")
+	check(seen.closed and seen.puffed, "it blows on the tea and sips with closed eyes")
+	tick(2)
+	check(cup.state.steam < 0.6, "the cup's steam is thin just after: %.2f" % cup.state.steam)
+	tick(300)
+	check(is_equal_approx(cup.state.steam, 1.0), "and full again a few seconds later")
+	check(book.receipts.has(book.TEA) == player, "a whole tea break records Tea Break in the player room")
+
+func snack(mode: String) -> void:
+	var key := await stage(MAT, "plate")
+	var plate = rest(key, "plate")
+	check(plate != null and is_equal_approx(plate.alpha, 1.0), "the woven mat rests a plate with a biscuit")
+	ready_quiet(Kind.NONE, Kind.EAT)
+	tick(1)
+	check(acts.kind == Kind.EAT, "a quiet blob can have a snack on the mat")
+	var eat = acts.routines[Kind.EAT]
+	var phases := {}
+	var seen := {"alpha": 1.0, "bites": 0, "falling": 0}
+	await run_activity(mode + "-snack", 900, func():
+		phases[acts.phase] = true
+		seen.alpha = minf(seen.alpha, plate.alpha)
+		seen.bites = maxi(seen.bites, eat.bites)
+		seen.falling = maxi(seen.falling, eat.crumbs.size()))
+	check(not acts.active() and [APhase.SIT, APhase.BITE, APhase.CHEW, APhase.SAVOR].all(func(p): return phases.has(p)),
+		"snack: sit, bite, chew, savour: %s" % [phases.keys()])
+	check(seen.bites == 3 and seen.falling >= 6, "three bites, each dropping crumbs: %d bites, %d crumbs" % [seen.bites, seen.falling])
+	tick(2)
+	var resting: int = plate.state.get("crumbs", []).size()
+	check(seen.alpha <= 0.0 and plate.alpha < 1.0 and resting >= 6, "crumbs rest on the mat and the biscuit is not back yet: %d" % resting)
+	tick(150)
+	check(is_equal_approx(plate.alpha, 1.0), "the biscuit is back on the plate (no depletion)")
+	tick(240)
+	check(plate.state.get("crumbs", []).is_empty() and eat.crumbs.is_empty(), "the crumbs fade away")
+	check(book.receipts.has(book.SNACK) == player, "a whole snack records A Little Snack in the player room")
+
+func knitting(mode: String) -> void:
+	var key := await stage(STOOL, "yarn")
+	var yarn = rest(key, "yarn")
+	check(yarn != null and rest(key, "book") != null, "the stool keeps the book on its seat and yarn at its foot")
+	for reduced in [false, true]:
+		actor.get_node("SoundHUD").reduce_motion = reduced
+		ready_quiet(Kind.NONE, Kind.KNIT)
+		tick(1)
+		check(acts.kind == Kind.KNIT, "a quiet blob can knit beside the stool")
+		var phases := {}
+		var seen := {"alpha": 1.0, "rolled": 0.0, "watched": false}
+		await run_activity(mode + ("-knit-reduced" if reduced else "-knit"), 900, func():
+			phases[acts.phase] = true
+			seen.alpha = minf(seen.alpha, yarn.alpha)
+			seen.rolled = maxf(seen.rolled, absf(yarn.shift.x))
+			seen.watched = seen.watched or acts.routines[Kind.KNIT].watching())
+		check(not acts.active() and [APhase.REACH, APhase.KNIT, APhase.RETURN].all(func(p): return phases.has(p)),
+			"knitting: pick up, knit, put down: %s" % [phases.keys()])
+		check(seen.alpha <= 0.0 and is_equal_approx(yarn.alpha, 1.0) and yarn.shift.is_zero_approx(),
+			"the needles leave the ball and come back; the ball is home again")
+		if reduced:
+			check(is_zero_approx(seen.rolled) and not seen.watched, "with Reduced Motion the ball does not roll")
+		else:
+			check(seen.rolled >= 9.0 and seen.watched, "the ball rolls off and the blob watches it: %.0f px" % seen.rolled)
+		tick(60)
+	actor.get_node("SoundHUD").reduce_motion = false
+	check(book.receipts.has(book.KNITTING) == player, "a whole knitting session records Knit One in the player room")
+
+## Mid-routine interruptions put every prop back at once.
+func routine_interruptions() -> void:
+	for case in [[TABLE, "cup", Kind.TEA, APhase.SIP], [MAT, "plate", Kind.EAT, APhase.CHEW], [STOOL, "yarn", Kind.KNIT, APhase.KNIT]]:
+		var key := await stage(case[0], case[1])
+		ready_quiet(Kind.NONE, case[2])
+		check(wait_for(func(): return acts.phase == case[3], 900), "%s reaches %s" % [case[1], APhase.keys()[case[3]]])
+		if case[2] == Kind.KNIT:
+			check(wait_for(func(): return absf(rest(key, "yarn").shift.x) > 9.0, 240), "the ball is rolling when the poke lands")
+		poke()
+		tick(1)
+		var prop = rest(key, case[1])
+		check(not acts.active() and is_equal_approx(prop.alpha, 1.0) and prop.shift.is_zero_approx(),
+			"a poke ends the %s routine and puts its prop back at once" % case[1])
+		tick(240)
+	# Opening a menu or a player approach ends each of them too, with the prop back at once.
+	for case in [[TABLE, "cup", Kind.TEA, APhase.BLOW], [MAT, "plate", Kind.EAT, APhase.BITE], [STOOL, "yarn", Kind.KNIT, APhase.KNIT]]:
+		var key := await stage(case[0], case[1])
+		ready_quiet(Kind.NONE, case[2])
+		check(wait_for(func(): return acts.phase == case[3], 900), "%s is under way before the Handbook opens" % case[1])
+		await tap(dock("Handbook"), true)
+		tick(1)
+		check(not acts.active() and is_equal_approx(rest(key, case[1]).alpha, 1.0), "opening the Handbook ends the %s routine" % case[1])
+		await tap(dock("Handbook"), true)
+		tick(240)
+		ready_quiet(Kind.NONE, case[2])
+		check(wait_for(func(): return acts.phase == case[3], 900), "%s is under way before an approach" % case[1])
+		actor.relationship.phase = actor.relationship.Phase.MOVE
+		tick(1)
+		check(not acts.active() and is_equal_approx(rest(key, case[1]).alpha, 1.0), "an approach ends the %s routine" % case[1])
+		actor.relationship.phase = actor.relationship.Phase.ROOM
+		tick(240)
+	# Removing the mat mid-snack ends it, and its crumbs go with it.
+	var mat := await stage(MAT, "plate")
+	ready_quiet(Kind.NONE, Kind.EAT)
+	check(wait_for(func(): return acts.phase == APhase.CHEW, 900), "a snack is under way before the mat is removed")
+	items.remove_room_placement(mat)
+	await layout()
+	tick(1)
+	check(not acts.active(), "removing the mat ends the snack")
+	# Arrange ends a tea break.
+	var table := await stage(TABLE, "cup")
+	ready_quiet(Kind.NONE, Kind.TEA)
+	check(wait_for(func(): return acts.phase == APhase.BLOW, 900), "a tea break is under way before Arrange opens")
+	room._enter_arrange()
+	tick(1)
+	check(not acts.active() and is_equal_approx(rest(table, "cup").alpha, 1.0), "opening Arrange ends a tea break and returns the cup")
+	room._finish_arrange()
+	tick(1)
 
 func interruptions() -> void:
 	# A poke while reading: the normal reaction plays and the book is back on the stool at once.
@@ -295,7 +449,7 @@ func zoomies_held_view() -> void:
 	book.receipts.erase(book.ZOOMIES)
 	var ground: Vector2 = motion.ground_point(actor)
 	var size: Vector2 = actor.last_size
-	var planned: PackedVector2Array = acts.zoom_loop(motion, ground)
+	var planned: PackedVector2Array = acts.routines[Kind.ZOOM].zoom_loop(motion, ground)
 	check(Array(planned).all(func(point): return motion.view_step(actor, ground, point, size).is_equal_approx(point)),
 		"zoomies plan only through points the held view lets the blob reach: %s" % [planned])
 	# Whatever the scheduler offers here, it records Zoomies only after a real run.
@@ -303,8 +457,8 @@ func zoomies_held_view() -> void:
 	tick(1)
 	if acts.kind == Kind.ZOOM:
 		check(wait_for(func(): return not acts.active(), 600), "zoomies offered at the held view end")
-		check(acts.completed != Kind.ZOOM or acts.dash_travel >= Activities.ZOOM_MIN,
-			"zoomies at the held view count only after %d units: ran %.0f" % [Activities.ZOOM_MIN, acts.dash_travel])
+		check(acts.completed != Kind.ZOOM or acts.routines[Kind.ZOOM].dash_travel >= Activities.ZOOM_MIN,
+			"zoomies at the held view count only after %d units: ran %.0f" % [Activities.ZOOM_MIN, acts.routines[Kind.ZOOM].dash_travel])
 	else:
 		check(not acts.active(), "with no room to run at the held view, zoomies are not offered")
 	# A dash shorter than the loop minimum (here, started directly) ends with no landing and no record.
@@ -312,14 +466,14 @@ func zoomies_held_view() -> void:
 	ready_quiet(Kind.READ)
 	acts.next_at = acts.clock + 1000.0
 	ground = motion.ground_point(actor)
-	acts.start_zoomies(motion, PackedVector2Array([ground + Vector2(63.0, 0.0), ground]))
+	acts.start(motion, Kind.ZOOM, {"loop": PackedVector2Array([ground + Vector2(63.0, 0.0), ground])})
 	var landed := {"seen": false}
 	check(wait_for(func():
 		landed.seen = landed.seen or acts.phase == APhase.LAND
 		return not acts.active(), 600), "a short dash ends")
-	check(not landed.seen and acts.completed == Kind.NONE and acts.dash_travel < Activities.ZOOM_MIN
+	check(not landed.seen and acts.completed == Kind.NONE and acts.routines[Kind.ZOOM].dash_travel < Activities.ZOOM_MIN
 		and not book.receipts.has(book.ZOOMIES),
-		"a dash shorter than the loop minimum does not land or record Zoomies: ran %.0f" % acts.dash_travel)
+		"a dash shorter than the loop minimum does not land or record Zoomies: ran %.0f" % acts.routines[Kind.ZOOM].dash_travel)
 	if had:
 		book.receipts[book.ZOOMIES] = receipt
 	for press in range(4):
@@ -350,9 +504,9 @@ func choice_rules() -> void:
 
 func handbook() -> void:
 	if not player:
-		check(book.READING not in book.visible_notes and book.ZOOMIES not in book.visible_notes,
+		check(book.ACTIVITY_NOTES.all(func(id): return id not in book.visible_notes),
 			"developer playtests keep their earlier Handbook")
 		return
-	for id in [book.READING, book.ZOOMIES]:
+	for id in book.ACTIVITY_NOTES:
 		check(id in book.visible_notes and book.entries[id].text.begins_with(book.NOTES[id][0])
 			and book.NOTES[id][2] in book.entries[id].text, "the Handbook shows " + id + " with its description")
