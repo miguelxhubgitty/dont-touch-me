@@ -370,11 +370,13 @@ func tick(count: int) -> void:
 		super.tick(1)
 		_measure_pose()
 		var room = actor.spatial
-		if view.has_area() and room != null and room.walking and room.target_id.is_empty():
+		var own_movement: bool = room != null and (room.walking or room.activities.active())
+		if view.has_area() and own_movement:
 			view_frames += 1
 			if not relation.held_view_rect().is_equal_approx(view) and relation.held_level == relation.camera_level:
-				view_pans += 1 # The held view moved to follow the walking blob.
-			view_excess = maxf(view_excess, _view_reach(view) - maxf(before, 0.0))
+				view_pans += 1 # The held view moved after the blob's own movement.
+			if room.walking and room.target_id.is_empty():
+				view_excess = maxf(view_excess, _view_reach(view) - maxf(before, 0.0))
 
 ## How far the framed body reaches outside a close view; negative while it is inside.
 func _view_reach(view: Rect2) -> float:
@@ -467,6 +469,24 @@ func check_blocked_leg() -> void:
 			tick(1)
 	check(view.has_area() and room.route_path.is_empty() and relation.held_view_rect().is_equal_approx(view),
 		"a leg the player's view mostly blocks ends at once, without a pan: route=%s" % [room.route_path])
+
+## The selected close view stays put when the blob's own movement leaves it partly or fully outside,
+## and follows only a reaction the player caused.
+func check_stationary_outside() -> void:
+	var room = actor.spatial
+	actor.companion.interrupt()
+	tick(30)
+	var view: Rect2 = relation.held_view_rect()
+	var shift: Vector2 = relation.held_shift
+	var ground: Vector2 = room.ground_point(actor)
+	room.relocate_from_placement(actor, Vector2(view.end.x - actor.last_size.x * 0.5, ground.y))
+	tick(30)
+	check(view.has_area() and relation.held_shift.is_equal_approx(shift) and relation.held_view_rect().is_equal_approx(view),
+		"a blob its own walk left at the edge of the close view does not pan it: %s -> %s" % [shift, relation.held_shift])
+	actor.begin_reaction(actor.Reaction.PUFFER_HUFF, actor.get_global_transform_with_canvas() * actor.body_position)
+	tick(30)
+	check(not relation.held_shift.is_equal_approx(shift), "a poke reaction there still brings it back into frame")
+	wait_for(func(): return actor.reaction == actor.Reaction.NONE, 200)
 
 func check_retreat() -> void:
 	var origin: Vector2 = actor.spatial.ground_point(actor)
@@ -652,6 +672,7 @@ func first_minutes() -> void:
 	check(view_frames > 0 and view_pans == 0 and view_excess <= 0.5,
 		"at a close step its own walking stays inside the player's view, which never pans after it: %d pans, %.1f px" % [
 			view_pans, view_excess])
+	check_stationary_outside()
 	check(pose_excess > -INF and pose_excess <= 0.0,
 		"walking, idles, contact and reactions keep the whole blob inside the window: %.1f px" % pose_excess)
 	check(ambient_width <= actor.spatial.VISIBLE_HALF_WIDTH,
