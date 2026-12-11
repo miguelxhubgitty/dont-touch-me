@@ -1,6 +1,6 @@
 # Autonomous room activities, batch 2: tea, eating and knitting
 
-**Status:** Proposal, awaiting owner design approval (December 11, 2026). Nothing here is implemented. It builds on batch 1 ([room-activities.md](room-activities.md), draft PR #107), which must merge first. It is the second stage of the private autonomous-activities proposal. Toys, M4 and general animation transitions stay paused.
+**Status:** Design approved by the owner on December 11, 2026 (all six decisions below). Implemented on `claude/room-activities-batch2` (draft PR #108), verified as listed under *Implementation*, awaiting review. It builds on batch 1 ([room-activities.md](room-activities.md), draft PR #107), which must merge first. Toys, M4 and general animation transitions stay paused.
 
 ## What the player sees
 
@@ -122,3 +122,27 @@ interrupt (any kind): end at once with no record; every prop snaps back to its r
 4. **Handbook titles:** "Tea Break", "A Little Snack" and "Knit One".
 5. **Weights:** reading, tea, eating and knitting at 2 each, zoomies at 1.
 6. **The structure change above.**
+
+## Implementation (December 11, 2026)
+
+**Structure.** [`room_activities.gd`](../scripts/room_activities.gd) is now the shared controller: scheduling, the weighted choice, the furniture approach, interruption, the pause and the 13.5 s lead. Each routine is a small script in [`scripts/activities/`](../scripts/activities/), extending [`activity.gd`](../scripts/activities/activity.gd): `read.gd` and `zoom.gd` (moved verbatim), plus `tea.gd`, `snack.gd` and `knit.gd`. [`RoomFurniture`](../scripts/customization/room_furniture.gd) replaces `BookRest` with named `RestProp`s read from a `rests` block in [`room_layout.json`](../assets/customization/room_layout.json); `activity_spots(prop)` and `activity_spot(...)` replace the reading-only lookups. `SpatialMovement` calls `update_rests` instead of `set_book_held`, and `advance_effects` each frame for effects that outlast a routine (steam recovery, crumbs, the biscuit fading back).
+
+**Preserving batch 1.** The restructure was checked before any new routine existed (the three were placeholders that never start): the batch-1 scenario passed in all six modes, and the seed sweep (portrait seeds 1–17, landscape 1, 3, 5, 9, 12, 27) passed in all 23 runs. Reading and zoomies are offered in the same order with the same weights, so the random stream for seeded runs is unchanged.
+
+**Differences from the proposal (minor; flagged for review):**
+
+- File names are `scripts/activities/<name>.gd` rather than `activity_<name>.gd`.
+- The side table's book moved left (art x 128 → 88) to leave room for the cup and saucer. Reading at the side table therefore takes its book from slightly further left.
+- After a finished snack the biscuit fades back onto the plate over 1.8 s rather than appearing at once (it appears at once after an interruption).
+- The knitting ball rolls 36–54 px of the stool's art (about 40–60 screen pixels in portrait), shortened in 9 px steps until its end point is on screen and outside every footprint but the stool's own.
+- Falling crumbs are drawn with the blob; once landed they belong to the mat, so they move and vanish with it.
+- `RoomActivities.allowed` is a test-only hook restricting which routines may start; it is empty (any) in play.
+- Routines hold the controller weakly. The first version linked both ways and leaked at exit; the batch-1 run caught it.
+
+**Verification (Godot 4.7.2, Windows):**
+
+- Activity scenario, 0 failures in all six modes: portrait, landscape and combined flags, each on the authored and the procedural renderer. New cases: tea, snack and knitting from start to finish (phases, prop held and returned, puffs and closed-eye sips, three bites with crumbs that land and fade, the plate refilling, the ball rolling and watched, no roll under Reduced Motion, steam thin then recovered, Handbook records); and interruptions of each by a poke, the Handbook, a player approach and Arrange (tea), plus removing the mat mid-snack.
+- `-Mode fast`: pass (14 Godot suites, 12 scenarios). `tests/check_discovery.py`: pass.
+- Rendered previews: [docs/art-references/room-activities/](../docs/art-references/room-activities/README.md), all three activities in portrait and landscape on both renderers.
+- **Intermittent preview-harness failure, cause not found:** three windowed (frame-capturing) landscape-procedural runs failed in a row: reading ended before its return and no routine could start again for the rest of the run. Neither the headless runs nor about a dozen later windowed repeats (including four in parallel) reproduced it, and batch 1 passed the same run. The scenario now prints probe lines when a routine ends unfinished, to catch it if it recurs.
+- **Not verified:** sound-on play (no new sounds; muted play is the design), devices, and listening.
