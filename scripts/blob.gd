@@ -330,6 +330,7 @@ func _process(delta: float) -> void:
 	if discovery != null and discovery.store_open():
 		return
 	if spatial != null and spatial.furniture.arranging:
+		spatial.activities.interrupt()
 		if companion != null:
 			companion.interrupt()
 		if discovery != null:
@@ -419,6 +420,7 @@ func wake_from_furniture_edit() -> void:
 	idle_time = 0.0
 	blink_remaining = 0.0
 	_reset_special_idle()
+	spatial.activities.restart_window()
 	spatial.wander = SpatialMovement.Wander.WAIT
 	spatial.wander_time = -1.0
 	spatial.wander_legs = 0
@@ -507,6 +509,8 @@ func _update_special_idle() -> void:
 	if companion != null and companion.holds_idle():
 		return
 	if relationship != null and relationship.holds_idle():
+		return
+	if spatial != null and spatial.activities.holds_idle():
 		return
 	if active_idle != SpecialIdle.NONE:
 		if idle_time < special_idle_started + float(IDLE_DURATIONS[active_idle]):
@@ -880,6 +884,7 @@ func _update_pose() -> void:
 		if spatial != null and spatial.walking:
 			body_scale = spatial.walk_shape()
 			gaze = spatial.walk_direction * Vector2(12.0, 6.0)
+			spatial.activities.apply_pose()
 			return
 		if spatial != null and spatial.wander == SpatialMovement.Wander.OBSERVE and active_idle == SpecialIdle.NONE:
 			gaze = spatial.observing_gaze()
@@ -914,6 +919,8 @@ func _update_pose() -> void:
 			body_angle = lerpf(body_angle, idle_handoff.angle, handoff)
 			eye_open = lerpf(eye_open, idle_handoff.eye, handoff)
 			gaze = gaze.lerp(idle_handoff.gaze, handoff)
+		if spatial != null:
+			spatial.activities.apply_pose()
 		if relationship != null:
 			relationship.apply_expression()
 		return

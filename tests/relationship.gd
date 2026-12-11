@@ -397,7 +397,9 @@ func _measure_pose() -> void:
 	var center: float = actor.body_position.x
 	var excess := maxf(-(center - half), center + half - actor.last_size.x)
 	pose_excess = maxf(pose_excess, excess)
-	if actor.reaction == actor.Reaction.NONE and not actor.jump_returning \
+	# Room activities have their own, wider poses: zoomies keep their lookouts inside the band instead,
+	# and the whole-window check above still covers them.
+	if actor.reaction == actor.Reaction.NONE and not actor.jump_returning and not room.activities.active() \
 		and relation.phase in [Phase.ROOM, Phase.WATCH] and relation.refusal_time <= 0.0:
 		ambient_width = maxf(ambient_width, half / actor.scale.x)
 
@@ -653,7 +655,7 @@ func first_minutes() -> void:
 	check(pose_excess > -INF and pose_excess <= 0.0,
 		"walking, idles, contact and reactions keep the whole blob inside the window: %.1f px" % pose_excess)
 	check(ambient_width <= actor.spatial.VISIBLE_HALF_WIDTH,
-		"the walking band covers every pose outside reactions, contact and refusals: %.1f px" % ambient_width)
+		"the walking band covers every pose outside reactions, contact, refusals and activities: %.1f px" % ambient_width)
 
 func check_framing(context: String) -> void:
 	var frame: Rect2 = actor.get_global_transform_with_canvas() * Rect2(actor.anchor + Relationship.BODY.position,
