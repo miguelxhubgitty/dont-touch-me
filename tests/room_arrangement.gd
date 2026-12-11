@@ -254,6 +254,7 @@ func run() -> void:
 	check(wait_for_sleep(actor), "bed works at a depth beyond the former walking limit")
 	check(actor.spatial.activity.landing.y > (0.8 - Blob.RoomFloor.BASELINE_FRACTION) * actor.spatial.ROOM_HEIGHT,
 		"sleep approach uses a floor anchor beyond the old depth limit")
+	await check_furnished_edge(view, actor, room, bed)
 	view.free()
 	await process_frame
 	await cleanup.finish(self, 1 if failures else 0)
@@ -292,6 +293,65 @@ func check_startle(view: SubViewport, actor: Node2D, room: Node, bed: String, go
 		"settles at old landing without following edited bed")
 	check(actor.annoyance == 0.0 and actor.successful_poke_streak == 0 and actor.idle_time == 0.0, "editing wakes without simulating a poke")
 	room._finish_arrange()
+
+## The widest reactions at the walking band's edge, with a bed just inward of the blob: the push that keeps
+## the pose in the window must stop at the bed's clearance, and the bed must stay reachable.
+func check_furnished_edge(view: SubViewport, actor: Node2D, room: Node, bed: String) -> void:
+	var spatial = actor.spatial
+	var size: Vector2 = actor.last_size
+	var footprint: Rect2 = room._footprint(room.pieces[bed], size)
+	var depth: float = footprint.get_center().y
+	var edge: float = spatial.visible_limit(depth, size)
+	var solid_end: float = footprint.end.x + spatial.navigation.CLEARANCE
+	room._enter_arrange()
+	move_piece(view, room, bed, room.pieces[bed].position + Vector2(edge - 2.0 - solid_end, 0.0))
+	room._finish_arrange()
+	footprint = room._footprint(room.pieces[bed], size)
+	solid_end = footprint.end.x + spatial.navigation.CLEARANCE
+	for frame in range(60):
+		tick(actor)
+	actor.wake_from_furniture_edit()
+	spatial.activity.reset()
+	spatial.elevation = 0.0
+	spatial.lowering = false
+	spatial.depth = depth
+	actor.set_spatial_ground(Blob.SpatialMovement.project_ground(Vector2(edge, depth), size))
+	var before: Dictionary = spatial.shortest_approach(actor, true, bed)
+	var reachable := not before.is_empty()
+	check(reachable and edge - solid_end > 0.0 and edge - solid_end < 3.0,
+		"a bed sits just inward of the band edge and is reachable: gap %.1f" % (edge - solid_end))
+	for which: int in [Blob.Reaction.PUFFER_HUFF, Blob.Reaction.FLATTEN]:
+		spatial.depth = depth
+		actor.set_spatial_ground(Blob.SpatialMovement.project_ground(Vector2(edge, depth), size))
+		actor._update_pose()
+		spatial.sync_display(actor)
+		actor.begin_reaction(which, actor.get_global_transform_with_canvas() * actor.body_position)
+		var inside := 0
+		var nearest := INF
+		for frame in range(180):
+			tick(actor)
+			var ground: Vector2 = spatial.ground_point(actor)
+			nearest = minf(nearest, ground.x - solid_end)
+			if not spatial.navigation.segment_clear(ground, ground):
+				inside += 1
+			if actor.reaction == Blob.Reaction.NONE:
+				break
+		check(actor.reaction == Blob.Reaction.NONE and inside == 0 and nearest >= -0.01,
+			"reaction %d at a furnished edge never pushes into the bed: %d frames inside, closest %.2f" % [which, inside, nearest])
+	var after: Dictionary = spatial.shortest_approach(actor, true, bed)
+	var limit: float = Activity.TRIP_LIMIT * spatial.WALK_SPEED - Activity.ENTRY_TIME * spatial.WALK_SPEED
+	check(not after.is_empty() and absf(after.get("distance", INF) - before.get("distance", 0.0)) <= 3.0
+		and (after.get("distance", INF) <= limit) == (before.get("distance", INF) <= limit),
+		"the bed stays reachable on the same route after the widest reactions: %.1f -> %.1f" % [
+			before.get("distance", INF), after.get("distance", INF)])
+	actor.idle_time = 0.0
+	actor.next_idle_at = 1000.0
+	spatial.request_approach(actor)
+	for frame in range(900):
+		tick(actor)
+		if spatial.status == "At furniture anchor":
+			break
+	check(spatial.status == "At furniture anchor", "it then walks to furniture from that edge: " + spatial.status)
 
 func move_piece(view: SubViewport, room: Node, key: String, goal: Vector2) -> void:
 	var grab := Vector2(0, -28)

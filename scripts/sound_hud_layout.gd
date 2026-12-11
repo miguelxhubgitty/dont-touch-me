@@ -262,7 +262,12 @@ func _place(safe: Rect2) -> void:
 		if discovery.actor.relationship != null:
 			discovery.actor.relationship.place(safe, dock.position.y)
 	if companion != null:
-		companion.place_panel(safe, customization_bar.position.y)
+		var panel_bottom := customization_bar.position.y
+		var approach: Control = null if discovery == null or discovery.actor.relationship == null \
+			else discovery.actor.relationship.prompt
+		if approach != null and approach.visible:
+			panel_bottom = minf(panel_bottom, approach.position.y)
+		companion.place_panel(safe, panel_bottom)
 	if not opened:
 		if active_page != null:
 			_fade_shade(false)

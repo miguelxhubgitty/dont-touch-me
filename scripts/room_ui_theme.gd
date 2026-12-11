@@ -90,8 +90,9 @@ static func dock_button(button: Button, name: String) -> void:
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	button.clip_text = true
-	if button.tooltip_text.is_empty():
-		button.tooltip_text = name
+	# Dock buttons already show their name; a repeated tooltip only covers the neighboring label.
+	if button.tooltip_text == name:
+		button.tooltip_text = ""
 
 static func illustration(texture: Texture2D, dimension := 69) -> TextureRect:
 	var picture := TextureRect.new()

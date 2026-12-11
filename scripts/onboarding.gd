@@ -72,7 +72,7 @@ func setup(observer) -> void:
 
 func add_relationship_help() -> void:
 	var page := replay.get_parent() as VBoxContainer
-	var note: Label = discovery._label(page, "Choose Approach gently or press G. Wait for the blob’s cue before moving closer. Give space or press Escape to stop.")
+	var note: Label = discovery._label(page, "Choose Closer or press G to approach. Farther gives it space. If it welcomes contact, hold and rub across the blob to pet. Release to stop. A quick tap or click still pokes.")
 	page.move_child(note, replay.get_index())
 
 func _build_store(hud: Node) -> void:

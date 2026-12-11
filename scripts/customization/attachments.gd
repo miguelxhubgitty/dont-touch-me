@@ -110,5 +110,20 @@ func draw_fallback(canvas: CanvasItem, behind_body: bool) -> void:
 			canvas.draw_texture(equipped[slot].texture, -equipped[slot].pivot, Color(1, 1, 1, alpha))
 	canvas.draw_set_transform_matrix(body)
 
+## Highest drawn point, in the actor's space, of the body and anything worn on it.
+func visual_top() -> float:
+	var body := fallback_body()
+	var top := (body * Vector2(0.0, outline_top())).y
+	for slot in equipped:
+		var item: Dictionary = equipped[slot]
+		var texture: Texture2D = item.texture
+		if texture == null:
+			continue
+		var art := Rect2(-item.pivot, texture.get_size())
+		var place := placement(slot, body)
+		for corner: Vector2 in [art.position, Vector2(art.end.x, art.position.y), art.end, Vector2(art.position.x, art.end.y)]:
+			top = minf(top, (place * corner).y)
+	return top
+
 func fallback_body() -> Transform2D:
 	return Transform2D(actor.body_angle, actor._fallback_body_scale(), 0.0, actor.body_position)
