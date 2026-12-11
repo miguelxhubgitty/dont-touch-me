@@ -217,6 +217,16 @@ func _resize() -> void:
 	if spatial != null:
 		spatial.sync_display(self)
 
+## Moves the reaction path sideways as a whole; the room uses it to keep a widened pose in view.
+func shift_reaction(dx: float) -> void:
+	anchor.x += dx
+	origin.x += dx
+	destination.x += dx
+	body_position.x += dx
+	jump_return_target.x += dx
+	if not idle_handoff.is_empty():
+		idle_handoff.position.x += dx
+
 func set_spatial_ground(point: Vector2) -> void:
 	var shift := point - anchor
 	anchor = point

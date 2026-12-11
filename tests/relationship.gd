@@ -4,7 +4,11 @@ const Relationship := preload("res://scripts/relationship.gd")
 const Phase := Relationship.Phase
 var relation: Node
 ## The farthest the blob's widest pose reached past the window during its own walking (pixels).
-var edge_excess := -INF
+var pose_excess := -INF
+var view_excess := -INF
+var view_frames := 0
+var view_pans := 0
+var ambient_width := 0.0
 
 func run() -> void:
 	var mode := OS.get_cmdline_user_args()[0]
@@ -361,19 +365,41 @@ func legacy() -> void:
 ## with the scheduler, wandering and idles all running.
 func tick(count: int) -> void:
 	for i in range(count):
-		var before := _edge_reach()
+		var view: Rect2 = relation.held_view_rect() if relation != null else Rect2()
+		var before := _view_reach(view)
 		super.tick(1)
+		_measure_pose()
 		var room = actor.spatial
-		if room != null and room.walking and room.target_id.is_empty():
-			# A blob drawn back into the band may still reach past it; it must never go further out.
-			edge_excess = maxf(edge_excess, _edge_reach() - maxf(before, 0.0))
+		if view.has_area() and room != null and room.walking and room.target_id.is_empty():
+			view_frames += 1
+			if not relation.held_view_rect().is_equal_approx(view) and relation.held_level == relation.camera_level:
+				view_pans += 1 # The held view moved to follow the walking blob.
+			view_excess = maxf(view_excess, _view_reach(view) - maxf(before, 0.0))
 
-func _edge_reach() -> float:
+## How far the framed body reaches outside a close view; negative while it is inside.
+func _view_reach(view: Rect2) -> float:
 	var room = actor.spatial
-	if room == null:
+	if room == null or not view.has_area():
 		return 0.0
-	return absf(room.ground_point(actor).x) + room.VISIBLE_HALF_WIDTH * actor.scale.x \
-		- (actor.last_size.x * 0.5 - room.VISIBLE_MARGIN)
+	var size: Vector2 = actor.last_size
+	var feet: Vector2 = room.project_ground(room.ground_point(actor), size)
+	var scale: float = room.room_scale(room.depth, size)
+	var body := Rect2(feet + Relationship.BODY.position * scale, Relationship.BODY.size * scale)
+	return maxf(maxf(view.position.x - body.position.x, body.end.x - view.end.x),
+		maxf(view.position.y - body.position.y, body.end.y - view.end.y))
+
+## Records how far the displayed blob reaches past the window, and the widest walking or idle pose.
+func _measure_pose() -> void:
+	var room = actor.spatial
+	if room == null or actor.reaction == actor.Reaction.RUN or not room.activity.docked_id().is_empty():
+		return
+	var half: float = room.pose_half_width(actor, actor.scale.x)
+	var center: float = actor.body_position.x
+	var excess := maxf(-(center - half), center + half - actor.last_size.x)
+	pose_excess = maxf(pose_excess, excess)
+	if actor.reaction == actor.Reaction.NONE and not actor.jump_returning \
+		and relation.phase in [Phase.ROOM, Phase.WATCH] and relation.refusal_time <= 0.0:
+		ambient_width = maxf(ambient_width, half / actor.scale.x)
 
 func check_walking_band() -> void:
 	var room = actor.spatial
@@ -388,13 +414,35 @@ func check_walking_band() -> void:
 		var left: Vector2 = room.keep_visible(Vector2(area.position.x * 2.0, depth), size)
 		var reach: float = size.x * 0.5 - room.VISIBLE_MARGIN - room.VISIBLE_HALF_WIDTH * room.room_scale(depth, size)
 		check(is_equal_approx(right.x, clampf(reach, 0.0, area.end.x)) and is_equal_approx(left.x, -right.x),
-			"the widest pose stays inside the window at depth %.0f: %.1f of %.1f" % [depth, right.x, reach])
+			"the walking pose stays inside the window at depth %.0f: %.1f of %.1f" % [depth, right.x, reach])
 		widths.append(right.x)
 	check(widths[0] > widths[2], "the back of the room keeps more walking width than the front: %s" % [widths])
+	print("Walking width at back, middle, front: %d%%, %d%%, %d%% of the floor" % [
+		roundi(100.0 * widths[0] / area.end.x), roundi(100.0 * widths[1] / area.end.x), roundi(100.0 * widths[2] / area.end.x)])
 	var outside := Vector2(area.end.x, 0.0)
 	var drawn: Vector2 = room.visible_step(outside, outside + Vector2(0.0, 9.0), size)
 	check(widths[1] >= area.end.x or (drawn.x < outside.x and outside.x - drawn.x <= 9.01),
 		"a blob outside the band walks back in gradually: %s" % [drawn])
+
+## The widest reaction at the front edge of the walking band pushes the blob off the window edge.
+func check_reaction_edge() -> void:
+	var room = actor.spatial
+	var size: Vector2 = actor.last_size
+	var area: Rect2 = room.bounds(size)
+	var edge: Vector2 = room.keep_visible(Vector2(area.end.x * 2.0, area.end.y), size)
+	room.depth = edge.y
+	actor.set_spatial_ground(room.project_ground(edge, size))
+	tick(1)
+	var before := pose_excess
+	pose_excess = -INF
+	actor.begin_reaction(actor.Reaction.PUFFER_HUFF, actor.get_global_transform_with_canvas() * actor.body_position)
+	check(wait_for(func(): return actor.reaction == actor.Reaction.NONE, 200), "the puffer huff finishes")
+	tick(1)
+	var ground: Vector2 = room.ground_point(actor)
+	check(pose_excess <= 0.0 and ground.x < edge.x - 1.0,
+		"a puffer huff at the edge stays whole by moving off the edge: %.1f px past, %.1f -> %.1f" % [
+			pose_excess, edge.x, ground.x])
+	pose_excess = maxf(before, pose_excess)
 
 func check_retreat() -> void:
 	var origin: Vector2 = actor.spatial.ground_point(actor)
@@ -466,6 +514,17 @@ func first_minutes() -> void:
 		angles.append(actor.body_angle)
 	check(relation.phase == Phase.PET and actor.contact_squint > 0.9 and angles.max() - angles.min() > 0.03,
 		"a still, held pet keeps a contented sway: %s" % [angles])
+	var rest = actor.companion.rest
+	var awake: float = rest.awake_seconds
+	rest.awake_seconds = 0.5
+	tick(60)
+	check(relation.phase == Phase.PET and is_equal_approx(rest.awake_seconds, 0.5) and not rest.drowsy(),
+		"an accepted pet holds ordinary tiredness until it finishes: %.2f s left, phase=%s" % [rest.awake_seconds, relation.phase])
+	var held: float = relation.rest_hold
+	relation.rest_hold = Relationship.REST_HOLD_LIMIT
+	check(not relation.holds_rest(), "the hold on tiredness is limited, so rest still comes")
+	relation.rest_hold = held
+	rest.awake_seconds = awake
 	await layout()
 	check("loving this" in relation.caption.text, "sustained petting is acknowledged: " + relation.caption.text)
 	release_contact(true)
@@ -505,6 +564,14 @@ func first_minutes() -> void:
 	book.hum_requested = false
 	tick(240)
 	await layout()
+	var rested: float = actor.companion.rest.awake_seconds
+	actor.companion.rest.awake_seconds = actor.companion.rest.INVITE_LEAD - 1.0
+	await tap(relation.closer, true)
+	check(relation.phase == Phase.ROOM and "getting sleepy" in relation.caption.text and not relation.closer.disabled,
+		"a blob nearing sleep invites nothing and says why: " + relation.caption.text)
+	actor.companion.rest.awake_seconds = maxf(rested, 60.0)
+	relation.hint_time = 0.0
+	tick(1)
 	await tap(relation.closer, true)
 	check(relation.phase == Phase.WATCH, "a settled blob can be approached again from the closest view")
 	book.show_notice("Queued note.")
@@ -530,8 +597,13 @@ func first_minutes() -> void:
 	await tap(relation.closer, true)
 	await press(KEY_ESCAPE)
 	check(relation.camera_level == 1 and relation.caption.visible, "a status line is showing before the offer")
-	check(wait_for(func(): return not actor.spatial.walking and actor.active_idle == Blob.SpecialIdle.NONE, 600)
-		and partner.try_offer(), "an activity offer appears")
+	check(wait_for(func(): return not actor.spatial.walking and actor.active_idle == Blob.SpecialIdle.NONE, 600),
+		"it settles before the offer")
+	var lead: float = partner.rest.awake_seconds
+	partner.rest.awake_seconds = partner.rest.INVITE_LEAD - 1.0
+	check(not partner.try_offer(), "no activity offer when it is nearly sleepy")
+	partner.rest.awake_seconds = maxf(lead, 60.0)
+	check(partner.try_offer(), "an activity offer appears")
 	tick(1)
 	await layout()
 	await layout()
@@ -550,8 +622,15 @@ func first_minutes() -> void:
 	check(relation.camera_level == 1, "Farther steps back during an offer")
 	var settings: Button = actor.get_node("SoundHUD").volume
 	check(settings.tooltip_text.is_empty() and settings.text == "Settings", "labeled dock buttons add no covering tooltip")
-	check(edge_excess > -INF and edge_excess <= 1.0,
-		"its own walking never takes the widest pose past the window: %.1f px" % edge_excess)
+	check_reaction_edge()
+	print("Close-view walking frames measured: %d" % view_frames)
+	check(view_frames > 0 and view_pans == 0 and view_excess <= 0.5,
+		"at a close step its own walking stays inside the player's view, which never pans after it: %d pans, %.1f px" % [
+			view_pans, view_excess])
+	check(pose_excess > -INF and pose_excess <= 0.0,
+		"walking, idles, contact and reactions keep the whole blob inside the window: %.1f px" % pose_excess)
+	check(ambient_width <= actor.spatial.VISIBLE_HALF_WIDTH,
+		"the walking band covers every pose outside reactions, contact and refusals: %.1f px" % ambient_width)
 
 func check_framing(context: String) -> void:
 	var frame: Rect2 = actor.get_global_transform_with_canvas() * Rect2(actor.anchor + Relationship.BODY.position,

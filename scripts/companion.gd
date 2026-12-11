@@ -265,7 +265,7 @@ func _free() -> bool:
 
 func try_offer() -> bool:
 	if phase != Phase.ROOM or room_time < next_offer or not knows_hum() or book.hum_requested \
-		or book.blocks_activity_offer() or not _free():
+		or book.blocks_activity_offer() or not _free() or rest.near_sleep():
 		return false
 	tune = _offered_tune()
 	familiar_offer = not returning_tune.is_empty()
@@ -352,7 +352,7 @@ func advance(delta: float) -> bool:
 		interrupt()
 		return false
 	room_time += delta
-	var natural_wake := rest.advance(delta, actor.asleep)
+	var natural_wake := rest.advance(delta, actor.asleep, actor.relationship != null and actor.relationship.holds_rest())
 	if phase == Phase.ROOM:
 		return natural_wake
 	if not _grounded() or actor.reaction != actor.Reaction.NONE or actor.jump_returning:

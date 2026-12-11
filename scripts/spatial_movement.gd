@@ -10,10 +10,16 @@ const ROOM_HEIGHT := 1280.0
 const STRIDE_LENGTH := 99.0
 const HOP_HEIGHT := 9.0
 const WANDER_SPEED := 153.0
-## Free walking keeps the widest pose whole in the full view. The widest is the puffer huff:
-## (121-pixel outline + 18-pixel spikes) x 1.35, about 188 pixels from the center at depth scale 1.
-const VISIBLE_HALF_WIDTH := 189.0
+## Free walking keeps the walking and idle poses whole in the full view. The widest of them reaches
+## about 121 x 1.09 = 132 pixels from the center at depth scale 1; the rest is margin. Wider poses
+## (touch reactions, leaning into contact) are kept whole by keep_pose_whole() instead, so they need
+## not narrow the floor.
+const VISIBLE_HALF_WIDTH := 135.0
 const VISIBLE_MARGIN := 9.0
+## Displayed silhouette: the outline's half-width (117 x 1.035), the puffer spikes and the head height.
+const BODY_HALF_WIDTH := 121.0
+const SPIKE_LENGTH := 18.0
+const BODY_HEIGHT := 192.0
 const LOOKOUTS := [
 	Vector2(0.27, 0.13), Vector2(0.73, 0.18), Vector2(0.42, 0.10),
 	Vector2(0.58, 0.77), Vector2(0.19, 0.65), Vector2(0.81, 0.71),
@@ -177,6 +183,48 @@ func visible_step(ground: Vector2, next: Vector2, viewport: Vector2) -> Vector2:
 	var reach := maxf(visible_limit(next.y, viewport), absf(ground.x) - step)
 	next.x = clampf(next.x, -reach, reach)
 	next.y = minf(next.y, maxf(controls_front(next, viewport), ground.y - step))
+	return next
+
+## How far the displayed silhouette reaches from its center, at this display scale.
+func pose_half_width(actor: Node2D, factor: float) -> float:
+	var width: float = (BODY_HALF_WIDTH + SPIKE_LENGTH * actor.spike_extension) * absf(actor.body_scale.x)
+	var lean: float = BODY_HEIGHT * absf(actor.body_scale.y) * absf(sin(actor.body_angle))
+	return (width * absf(cos(actor.body_angle)) + lean) * factor
+
+## A pose that widens the blob near the window edge (a touch reaction, leaning into contact) pushes it
+## off the edge, so the whole blob stays in the full view without narrowing the walkable floor. The
+## deliberate exits (the run and the free jump) and furniture poses are left alone. The view itself
+## never moves for this.
+func keep_pose_whole(actor: Node2D, factor: float) -> void:
+	if actor.reaction == actor.Reaction.RUN or (actor.free_jump_enabled \
+		and (actor.jump_returning or actor.reaction == actor.Reaction.JUMP)) or not activity.docked_id().is_empty():
+		return
+	var width: float = actor.last_size.x
+	var half := pose_half_width(actor, factor)
+	var low := VISIBLE_MARGIN + half
+	var high := width - VISIBLE_MARGIN - half
+	var center: float = actor.body_position.x
+	var kept: float = width * 0.5 if low > high else clampf(center, low, high)
+	if not is_equal_approx(kept, center):
+		actor.shift_reaction(kept - center)
+
+## At a close step, the blob's own walking stays inside the view the player chose, so the camera never
+## has to follow it. A blob already outside that view (after a reaction) is only kept from going further.
+func view_step(actor: Node2D, ground: Vector2, next: Vector2, viewport: Vector2) -> Vector2:
+	var relation = actor.relationship
+	var view: Rect2 = relation.held_view_rect() if relation != null else Rect2()
+	if not view.has_area():
+		return next
+	var body: Rect2 = relation.BODY
+	var now := project_ground(ground, viewport)
+	var size := room_scale(next.y, viewport)
+	var low := minf(view.position.x - body.position.x * size, now.x)
+	var high := maxf(view.end.x - body.end.x * size, now.x)
+	next.x = clampf(viewport.x * 0.5 + next.x, low, high) - viewport.x * 0.5
+	var at := project_ground(next, viewport)
+	if (next.y > ground.y and at.y + body.end.y * size > view.end.y) \
+		or (next.y < ground.y and at.y + body.position.y * size < view.position.y):
+		next.y = ground.y
 	return next
 
 func room_scale(at_depth: float, viewport: Vector2, measure_perspective := false) -> float:
@@ -374,8 +422,14 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 	else:
 		return
 	var area := bounds(viewport)
-	apply_ground_travel(actor, ground, next.clamp(area.position, area.end) if whole_floor \
-		else visible_step(ground, next, viewport), was_walking)
+	var kept := next.clamp(area.position, area.end) if whole_floor \
+		else view_step(actor, ground, visible_step(ground, next, viewport), viewport)
+	if not whole_floor and kept.is_equal_approx(ground) and not next.is_equal_approx(ground):
+		# Blocked at the edge of the view or the band: end this leg instead of walking in place.
+		route_path.clear()
+		if actor.relationship != null:
+			actor.relationship.retreat_path.clear()
+	apply_ground_travel(actor, ground, kept, was_walking)
 
 func ground_point(actor: Node2D) -> Vector2:
 	return Vector2(actor.anchor.x - actor.last_size.x * 0.5, depth)
@@ -462,6 +516,7 @@ func observing_gaze() -> Vector2:
 func sync_display(actor: Node2D) -> void:
 	displayed_viewport = actor.last_size
 	var factor := room_scale(depth + activity.offset.y, actor.last_size)
+	keep_pose_whole(actor, factor)
 	var pivot := Vector2(actor.body_position.x, actor.anchor.y)
 	display_ground_offset = Vector2(activity.offset.x, activity.offset.y * actor.last_size.y / ROOM_HEIGHT)
 	actor.scale = Vector2.ONE * factor

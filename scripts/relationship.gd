@@ -67,6 +67,10 @@ var refusal_travel := 0.0
 var side := -1.0
 var aura_visible := false
 var ready_glow := 0.0
+## Longest an accepted approach or contact may hold the rest clock. Past it, ordinary tiredness resumes
+## and the blob withdraws as before.
+const REST_HOLD_LIMIT := 36.0
+var rest_hold := 0.0
 var safe_area := Rect2()
 var dock_top := 0.0
 var controls_size := Vector2.ZERO
@@ -164,6 +168,15 @@ func place(safe: Rect2, bottom: float) -> void:
 		controls_size = prompt.size
 	_position_prompt()
 
+## The part of the room the player's chosen close view shows between the top controls and the approach
+## prompt, in room space. Empty at the full view.
+func held_view_rect() -> Rect2:
+	if held_level <= 0 or camera_level <= 0 or not owns_camera or not safe_area.has_area() or dock_top <= 0.0:
+		return Rect2()
+	var shown := Transform2D(0.0, Vector2.ONE * (1.0 + held_extra), 0.0,
+		_clamp_shift(held_shift, held_size, held_extra)) * base_canvas
+	return shown.affine_inverse() * _frame_bounds()
+
 ## Where Closer and Farther sit in the full view, in room space. Empty while they are hidden.
 func control_rect() -> Rect2:
 	if dock_top <= 0.0 or not prompt.visible or not controls_size.x > 0.0:
@@ -213,6 +226,8 @@ func _mood_reason() -> String:
 		return "It’s asleep. Let it rest and try after it wakes."
 	if _resting():
 		return "It’s sleepy. Try again once it’s awake and settled."
+	if actor.companion.rest.near_sleep():
+		return "It’s getting sleepy. Try again after its nap."
 	if actor.annoyance > 0.0:
 		return "It wants some room. Try again when it settles."
 	if actor.clock < next_approach:
@@ -254,6 +269,12 @@ func _room_changed() -> void:
 	else:
 		_refresh()
 
+## An approach the blob has let the player make, and the contact after it, may finish before ordinary
+## rest: the companion pauses its tiredness meanwhile, for at most REST_HOLD_LIMIT seconds. The blob can
+## still withdraw, for annoyance, a refusal or a reaction, at any time.
+func holds_rest() -> bool:
+	return phase in [Phase.MOVE, Phase.NEAR, Phase.PET, Phase.MORE] and rest_hold < REST_HOLD_LIMIT
+
 func holds_idle() -> bool:
 	return phase in [Phase.MOVE, Phase.NEAR, Phase.PET, Phase.MORE] \
 		or (phase == Phase.WATCH and actor.active_idle == actor.SpecialIdle.NONE) or is_retreating()
@@ -286,8 +307,8 @@ func begin(invited := false) -> void:
 	if _resting() or actor.annoyance > approach_annoyance_limit or actor.clock < next_approach:
 		_enter(Phase.SPACE)
 		return
-	if not _available(true):
-		# Busy, not unwilling: explain briefly and keep Closer ready for another try.
+	if not _available(true) or actor.companion.rest.near_sleep():
+		# Busy or nearly asleep, not unwilling: explain briefly and keep Closer ready for another try.
 		_hint(_state_reason())
 		return
 	retry_hint = false
@@ -299,7 +320,7 @@ func begin(invited := false) -> void:
 func try_welcome() -> bool:
 	if welcomed or phase != Phase.ROOM or not comfortable() or actor.companion.room_time < welcome_at \
 		or actor.clock < next_approach or not _room_visible() or not _available() or actor.annoyance > 0.0 \
-		or actor.discovery.blocks_activity_offer():
+		or actor.discovery.blocks_activity_offer() or actor.companion.rest.near_sleep():
 		return false
 	welcomed = true
 	begin(true)
@@ -422,7 +443,7 @@ func _release_pointer(point: Vector2, cancelled := false) -> void:
 
 func _finish_contact(may_invite := true) -> void:
 	contact_completed = true
-	if may_invite and not offered_repeat and _can_pet():
+	if may_invite and not offered_repeat and _can_pet() and not actor.companion.rest.near_sleep():
 		offered_repeat = true
 		_enter(Phase.MORE)
 	else:
@@ -620,6 +641,7 @@ static func _clamp_shift(shift: Vector2, size: Vector2, extra: float) -> Vector2
 	return Vector2(clampf(shift.x, -size.x * extra - side, side), clampf(shift.y, -size.y * extra - side, 0.0))
 
 func tick(delta: float) -> void:
+	rest_hold = rest_hold + delta if holds_rest() else (0.0 if phase == Phase.ROOM else rest_hold)
 	if not _room_visible():
 		if phase != Phase.ROOM or pointer != NO_POINTER or refusal_time > 0.0 or hint_time > 0.0 or is_retreating():
 			cancel()
@@ -660,12 +682,13 @@ func _advance_gesture(delta: float) -> void:
 		_reject_rub(rub_direction.x)
 		return
 	if phase in [Phase.WATCH, Phase.MOVE, Phase.NEAR] \
-		and (not _available(phase == Phase.WATCH) or actor.annoyance > approach_annoyance_limit):
+		and (not _available(phase == Phase.WATCH) or actor.annoyance > approach_annoyance_limit \
+			or (phase == Phase.WATCH and actor.companion.rest.near_sleep())):
 		if _resting() or actor.annoyance > 0.0:
 			_enter(Phase.SPACE)
 		else:
-			# Distracted, not unwilling: end the approach, say why, and keep Closer ready.
-			var reason := _busy_reason()
+			# Distracted or nearly asleep, not unwilling: end the approach, say why, and keep Closer ready.
+			var reason := _state_reason()
 			cancel()
 			_hint(reason if not reason.is_empty() else "It got distracted. Try Closer again.")
 		return

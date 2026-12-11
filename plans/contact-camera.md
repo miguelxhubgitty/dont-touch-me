@@ -63,7 +63,7 @@ Framing follow-up from the desktop session: the room's walking bounds let the bl
 
 The owner approved a walking bounds correction and four related fixes.
 
-- **Visible walking band.** The blob's own walking (wander, observation legs and the refusal retreat) keeps its widest pose inside the window at 1.00×. That pose is the puffer huff: a 121-pixel outline plus 18-pixel spikes, × 1.35 ≈ 188 pixels from the center. This is held as `VISIBLE_HALF_WIDTH` = 189 with a 9-pixel margin, multiplied by the depth's perspective scale. The band is therefore widest at the back and narrowest at the front, instead of the narrowest rectangle everywhere. At the logical portrait size of 720 pixels, the blob's center may use 60% of the floor width at the back, 45% at the middle depth and 28% at the front. In landscape at 2276 pixels, it may use 87%, 83% and 77%.
+- **Visible walking band.** The blob's own walking (wander, observation legs and the refusal retreat) keeps its pose inside the window at 1.00×, scaled by the depth's perspective, so the band is widest at the back. *Superseded by the final adjustments below:* the band first allowed for the widest reaction (the puffer huff, `VISIBLE_HALF_WIDTH` = 189), which left portrait only 60% / 45% / 28% of the floor width at back / middle / front.
   - The blob also stops short of standing behind Closer and Farther in the full view. Only the region directly in front of the controls, widened by the blob's widest pose, is reserved.
   - Furniture placement keeps the whole floor. Routes to furniture may still use the whole floor, so every approach anchor stays reachable. The diagnostic movement keys also keep the whole floor.
   - A blob already outside the band, after a rotation or a poke reaction, walks back in by at most its own step, so it never jumps. Poke reactions and the run-and-hide reaction are unchanged.
@@ -105,9 +105,52 @@ readiness: glow = fade(NEAR or MORE) × (0.09 + 0.036·sin(t·2π/2.7)); steady 
 
 [Evidence](../docs/art-references/contact-camera/walking-bounds/)
 
+#### Rest timing, wider floor and the player's view (owner-directed final adjustments)
+
+The owner asked to:
+- prevent voluntary invitations as sleep approaches;
+- let accepted interactions finish before ordinary rest, while keeping the blob's ability to withdraw;
+- maximize portrait floor space without clipping;
+- preserve the player-controlled camera view.
+
+- **No invitations near sleep.** While fewer than 18 awake seconds remain before drowsiness (`INVITE_LEAD`), the blob makes no invitation of its own:
+  - no welcome;
+  - no tune offer;
+  - no lean-in after Closer;
+  - no "Another rub?".
+  
+  Closer then says "It's getting sleepy. Try again after its nap." and stays available. An approach already watching ends the same way. The player can still ask for a tune from the Handbook.
+- **Accepted interactions finish first.** From the moment the blob lets the player come closer (MOVE) through the lean-in, the pet and the repeat invitation, the companion's tiredness countdown pauses, for at most 36 seconds per approach (`REST_HOLD_LIMIT`). Naps and waking are untouched. The blob can still withdraw at any time, for annoyance, a refusal or a reaction. Once the cap is reached, tiredness resumes, and drowsiness ends contact with the usual sleepy reason.
+- **Wider floor without clipping.** The walking band now allows for the walking and idle poses only. Their widest measured pose is 126 pixels from the center at depth scale 1; the band keeps `VISIBLE_HALF_WIDTH` = 135 plus the 9-pixel margin. Any wider pose is pushed off the window edge as it widens, so the whole blob stays visible, and the view does not move. That covers touch reactions such as the puffer huff, leaning into contact and refusal turns. The run-and-hide and free-jump exits, and furniture poses, are left alone. Portrait floor width at back / middle / front: measured 71% / 60% / 48% (previously 60% / 45% / 28%). Landscape, computed from the same formula: about 90% / 87% / 83% (previously 87% / 83% / 77%).
+- **Player-controlled view.** At a Closer step, the blob's own walking (wander and retreat) stays inside the part of the room that the player's chosen view shows. The held view therefore never pans to follow it. A leg that reaches the view's edge ends there instead of walking in place. The full 1.00× view is unchanged. The one remaining automatic change keeps the blob whole: the zoom eases out when the blob is too large to fit between the controls.
+
+```text
+near_sleep = awake_seconds < 18
+voluntary invitation (welcome, offer, lean-in, repeat) only if not near_sleep
+Closer while near_sleep: hint "getting sleepy", Closer stays enabled
+rest countdown paused while phase in {MOVE, NEAR, PET, MORE} and hold < 36 s
+walking band: x within ±(W/2 − 9 − 135·scale(depth))
+every frame (except run, free jump, furniture): if pose half-width reaches past W − 9, shift the pose inward
+close step: free step clamped so the framed body stays inside the held view; blocked leg ends
+```
+
+**Status:** Implemented on #106 by Claude. Verification:
+- The first-minutes scenario now also checks five things:
+  - an accepted pet holds tiredness;
+  - the hold is capped;
+  - a blob nearing sleep refuses an approach with the new reason;
+  - there is no tune offer near sleep;
+  - a puffer huff at the front edge stays whole.
+- Every displayed frame stays inside the window, and close-step walking never pans the held view.
+- Each new check was shown to fail with its fix removed:
+  - the hold check reproduces the playtest's lapsed invitation;
+  - the edge check reports 47.8 px past the window;
+  - the view check reports 36 pans.
+- `fast`, `animation`, the Python suite, `check_discovery.py` (all scenarios) and the targeted movement suites pass.
+- No desktop playtest was run for these final adjustments: desktop control could not be approved remotely.
+
 **Still open:**
 
-- Late in a long session, the blob invited a rub and then turned sleepy within about five seconds, three times in landscape. The invitation therefore lapsed before a rub could land. This follows the existing rest schedule; withholding an invitation when sleep is near would change behavior, so it needs an owner decision.
 - In the old 432 × 768 test view, which is smaller than any logical game size, a mid-room blob and the offer bubble cannot both fit at the full view. The bubble then takes the highest place.
 - The `workflow` suite fails in the release-aesthetic fixture on `main` too (`blob_animationplayer.gd`). #106 adds a `blob.gd` conflict there; it predates these fixes. That is release integration work.
 - A physical touchscreen and macOS remain untested.
