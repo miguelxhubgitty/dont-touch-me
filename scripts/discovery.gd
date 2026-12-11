@@ -8,6 +8,8 @@ const SLEEPING := "sleeping"
 const SPACE := "personal-space"
 const STRETCH := "big-stretch"
 const DUET := "tune-together"
+const READING := "reading"
+const ZOOMIES := "zoomies"
 const NIGHTCAP := "nightcap"
 const REWARDS := {SLEEPING: NIGHTCAP, STRETCH: "soft-scarf", DUET: "side-table"}
 const REWARD_MENUS := {SLEEPING: "Wardrobe", STRETCH: "Wardrobe", DUET: "Room"}
@@ -21,7 +23,11 @@ const NOTES := {
 	SPACE: ["Personal Space", "Give it a quiet moment while it's awake.", "A little room goes a long way."],
 	STRETCH: ["The Big Stretch", "Watch what it does when it has a quiet moment to itself.", "A long stretch from top to bottom. You earned a Soft Scarf."],
 	DUET: ["A Tune Together", "Trade a tune all the way to the end. Play at least one note on your turn.", "You both played a part. You earned a Side Table."],
+	READING: ["A Good Book", "Place a side table or stool, then leave it a quiet moment.", "It picks up the book on its own and turns the pages itself."],
+	ZOOMIES: ["Zoomies", "Every so often, a wide-awake blob needs to run it off.", "Laps first, questions later."],
 }
+## Autonomous activities, recorded the first time the player sees one through.
+const ACTIVITY_NOTES := [READING, ZOOMIES]
 
 var actor
 var settings
@@ -62,7 +68,7 @@ func setup(blob, controls) -> void:
 	store = get_node("/root/SaveStore")
 	customization = get_node("/root/Customization")
 	receipts = store.register(SECTION, VERSION, {}, validate)
-	visible_notes = NOTES.keys().filter(func(id): return id not in [STRETCH, DUET] or customization.player_session)
+	visible_notes = NOTES.keys().filter(func(id): return id not in [STRETCH, DUET, READING, ZOOMIES] or customization.player_session)
 	_build_book()
 	_build_notices()
 	settings.panel.visibility_changed.connect(_panel_changed)
@@ -335,6 +341,10 @@ func hum_ended(completed: bool) -> void:
 		m3.hum_interrupted()
 	watching_hum = false
 	requested_hum_playing = false
+
+func activity_finished(id: String) -> void:
+	if id in ACTIVITY_NOTES and not receipts.has(id) and _room_visible():
+		record(id)
 
 func stretch_started() -> void:
 	watching_stretch = STRETCH in visible_notes and not receipts.has(STRETCH) and _room_visible()

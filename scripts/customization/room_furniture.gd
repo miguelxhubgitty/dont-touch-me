@@ -7,6 +7,7 @@ const AssetCatalog := preload("res://scripts/customization/asset_catalog.gd")
 const WardrobeMenu := preload("res://scripts/customization/wardrobe_menu.gd")
 const RoomFloor := preload("res://scripts/room_floor.gd")
 const SpatialMovement := preload("res://scripts/spatial_movement.gd")
+const RoomActivities := preload("res://scripts/room_activities.gd")
 const LAYOUT_PATH := "res://assets/customization/room_layout.json"
 const REVIEW_SIZES := [Vector2(720, 1280), Vector2(2276, 1280)]
 const HUD_TOP := 162.0
@@ -63,11 +64,19 @@ class RoomGeometry extends Node2D:
 		draw_line(Vector2(glass.position.x, glass.get_center().y), Vector2(glass.end.x, glass.get_center().y), trim, 4.0)
 		draw_rect(Rect2(frame.position.x - 8.0, frame.end.y, frame.size.x + 16.0, 6.0), trim)
 
+## The closed book a reading piece keeps on its top, in the piece's art space.
+class BookRest extends Node2D:
+	var alpha := 1.0
+
+	func _draw() -> void:
+		RoomActivities.draw_rest_book(self, Vector2.ZERO, alpha)
+
 class Piece extends Sprite2D:
 	var key := ""
 	var record: Dictionary
 	var layout: Dictionary
 	var shadow: GroundShadow
+	var book: BookRest
 	var valid := true
 
 var customization: Node
@@ -280,6 +289,38 @@ func spatial_approaches() -> Array[Dictionary]:
 				"point": ground + Vector2(offset[0], offset[1]), "entry_offset": Vector2(entry[0], entry[1])})
 	return anchors
 
+## Floor points beside each placed reading piece, with the side the piece is on from there.
+func reading_spots() -> Array[Dictionary]:
+	var spots: Array[Dictionary] = []
+	var size := get_viewport_rect().size
+	for piece: Piece in pieces.values():
+		if not piece.valid or not piece.layout.has("reading") or not _solid_floor(piece) or movement == null:
+			continue
+		var ground := SpatialMovement.ground_from_view(piece.position, size)
+		for offset: Array in piece.layout.reading.stands:
+			var point := ground + Vector2(offset[0], offset[1])
+			# Only spots in the blob's own visible band, so the whole reading stays on screen.
+			if movement.navigation.segment_clear(point, point) and movement.bounds(size).has_point(point) \
+				and absf(point.x) <= movement.visible_limit(point.y, size):
+				spots.append({"id": piece.key, "item": piece.record.item, "point": point, "side": -signf(float(offset[0]))})
+	return spots
+
+## The same spot if the piece is still placed there, or empty once it moved or left.
+func reading_spot(key: String, point: Vector2) -> Dictionary:
+	for spot: Dictionary in reading_spots():
+		if spot.id == key and spot.point.is_equal_approx(point):
+			return spot
+	return {}
+
+## Fades the resting book of the piece being read (held = 1 hides it).
+func set_book_held(key: String, held: float) -> void:
+	for piece: Piece in pieces.values():
+		if piece.book != null:
+			var alpha := 1.0 - held if piece.key == key else 1.0
+			if not is_equal_approx(alpha, piece.book.alpha):
+				piece.book.alpha = alpha
+				piece.book.queue_redraw()
+
 func sleep_target(spatial: SpatialMovement, anchor_name: String, key := "") -> Dictionary:
 	for target in spatial_approaches():
 		var piece: Piece = pieces[target.id]
@@ -345,6 +386,12 @@ func _sync_sprite() -> void:
 			piece.shadow = GroundShadow.new()
 			piece.shadow.z_index = -1
 			piece.add_child(piece.shadow)
+		if piece.layout.has("reading"):
+			var spot: Array = piece.layout.reading.book
+			var foot: Array = piece.layout.ground_anchor
+			piece.book = BookRest.new()
+			piece.book.position = Vector2(spot[0] - foot[0], spot[1] - foot[1])
+			piece.add_child(piece.book)
 		add_child(piece)
 		pieces[key] = piece
 	_position_pieces()

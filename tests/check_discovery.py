@@ -144,6 +144,14 @@ def verify(godot, profiles):
     if os.name == "nt":
         verify_player(godot, profiles / "windows-player")
         verify_player_companion(godot, profiles)
+        for mode in ("player-activities", "player-activities-landscape"):
+            run(godot, profiles / mode, mode, script="room_activities", player_profile=True)
+            save, = (profiles / mode).rglob("save.json")
+            receipts = json.loads(save.read_text(encoding="utf-8"))["sections"]["discoveries"]["data"]
+            assert receipts.get("reading") == {} and receipts.get("zoomies") == {}, receipts
+        print("PASS: reading and zoomies are saved as Handbook discoveries")
+    run(godot, profiles / "activities", "activities", "--dtm-playtest=combined", "--dtm-discovery", "--dtm-spatial",
+        "--dtm-companion", "--dtm-handbook", "--dtm-relationship", script="room_activities")
 
     m2 = ("--dtm-playtest=discovery", "--dtm-companion")
     companion = profiles / "companion"

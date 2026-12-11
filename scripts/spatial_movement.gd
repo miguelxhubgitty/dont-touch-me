@@ -4,6 +4,7 @@ extends RefCounted
 const Floor := preload("res://scripts/room_floor.gd")
 const FurnitureActivity := preload("res://scripts/customization/furniture_activity.gd")
 const RoomNavigation := preload("res://scripts/customization/room_navigation.gd")
+const RoomActivities := preload("res://scripts/room_activities.gd")
 const WALK_SPEED := 288.0
 const LIFT_SPEED := 180.0
 const ROOM_HEIGHT := 1280.0
@@ -85,6 +86,7 @@ var wander_target := Vector2.ZERO
 var wander_legs := 0
 var observe_duration := 1.0
 var activity := FurnitureActivity.new()
+var activities := RoomActivities.new()
 var navigation := RoomNavigation.new()
 var route_path := PackedVector2Array()
 var route_revision := -1
@@ -129,6 +131,7 @@ func setup(actor: Node2D, room: Node2D, hud: CanvasLayer, show_diagnostics: bool
 	show_help(true)
 	perspective = not diagnostics or "--dtm-spatial-orthographic" not in OS.get_cmdline_user_args()
 	wander_rng.randomize()
+	activities.setup(actor)
 
 func show_help(shown: bool) -> void:
 	help.visible = diagnostics and shown
@@ -200,7 +203,7 @@ func keep_pose_whole(actor: Node2D, factor: float) -> void:
 		and (actor.jump_returning or actor.reaction == actor.Reaction.JUMP)) or not activity.docked_id().is_empty():
 		return
 	# Routes to furniture (and the bed approach) may use the whole floor, so they are never pushed back.
-	if not target_id.is_empty() or activity.phase != FurnitureActivity.Phase.NONE:
+	if not target_id.is_empty() or activity.phase != FurnitureActivity.Phase.NONE or activities.whole_floor():
 		return
 	var width: float = actor.last_size.x
 	var half := pose_half_width(actor, factor)
@@ -269,6 +272,7 @@ func reset() -> void:
 	walking = false
 	walk_hop = 0.0
 	route_path.clear()
+	activities.interrupt()
 	_defer_wander()
 	var actor := furniture.get_parent() as Node2D
 	if activity.phase == FurnitureActivity.Phase.SLEEP and actor.last_size != displayed_viewport:
@@ -301,6 +305,7 @@ func _resize_sleeping_position(actor: Node2D) -> void:
 	actor.set_spatial_ground(project_ground(landing, viewport))
 
 func on_poke() -> void:
+	activities.interrupt()
 	if not target_id.is_empty():
 		status = "Approach interrupted"
 	target_id = ""
@@ -314,6 +319,7 @@ func on_poke() -> void:
 
 func finish_nap() -> void:
 	activity.finish_nap()
+	activities.restart_window()
 	_defer_wander()
 
 func request_approach(actor: Node2D) -> void:
@@ -383,6 +389,7 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 	var sleep_due: bool = actor.asleep or (actor.sleep_due(actor.idle_time + delta) \
 		and (actor.companion == null or not was_walking))
 	if actor.reaction != 0 or actor.jump_returning or sleep_due:
+		activities.interrupt()
 		if sleep_due:
 			wander = Wander.REST
 			lowering = elevation > 0.0
@@ -398,6 +405,8 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 	# Only the blob's own walking keeps the visible band. Routes to furniture may use the whole floor,
 	# so every anchor stays reachable, and the diagnostic controls may place it anywhere.
 	var whole_floor := manual or not target_id.is_empty()
+	if manual or not target_id.is_empty() or (actor.relationship != null and actor.relationship.is_retreating()):
+		activities.interrupt()
 	if manual:
 		target_id = ""
 		route_path.clear()
@@ -422,6 +431,16 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 	elif actor.relationship != null and actor.relationship.is_retreating() and is_zero_approx(elevation):
 		next = actor.relationship.retreat_step(ground, delta)
 		_defer_wander()
+	elif activities.active() and is_zero_approx(elevation):
+		if not activities.may_continue(self):
+			activities.interrupt()
+			return
+		activities.clock += delta
+		next = activities.step(self, ground, delta)
+		whole_floor = activities.whole_floor()
+		if next.is_equal_approx(ground):
+			return
+		actor.intro_alpha = 0.0
 	elif is_zero_approx(elevation):
 		var can_wander: bool = actor.idle_time < 12.0
 		if actor.relationship != null and actor.relationship.holds_idle():
@@ -432,6 +451,10 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 			if actor.companion.holds_idle() or not actor.companion.room_visible():
 				return
 			can_wander = not actor.companion.rest.drowsy() and actor.companion.rest.wake_remaining <= 0.0
+			activities.clock += delta
+			if can_wander and (actor.relationship == null or not actor.relationship.is_interacting()) \
+				and activities.try_start(self):
+				return
 		next = _wander_step(ground, bounds(viewport), can_wander, delta, viewport)
 		if next.is_equal_approx(ground):
 			return
@@ -540,6 +563,8 @@ func sync_display(actor: Node2D) -> void:
 	actor.position = pivot * (1.0 - factor) + display_ground_offset - Vector2(0.0, (elevation + walk_hop + activity.support) * factor)
 	var docked := activity.docked_id()
 	furniture.sync_spatial_display(actor.anchor.y + display_ground_offset.y, docked)
+	furniture.set_book_held(activities.piece_id, activities.book_held())
+	activities.prop.queue_redraw()
 	shadow.z_index = -1 if docked.is_empty() else -4
 	title.queue_redraw()
 	shadow.queue_redraw()

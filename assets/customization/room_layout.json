@@ -41,7 +41,8 @@
       "art_bounds": [20, 34, 205, 89],
       "render_order": 1,
       "shadow_width_fraction": 0.41,
-      "shadow_depth_fraction": 0.05
+      "shadow_depth_fraction": 0.05,
+      "reading": {"book": [128, 45], "stands": [[-207, 9], [207, 9]]}
     },
     "bed-demo": {
       "placement": {"zone": "lower", "lateral_fraction": 0.5},
@@ -77,7 +78,8 @@
       "art_bounds": [55, 121, 147, 115],
       "render_order": 1,
       "shadow_width_fraction": 0.41,
-      "shadow_depth_fraction": 0.06
+      "shadow_depth_fraction": 0.06,
+      "reading": {"book": [128, 130], "stands": [[-198, 9], [198, 9]]}
     }
   }
 }
