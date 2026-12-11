@@ -8,6 +8,10 @@ const TUNES := {
 }
 const NOTES := ["● Low", "▲ High"]
 const GLYPHS := ["●", "▲"]
+## Offer bubble: the highest it may sit below the top controls, its gap from the blob, and its tail.
+const OFFER_TOP := 72.0
+const OFFER_GAP := 9.0
+const OFFER_TAIL := 12.0
 enum Phase { ROOM, OFFER, LISTEN, HANDOFF, REPLY, ACKNOWLEDGE }
 
 var rest := preload("res://scripts/companion_rest.gd").new()
@@ -18,6 +22,7 @@ var settings
 var store: Node
 var memory: Dictionary
 var phase := Phase.ROOM
+var offer_below := false
 var room_time := 0.0
 var next_offer := 0.0
 var next_ask := 0.0
@@ -153,11 +158,13 @@ func place_panel(safe_rect: Rect2, bottom: float) -> void:
 	var center := Vector2(safe_rect.get_center().x, bottom)
 	var transform: Transform2D = actor.get_global_transform_with_canvas()
 	var subject: Vector2 = transform * (actor.body_position - Vector2(0.0, 184.0))
+	offer_below = false
 	if phase == Phase.OFFER:
 		center.x = clampf(subject.x, safe_rect.position.x + panel.size.x * 0.5 + 18.0,
 			safe_rect.end.x - panel.size.x * 0.5 - 18.0)
-		center.y = clampf(subject.y, safe_rect.position.y + panel.size.y + 90.0, bottom)
 	panel.position = center - Vector2(panel.size.x * 0.5, panel.size.y + 18.0)
+	if phase == Phase.OFFER:
+		_place_offer(safe_rect, bottom, transform)
 	if duet_active():
 		var body: Rect2 = transform * Rect2(actor.body_position - Vector2(110.0, 165.0), Vector2(220.0, 180.0))
 		if Rect2(panel.position, panel.size).intersects(body):
@@ -168,15 +175,38 @@ func place_panel(safe_rect: Rect2, bottom: float) -> void:
 				panel.position.y = maxf(safe_rect.position.y + 81.0, body.position.y - panel.size.y - 18.0)
 	panel.queue_redraw()
 
+## The offer keeps a clear gap from everything the blob draws, including a hat. It sits above the
+## head when that fits below the top controls; otherwise (a close view) in the band between the
+## blob's feet and the approach controls; only if neither fits does it keep the highest place.
+func _place_offer(safe_rect: Rect2, bottom: float, transform: Transform2D) -> void:
+	var head: float = (transform * Vector2(actor.body_position.x, blob_top())).y
+	var feet: float = (transform * actor.body_position).y
+	var highest := safe_rect.position.y + OFFER_TOP
+	var above := minf(head - OFFER_GAP - OFFER_TAIL, bottom - OFFER_GAP) - panel.size.y
+	if above >= highest:
+		panel.position.y = above
+	elif bottom - OFFER_GAP - (feet + OFFER_GAP + OFFER_TAIL) >= panel.size.y:
+		panel.position.y = feet + OFFER_GAP + OFFER_TAIL
+		offer_below = true
+	else:
+		panel.position.y = highest
+
+## Highest drawn point of the blob and anything it wears, in the actor's space.
+func blob_top() -> float:
+	if actor.attachments != null:
+		return actor.attachments.visual_top()
+	return actor.body_position.y - 192.0 * actor.body_scale.y
+
 func _draw_offer_tail() -> void:
 	if phase != Phase.OFFER:
 		return
 	var subject: Vector2 = actor.get_global_transform_with_canvas() * actor.body_position
 	var x := clampf(subject.x - panel.position.x, 30.0, panel.size.x - 30.0)
-	var y := panel.size.y - 1.0
 	var fill: Color = settings.get_parent().RoomTheme.PAPER
-	panel.draw_colored_polygon(PackedVector2Array([Vector2(x - 11.0, y), Vector2(x + 11.0, y),
-		Vector2(x, y + 12.0)]), fill)
+	var edge := 1.0 if offer_below else panel.size.y - 1.0
+	var tip := edge - OFFER_TAIL if offer_below else edge + OFFER_TAIL
+	panel.draw_colored_polygon(PackedVector2Array([Vector2(x - 11.0, edge), Vector2(x + 11.0, edge),
+		Vector2(x, tip)]), fill)
 
 func refresh_book() -> void:
 	if mode_button == null:

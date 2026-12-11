@@ -30,3 +30,16 @@ These frames come from a second independent Windows desktop session, played with
 | Labeled dock buttons no longer raise a covering tooltip. | [Dock hover](desktop-fixes/12-dock-without-tooltip.jpg) |
 | During an offer, Closer and Farther only change the view. | [Offer with controls](desktop-fixes/13-portrait-offer-with-controls.jpg) |
 
+## Walking bounds, held view, offer bubble and readiness
+
+These are from a third Windows desktop session: about 15 minutes of ordinary mouse play, starting from the fresh `claude-bounds-1` profile, in portrait, then landscape with Reduced Motion.
+
+| Moment | Desktop capture |
+| --- | --- |
+| Wandering to the back left keeps the whole blob inside the window. | [Back edge](walking-bounds/01-portrait-back-edge-whole.jpg) |
+| The offer bubble keeps a gap above the head, both in the full view and at the closest step. At the closest step, the view reframes once to make room. | [Full view](walking-bounds/02-portrait-offer-clear-full-view.jpg) · [Closest](walking-bounds/03-portrait-offer-clear-closest.jpg) · [Landscape](walking-bounds/09-landscape-offer-clear.jpg) |
+| A refusal backs straight into the room while the view holds still. | [Straight back](walking-bounds/04-portrait-retreat-straight-back.jpg) |
+| At the front, the blob stays behind the distance controls and, at the closest step, whole above them. | [Behind the controls](walking-bounds/05-portrait-front-behind-controls.jpg) · [Closest](walking-bounds/06-portrait-front-closest-whole.jpg) |
+| A warm floor glow marks the invitation and the request for another rub. | [Invitation](walking-bounds/07-portrait-readiness-glow.jpg) · [Another rub](walking-bounds/08-portrait-another-rub-glow.jpg) · [Landscape](walking-bounds/10-landscape-closest-glow.jpg) · [Reduced Motion](walking-bounds/12-landscape-reduced-motion-glow.jpg) |
+| After the blob wakes and walks away, the closest view does not follow, and a Stretch stays whole. | [Held view](walking-bounds/11-landscape-held-view-stretch.jpg) |
+

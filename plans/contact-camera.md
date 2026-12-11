@@ -42,7 +42,7 @@ In an independent Windows desktop playtest, none of six Closer attempts reached 
 
 1. **Reachable consent.** At the closest view, Closer still starts a new approach without zooming further. A walking, idling, humming or reacting blob explains why it can't respond yet. The approach stays in the room phase, so the player can try again at once. Sleep, drowsiness, annoyance and the post-contact break still enter the existing request for space. The first boundary tells a new player to choose Farther, which saves the existing `gave_space` fact. A scenario now follows only the on-screen lines with the scheduler running. From a fresh save, it reaches the invitation after about 15 seconds of play. The limit is two minutes.
 2. **Sustained responses.** During held petting, the blob keeps a slow contented sway and a gentle squash pulse between strokes. After 3.6 seconds, the line acknowledges sustained petting. The repeat invitation keeps its perked, open-eyed pose. If the player keeps rubbing after a refusal, the turn-away and refusal line replay once the previous turn has finished. Annoyance and trust stay the same. Reduced Motion keeps the face and drops the sway.
-3. **Framing.** Each step still centers on the blob when Closer is pressed. The camera then moves only as much as needed to keep a ground-anchored frame visible between the top controls and the approach prompt. The frame is sized for a full Stretch and a worn hat, and the camera never shows past the room's edges. *This changes the earlier rule that the framing stays fixed while the blob moves.* A refusal walk is still visible, but the camera pans just enough to keep the blob in view.
+3. **Framing.** Each step frames the blob when the player changes it, low between the top controls and the approach prompt, so it has room to step back. The view then holds still. It moves only if the blob would otherwise leave the frame, and zooms out only if the blob no longer fits. It never zooms back in until the player changes the step. The frame is sized for a full Stretch and a worn hat. *This still changes the earlier rule that the framing never moves while the blob moves: the view stays fixed whenever the blob stays in frame.*
 4. **Controls.** Closer and Farther remain visible during an activity offer. There they only change the view, and the offer sits above them.
 5. **Reasons and retry.** Lines are specific to each state: asleep, sleepy, annoyed, a break with a countdown in seconds, reacting, humming, busy, moving or not yet trusting. A refusal line adds the matching retry step. Once nothing stands in the way, the room line reads "It looks settled. Try Closer."
 6. **One message at a time.** Discovery notices wait until the approach, contact or refusal line ends. Dock buttons no longer repeat their visible label as a tooltip that covered the neighboring label. Help keeps its explanatory tooltip.
@@ -50,7 +50,8 @@ In an independent Windows desktop playtest, none of six Closer attempts reached 
 ```text
 on Closer: if below the closest step, zoom one step; if the room is idle, begin
 on begin: resting, annoyed or on a break -> request space; busy -> state the reason, remain ready
-each frame: camera target = focus shift, nudged to keep FRAME between the top inset and the prompt, clamped to the room
+on a step change, a resize, or an offer opening or closing: held view = FRAME placed low between the top inset and the prompt
+each frame: held view nudged only to keep FRAME (else BODY) in the area; the zoom may only shrink to fit
 while petting: rock follows strokes; add sin(t / 1.8 s) sway and |sway| squash after 0.45 s
 after a refusal, while still rubbing: when the turn has finished and the stroke continues, refuse again
 discovery notice: queue while an approach, contact or refusal line is showing
@@ -58,7 +59,28 @@ discovery notice: queue while an approach, contact or refusal line is showing
 
 Framing follow-up from the desktop session: the room's walking bounds let the blob stand flush against the window's side, so a camera limited to the room couldn't keep it whole. The wall and floor are now drawn 27% beyond the sides and bottom. A close view may pan into that drawn margin when it needs to. Placement and walking bounds are unchanged. At the very front of a portrait room, the blob's perspective scale would exceed the space between the controls at 1.36×, so the zoom is reduced just enough to keep its silhouette whole. When there's room, the frame also keeps headroom for a Stretch or hat. A fixed 153-pixel prompt reserve stops caption changes from moving the view. An approach interrupted because the blob became busy now ends with the reason and Closer ready, as at the start. Sleepiness and annoyance still lead to a request for space.
 
-**Status:** Implemented on #106 by Claude. The relationship visit, return and first-minutes scenarios passed eight times in a row after the final framing change. `fast` and `animation` pass.
+#### Walking bounds, held view, offer bubble and readiness (owner-approved follow-up)
+
+The owner approved a walking bounds correction and four related fixes.
+
+- **Visible walking band.** The blob's own walking (wander, observation legs and the refusal retreat) keeps its widest pose inside the window at 1.00×. That pose is the puffer huff: a 121-pixel outline plus 18-pixel spikes, × 1.35 ≈ 188 pixels from the center. This is held as `VISIBLE_HALF_WIDTH` = 189 with a 9-pixel margin, multiplied by the depth's perspective scale. The band is therefore widest at the back and narrowest at the front, instead of the narrowest rectangle everywhere. At the logical portrait size of 720 pixels, the blob's center may use 60% of the floor width at the back, 45% at the middle depth and 28% at the front. In landscape at 2276 pixels, it may use 87%, 83% and 77%.
+  - The blob also stops short of standing behind Closer and Farther in the full view. Only the region directly in front of the controls, widened by the blob's widest pose, is reserved.
+  - Furniture placement keeps the whole floor. Routes to furniture may still use the whole floor, so every approach anchor stays reachable. The diagnostic movement keys also keep the whole floor.
+  - A blob already outside the band, after a rotation or a poke reaction, walks back in by at most its own step, so it never jumps. Poke reactions and the run-and-hide reaction are unchanged.
+- **Retreat away from the player.** A refusal now backs straight away into the room first. Moves back and to the side, then sideways, remain fallbacks when the way back is blocked. Moving straight back makes the blob smaller and higher in the frame, and with the low framing the held view doesn't need to follow it.
+- **Offer bubble.** The bubble keeps a 9-pixel gap and its tail from everything the blob draws, including a worn hat. It sits above the head when there's room under the top controls, otherwise in the band between the blob's feet and the controls, and it never reaches below the controls. While an offer is open, the close view reserves the bubble's height above the head. That reframes the view once when the offer opens and once when it closes; this is the one event-driven camera change.
+- **Readiness cue.** While the blob invites a rub (the lean-in and the "Another rub?" invitation), a warm floor glow fades in under it over 0.45 seconds and breathes over 2.7 seconds. Reduced Motion shows it steady. It fades when the invitation ends.
+
+```text
+free step: x within ±(W/2 − 9 − 189·scale(depth)); depth in front of the controls only to either side
+           (if already outside: move back in by at most the step length)
+furniture route or diagnostic keys: whole floor
+retreat goals: back, back-left/right, then sideways; each kept in the band
+offer: above the head (gap 9 + tail 12) if it fits below the top inset; else between the feet and the controls
+readiness: glow = fade(NEAR or MORE) × (0.09 + 0.036·sin(t·2π/2.7)); steady with Reduced Motion
+```
+
+**Status:** Implemented on #106 by Claude. The relationship visit, return and first-minutes scenarios pass. The first-minutes scenario now runs at the logical portrait size of 720 × 1280. It also checks four things: the walking band at each depth, an outward-step budget during all of the blob's own walking, a straight-back retreat with a still view, and offer clearance at both steps. `fast` and `animation` pass.
 
 **Repeated desktop playtest (about 15 minutes, Windows, ordinary mouse, fresh profile):**
 
@@ -72,11 +94,22 @@ Framing follow-up from the desktop session: the room's walking bounds let the bl
 
 [Desktop evidence](../docs/art-references/contact-camera/desktop-fixes/)
 
+**Walking bounds desktop playtest (about 15 minutes, Windows, ordinary mouse, fresh profile, portrait then landscape):**
+
+- Wandering and waking walks kept the whole blob inside the window.
+- At the front, the blob stopped behind the controls instead of under them.
+- A refusal backed straight into the room while the view held still.
+- The view also held while the blob woke and walked away at the closest step.
+- The offer bubble kept its gap at the full view and at the closest step, where the view reframed once and returned when the offer ended.
+- The glow marked both invitations and stayed steady with Reduced Motion.
+
+[Evidence](../docs/art-references/contact-camera/walking-bounds/)
+
 **Still open:**
 
-- In the full 1.00× view, the walking bounds can still put part of the blob past the window edge. Changing those bounds affects movement and placement, so it needs owner approval.
-- The offer bubble can touch the top of the blob at the closest view.
-- The readiness cue is text only.
+- Late in a long session, the blob invited a rub and then turned sleepy within about five seconds, three times in landscape. The invitation therefore lapsed before a rub could land. This follows the existing rest schedule; withholding an invitation when sleep is near would change behavior, so it needs an owner decision.
+- In the old 432 × 768 test view, which is smaller than any logical game size, a mid-room blob and the offer bubble cannot both fit at the full view. The bubble then takes the highest place.
+- The `workflow` suite fails in the release-aesthetic fixture on `main` too (`blob_animationplayer.gd`). #106 adds a `blob.gd` conflict there; it predates these fixes. That is release integration work.
 - A physical touchscreen and macOS remain untested.
 
 ## Windows verification and playtest

@@ -19,6 +19,10 @@ const MORE_SECONDS := 9.0
 const HINT_SECONDS := 3.6
 const PURR_SECONDS := 1.8
 const DELIGHT_SECONDS := 3.6
+## The readiness glow: a warm floor light while the blob invites a rub. It fades in and breathes slowly.
+const READY_COLOR := Color("e2bd6b")
+const READY_FADE_SECONDS := 0.45
+const READY_BREATH_SECONDS := 2.7
 ## Ground-anchored room the close camera keeps visible when it can, including a full stretch or a worn hat.
 const FRAME := Rect2(Vector2(-126.0, -243.0), Vector2(252.0, 261.0))
 ## The resting silhouette with its shadow, which the close camera always keeps whole.
@@ -62,8 +66,10 @@ var hint_text := ""
 var refusal_travel := 0.0
 var side := -1.0
 var aura_visible := false
+var ready_glow := 0.0
 var safe_area := Rect2()
 var dock_top := 0.0
+var controls_size := Vector2.ZERO
 var pointer := NO_POINTER
 var pointer_started := 0.0
 var pointer_position := Vector2.ZERO
@@ -76,6 +82,13 @@ var base_canvas := Transform2D.IDENTITY
 var camera_amount := 0.0
 var camera_level := 0
 var camera_focus := Vector2(0.5, 0.52)
+## The view chosen when the player last changed the step. It holds still while the blob moves, and
+## is only nudged (or zoomed out) when the blob would otherwise leave it.
+var held_level := -1
+var held_size := Vector2.ZERO
+var held_extra := 0.0
+var held_shift := Vector2.ZERO
+var held_reserve := 0.0
 var camera_offset := Vector2.ZERO
 var retreat_path := PackedVector2Array()
 var retreat_revision := -1
@@ -147,7 +160,18 @@ func place(safe: Rect2, bottom: float) -> void:
 	dock_top = bottom
 	caption.custom_minimum_size.x = minf(370.0, safe.size.x - 54.0)
 	prompt.reset_size()
+	if not caption.visible:
+		controls_size = prompt.size
 	_position_prompt()
+
+## Where Closer and Farther sit in the full view, in room space. Empty while they are hidden.
+func control_rect() -> Rect2:
+	if dock_top <= 0.0 or not prompt.visible or not controls_size.x > 0.0:
+		return Rect2()
+	var canvas := base_canvas if owns_camera else get_viewport().canvas_transform
+	var screen := Rect2(safe_area.get_center().x - controls_size.x * 0.5, dock_top - 12.0 - controls_size.y,
+		controls_size.x, controls_size.y)
+	return canvas.affine_inverse() * screen
 
 func _position_prompt() -> void:
 	var point := Vector2(safe_area.get_center().x - prompt.size.x * 0.5, dock_top - prompt.size.y - 12.0)
@@ -425,10 +449,10 @@ func _start_retreat() -> void:
 		return
 	room.refresh_navigation(actor.last_size)
 	var origin: Vector2 = room.ground_point(actor)
-	var area: Rect2 = room.bounds(actor.last_size)
-	for offset in [Vector2(-side * 72.0, -126.0), Vector2(0.0, -126.0),
-		Vector2(side * 90.0, -90.0), Vector2(-side * 90.0, 0.0), Vector2(side * 90.0, 0.0)]:
-		var goal: Vector2 = (origin + offset).clamp(area.position, area.end)
+	# Straight back first: it visibly moves away from the player, and the held view need not follow.
+	for offset in [Vector2(0.0, -126.0), Vector2(-side * 72.0, -126.0), Vector2(side * 72.0, -90.0),
+		Vector2(-side * 90.0, 0.0), Vector2(side * 90.0, 0.0)]:
+		var goal: Vector2 = room.keep_visible(origin + offset, actor.last_size)
 		if goal.distance_to(origin) < 45.0:
 			continue
 		var path: PackedVector2Array = room.navigation.route(origin, goal)
@@ -492,6 +516,7 @@ func _restore_view() -> void:
 		owns_camera = false
 	camera_amount = 0.0
 	camera_offset = Vector2.ZERO
+	held_level = -1
 
 func _exit_tree() -> void:
 	_restore_view()
@@ -508,26 +533,49 @@ func _update_view(delta: float) -> void:
 		base_canvas = view.canvas_transform
 		owns_camera = true
 	var previous := camera_amount
+	var previous_offset := camera_offset
 	var blend := 1.0 if hud.reduce_motion else 1.0 - exp(-8.0 * delta)
 	var size := view.get_visible_rect().size
-	var target_extra := _fitting_extra(CAMERA_ZOOM * camera_level)
+	var fit := _fitting_extra(CAMERA_ZOOM * camera_level)
+	var reserve := _offer_reserve()
+	# Reframed only when the player changes the step, the window changes, or an offer opens or closes.
+	if camera_level != held_level or size != held_size or reserve != held_reserve:
+		held_level = camera_level
+		held_size = size
+		held_reserve = reserve
+		held_extra = fit
+		# Framed low, so stepping back into the room has space without a pan.
+		var low := INF if safe_area.has_area() and dock_top > 0.0 else -size.y * camera_focus.y * held_extra
+		held_shift = _framed_shift(size, held_extra, Vector2(-size.x * camera_focus.x * held_extra, low))
+	else:
+		held_extra = minf(held_extra, fit)
+		held_shift = _framed_shift(size, held_extra, held_shift)
+	var target_extra := held_extra
 	var target_amount := target_extra / CAMERA_ZOOM
 	camera_amount = lerpf(previous, target_amount, blend)
 	if absf(camera_amount - target_amount) < 0.002:
 		camera_amount = target_amount
 	var extra := CAMERA_ZOOM * camera_amount
-	var target_offset := _framed_shift(size, target_extra) / size
+	var target_offset := held_shift / size
 	camera_offset = camera_offset.lerp(target_offset, blend)
 	if camera_offset.distance_to(target_offset) < 0.0001:
 		camera_offset = target_offset
 	var shift := _clamp_shift(size * camera_offset, size, extra)
 	view.canvas_transform = Transform2D(0.0, Vector2.ONE * (1.0 + extra), 0.0, shift) * base_canvas
-	if previous != camera_amount and actor.companion.panel.visible:
+	if (previous != camera_amount or previous_offset != camera_offset) and actor.companion.panel.visible:
 		hud.request_layout()
 
 func _frame_bounds() -> Rect2:
-	return Rect2(safe_area.position.x + 9.0, safe_area.position.y + 54.0, safe_area.size.x - 18.0,
-		dock_top - 12.0 - PROMPT_RESERVE - safe_area.position.y - 54.0)
+	var top := 54.0 + _offer_reserve()
+	return Rect2(safe_area.position.x + 9.0, safe_area.position.y + top, safe_area.size.x - 18.0,
+		dock_top - 12.0 - PROMPT_RESERVE - safe_area.position.y - top)
+
+## Extra room above the blob while an activity offer is open, so its bubble fits over the head.
+func _offer_reserve() -> float:
+	var partner = actor.companion
+	if partner == null or partner.phase != partner.Phase.OFFER or not partner.panel.visible:
+		return 0.0
+	return partner.OFFER_TOP - 54.0 + partner.panel.size.y + partner.OFFER_GAP + partner.OFFER_TAIL
 
 func _room_rect(local: Rect2) -> Rect2:
 	return base_canvas * actor.global_transform * Rect2(actor.anchor + local.position, local.size)
@@ -542,11 +590,11 @@ func _fitting_extra(extra: float) -> float:
 	var largest := minf(area.size.x / maxf(1.0, body.size.x), area.size.y / maxf(1.0, body.size.y)) - 1.0
 	return clampf(largest, 0.0, extra)
 
-## The view shift for a zoom step: centered on the chosen focus, then moved just enough to keep the
-## blob (with headroom when it fits, otherwise its silhouette) between the top controls and the
-## approach prompt. Vertically it stays inside the room; sideways it may reach into the drawn overscan.
-func _framed_shift(size: Vector2, extra: float) -> Vector2:
-	var shift := (-size * camera_focus * extra).clamp(-size * extra, Vector2.ZERO)
+## Moves a view shift just enough to keep the blob (with headroom when it fits, otherwise its
+## silhouette) between the top controls and the approach prompt. Vertically it stays inside the room;
+## sideways it may reach into the drawn overscan.
+func _framed_shift(size: Vector2, extra: float, start: Vector2) -> Vector2:
+	var shift := start
 	if safe_area.has_area() and dock_top > 0.0:
 		var scale := 1.0 + extra
 		var area := _frame_bounds()
@@ -593,7 +641,10 @@ func tick(delta: float) -> void:
 	_update_view(delta)
 	if prompt.visible and dock_top > 0.0:
 		_position_prompt()
-	var has_cue: bool = actor.annoyance > 0.0
+	var inviting := _room_visible() and phase in [Phase.NEAR, Phase.MORE]
+	ready_glow = (1.0 if inviting else 0.0) if hud.reduce_motion \
+		else move_toward(ready_glow, 1.0 if inviting else 0.0, delta / READY_FADE_SECONDS)
+	var has_cue: bool = actor.annoyance > 0.0 or ready_glow > 0.0
 	if has_cue or aura_visible:
 		queue_redraw()
 	aura_visible = has_cue
@@ -788,6 +839,14 @@ func _draw() -> void:
 	if actor == null:
 		return
 	var ground: Vector2 = actor.body_position + Vector2(0, 5)
+	if ready_glow > 0.0:
+		var breath := 0.0 if hud.reduce_motion else sin(actor.clock * TAU / READY_BREATH_SECONDS)
+		var glow := READY_COLOR
+		draw_set_transform(ground, 0.0, Vector2(1.0, 0.2))
+		for ring: float in [1.27, 1.09, 0.91]:
+			glow.a = (0.09 + 0.036 * breath) * ready_glow * (0.6 if ring > 1.2 else 1.0)
+			draw_circle(Vector2.ZERO, 126.0 * ring, glow, true, -1.0, true)
+		draw_set_transform(Vector2.ZERO)
 	var irritation: float = actor.annoyance / 100.0
 	if irritation > 0.0 and not actor.asleep and actor.reaction == actor.Reaction.NONE:
 		var tint := Color("b78763").lerp(Color("a05244"), irritation)

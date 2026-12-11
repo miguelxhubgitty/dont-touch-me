@@ -3,6 +3,8 @@ extends "res://tests/discovery.gd"
 const Relationship := preload("res://scripts/relationship.gd")
 const Phase := Relationship.Phase
 var relation: Node
+## The farthest the blob's widest pose reached past the window during its own walking (pixels).
+var edge_excess := -INF
 
 func run() -> void:
 	var mode := OS.get_cmdline_user_args()[0]
@@ -13,7 +15,9 @@ func run() -> void:
 	store = root.get_node("SaveStore")
 	items = root.get_node("Customization")
 	view = SubViewport.new()
-	view.size = Vector2i(432, 768) if mode in ["visit", "player-visit", "first-minutes"] else Vector2i(1280, 720)
+	view.size = Vector2i(432, 768) if mode in ["visit", "player-visit"] else Vector2i(1280, 720)
+	if mode == "first-minutes":
+		view.size = Vector2i(720, 1280) # The game's logical portrait size, as a new player sees it.
 	view.handle_input_locally = true
 	if not OS.get_environment("DTM_PLAYER_SCREENSHOTS").is_empty():
 		view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -355,8 +359,73 @@ func legacy() -> void:
 
 ## A new player who follows the on-screen lines reaches consensual petting within the first minutes,
 ## with the scheduler, wandering and idles all running.
+func tick(count: int) -> void:
+	for i in range(count):
+		var before := _edge_reach()
+		super.tick(1)
+		var room = actor.spatial
+		if room != null and room.walking and room.target_id.is_empty():
+			# A blob drawn back into the band may still reach past it; it must never go further out.
+			edge_excess = maxf(edge_excess, _edge_reach() - maxf(before, 0.0))
+
+func _edge_reach() -> float:
+	var room = actor.spatial
+	if room == null:
+		return 0.0
+	return absf(room.ground_point(actor).x) + room.VISIBLE_HALF_WIDTH * actor.scale.x \
+		- (actor.last_size.x * 0.5 - room.VISIBLE_MARGIN)
+
+func check_walking_band() -> void:
+	var room = actor.spatial
+	var size: Vector2 = actor.last_size
+	var area: Rect2 = room.bounds(size)
+	var plane: Rect2 = room.furniture.placement_area(size)
+	check(area.position.x == room.ground_from_view(plane.position, size).x and area.size.x == plane.size.x,
+		"furniture keeps the whole floor")
+	var widths: Array[float] = []
+	for depth: float in [area.position.y, 0.0, area.end.y]:
+		var right: Vector2 = room.keep_visible(Vector2(area.end.x * 2.0, depth), size)
+		var left: Vector2 = room.keep_visible(Vector2(area.position.x * 2.0, depth), size)
+		var reach: float = size.x * 0.5 - room.VISIBLE_MARGIN - room.VISIBLE_HALF_WIDTH * room.room_scale(depth, size)
+		check(is_equal_approx(right.x, clampf(reach, 0.0, area.end.x)) and is_equal_approx(left.x, -right.x),
+			"the widest pose stays inside the window at depth %.0f: %.1f of %.1f" % [depth, right.x, reach])
+		widths.append(right.x)
+	check(widths[0] > widths[2], "the back of the room keeps more walking width than the front: %s" % [widths])
+	var outside := Vector2(area.end.x, 0.0)
+	var drawn: Vector2 = room.visible_step(outside, outside + Vector2(0.0, 9.0), size)
+	check(widths[1] >= area.end.x or (drawn.x < outside.x and outside.x - drawn.x <= 9.01),
+		"a blob outside the band walks back in gradually: %s" % [drawn])
+
+func check_retreat() -> void:
+	var origin: Vector2 = actor.spatial.ground_point(actor)
+	var path: PackedVector2Array = relation.retreat_path.duplicate()
+	check(not path.is_empty() and is_equal_approx(path[-1].x, origin.x) and path[-1].y < origin.y,
+		"a refusal walks straight back, away from the player: %s from %s" % [path, origin])
+	tick(30)
+	var held: Vector2 = relation.held_shift
+	var level: int = relation.camera_level
+	check(wait_for(func(): return not relation.is_retreating(), 400), "the retreat finishes")
+	tick(30)
+	await layout()
+	check(relation.camera_level == level and relation.held_shift.distance_to(held) < 0.5,
+		"the view holds still while it backs away: %s -> %s" % [held, relation.held_shift])
+	check_framing("after backing away")
+
+func check_offer_clear(context: String) -> void:
+	var partner = actor.companion
+	var transform: Transform2D = actor.get_global_transform_with_canvas()
+	var top: float = (transform * Vector2(actor.body_position.x, partner.blob_top())).y
+	var feet: float = (transform * actor.body_position).y
+	var bubble: Rect2 = partner.panel.get_global_rect()
+	var clear: bool = bubble.position.y - partner.OFFER_TAIL >= feet + 1.0 if partner.offer_below \
+		else bubble.end.y + partner.OFFER_TAIL <= top - 1.0
+	check(clear and bubble.end.y <= relation.prompt.get_global_rect().position.y + 1.0,
+		"%s: the offer keeps clear of the blob and the controls: %s, blob %.0f-%.0f, prompt %s, view %s" % [
+			context, bubble, top, feet, relation.prompt.get_global_rect(), view.size])
+
 func first_minutes() -> void:
 	await tap(book.m3.skip, true)
+	check_walking_band()
 	check(relation.prompt.visible and not relation.comfortable(), "a fresh room starts without trust")
 	var started: float = actor.clock
 	var asked_space := false
@@ -369,6 +438,8 @@ func first_minutes() -> void:
 			framed_steps[relation.camera_level] = true
 			check_framing("first approach at step %d" % relation.camera_level)
 		elif relation.phase == Phase.SPACE and "Choose Farther" in line:
+			if not asked_space:
+				await check_retreat()
 			asked_space = true
 			await tap(relation.farther, true)
 		elif not relation.closer.disabled and (relation.phase == Phase.WATCH
@@ -385,6 +456,7 @@ func first_minutes() -> void:
 	tick(45)
 	await layout()
 	check_framing("closest invitation")
+	check(relation.ready_glow > 0.99, "a warm floor glow marks the invitation")
 	actor.next_idle_at = 1000.0
 	await rub(true)
 	check(relation.phase == Phase.PET, "the first consensual rub is accepted")
@@ -404,6 +476,8 @@ func first_minutes() -> void:
 	release_contact(true)
 	await layout()
 	check(relation.phase == Phase.AFTER, "the repeat ends in a short break")
+	tick(60)
+	check(is_zero_approx(relation.ready_glow), "the glow fades once the invitation ends")
 	tick(110)
 	start_contact(true)
 	var cues := 0
@@ -465,14 +539,19 @@ func first_minutes() -> void:
 		"Closer and Farther stay available beside an activity offer")
 	check(partner.panel.get_global_rect().end.y <= relation.prompt.get_global_rect().position.y + 1.0,
 		"the offer sits above the distance controls")
+	check_offer_clear("first step")
 	await tap(relation.closer, true)
 	tick(60)
+	await layout()
+	check_offer_clear("closest step")
 	check(partner.phase == partner.Phase.OFFER and relation.camera_level == 2 and relation.phase == Phase.ROOM
 		and relation.closer.disabled, "during an offer Closer changes only the view, up to the closest step")
 	await tap(relation.farther, true)
 	check(relation.camera_level == 1, "Farther steps back during an offer")
 	var settings: Button = actor.get_node("SoundHUD").volume
 	check(settings.tooltip_text.is_empty() and settings.text == "Settings", "labeled dock buttons add no covering tooltip")
+	check(edge_excess > -INF and edge_excess <= 1.0,
+		"its own walking never takes the widest pose past the window: %.1f px" % edge_excess)
 
 func check_framing(context: String) -> void:
 	var frame: Rect2 = actor.get_global_transform_with_canvas() * Rect2(actor.anchor + Relationship.BODY.position,

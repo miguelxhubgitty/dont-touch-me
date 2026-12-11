@@ -10,6 +10,10 @@ const ROOM_HEIGHT := 1280.0
 const STRIDE_LENGTH := 99.0
 const HOP_HEIGHT := 9.0
 const WANDER_SPEED := 153.0
+## Free walking keeps the widest pose whole in the full view. The widest is the puffer huff:
+## (121-pixel outline + 18-pixel spikes) x 1.35, about 188 pixels from the center at depth scale 1.
+const VISIBLE_HALF_WIDTH := 189.0
+const VISIBLE_MARGIN := 9.0
 const LOOKOUTS := [
 	Vector2(0.27, 0.13), Vector2(0.73, 0.18), Vector2(0.42, 0.10),
 	Vector2(0.58, 0.77), Vector2(0.19, 0.65), Vector2(0.81, 0.71),
@@ -133,6 +137,47 @@ func bounds(viewport: Vector2) -> Rect2:
 	var plane: Rect2 = furniture.placement_area(viewport)
 	var start := ground_from_view(plane.position, viewport)
 	return Rect2(start, ground_from_view(plane.end, viewport) - start)
+
+## Half the width the blob may walk at a depth: the floor, narrowed only where its widest pose at that
+## depth's perspective scale would reach past the window. Furniture placement keeps the whole floor.
+func visible_limit(at_depth: float, viewport: Vector2) -> float:
+	var area := bounds(viewport)
+	var reach := viewport.x * 0.5 - VISIBLE_MARGIN - VISIBLE_HALF_WIDTH * room_scale(at_depth, viewport)
+	return clampf(reach, 0.0, maxf(-area.position.x, area.end.x))
+
+func keep_visible(point: Vector2, viewport: Vector2) -> Vector2:
+	var area := bounds(viewport)
+	var depth_z := clampf(point.y, area.position.y, area.end.y)
+	var limit := visible_limit(depth_z, viewport)
+	var kept := Vector2(clampf(point.x, maxf(area.position.x, -limit), minf(area.end.x, limit)), depth_z)
+	kept.y = minf(kept.y, controls_front(kept, viewport))
+	return kept
+
+## The deepest the blob may stand at this point without its widest pose reaching behind Closer and
+## Farther in the full view: in front of them only to either side, otherwise anywhere on the floor.
+func controls_front(point: Vector2, viewport: Vector2) -> float:
+	var actor := furniture.get_parent() as Node2D
+	var relation = actor.relationship if actor != null else null
+	var area := bounds(viewport)
+	var controls: Rect2 = relation.control_rect() if relation != null else Rect2()
+	if not controls.has_area():
+		return area.end.y
+	var front := ground_from_view(Vector2(0.0, controls.position.y - VISIBLE_MARGIN), viewport).y
+	var reach := controls.size.x * 0.5 + VISIBLE_HALF_WIDTH * room_scale(front, viewport)
+	if absf(viewport.x * 0.5 + point.x - controls.get_center().x) >= reach:
+		return area.end.y
+	return clampf(front, area.position.y, area.end.y)
+
+## A free walking step may not leave the visible band. A blob already outside it (after a rotation or
+## a reaction) is drawn back by at most the step's own length, so it never jumps.
+func visible_step(ground: Vector2, next: Vector2, viewport: Vector2) -> Vector2:
+	var area := bounds(viewport)
+	next = next.clamp(area.position, area.end)
+	var step := ground.distance_to(next)
+	var reach := maxf(visible_limit(next.y, viewport), absf(ground.x) - step)
+	next.x = clampf(next.x, -reach, reach)
+	next.y = minf(next.y, maxf(controls_front(next, viewport), ground.y - step))
+	return next
 
 func room_scale(at_depth: float, viewport: Vector2, measure_perspective := false) -> float:
 	if not perspective and not measure_perspective:
@@ -285,6 +330,9 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 	var ground := ground_point(actor)
 	var next := ground
 	var manual := not direction.is_zero_approx() or not is_zero_approx(lift)
+	# Only the blob's own walking keeps the visible band. Routes to furniture may use the whole floor,
+	# so every anchor stays reachable, and the diagnostic controls may place it anywhere.
+	var whole_floor := manual or not target_id.is_empty()
 	if manual:
 		target_id = ""
 		route_path.clear()
@@ -319,14 +367,15 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 			if actor.companion.holds_idle() or not actor.companion.room_visible():
 				return
 			can_wander = not actor.companion.rest.drowsy() and actor.companion.rest.wake_remaining <= 0.0
-		next = _wander_step(ground, bounds(viewport), can_wander, delta)
+		next = _wander_step(ground, bounds(viewport), can_wander, delta, viewport)
 		if next.is_equal_approx(ground):
 			return
 		actor.intro_alpha = 0.0
 	else:
 		return
 	var area := bounds(viewport)
-	apply_ground_travel(actor, ground, next.clamp(area.position, area.end), was_walking)
+	apply_ground_travel(actor, ground, next.clamp(area.position, area.end) if whole_floor \
+		else visible_step(ground, next, viewport), was_walking)
 
 func ground_point(actor: Node2D) -> Vector2:
 	return Vector2(actor.anchor.x - actor.last_size.x * 0.5, depth)
@@ -353,10 +402,10 @@ func _defer_wander() -> void:
 	wander_time = -1.0
 	wander_legs = 0
 
-func _choose_lookout(ground: Vector2, area: Rect2) -> bool:
+func _choose_lookout(ground: Vector2, area: Rect2, viewport: Vector2) -> bool:
 	var candidates: Array[PackedVector2Array] = []
 	for fraction: Vector2 in LOOKOUTS:
-		var point := area.position + fraction * area.size
+		var point := keep_visible(area.position + fraction * area.size, viewport)
 		var path := navigation.route(ground, point)
 		var length := RoomNavigation.length(ground, path)
 		if length >= 81.0 and length <= 405.0:
@@ -372,7 +421,7 @@ func _choose_lookout(ground: Vector2, area: Rect2) -> bool:
 	wander_legs += 1
 	return true
 
-func _wander_step(ground: Vector2, area: Rect2, can_start: bool, delta: float) -> Vector2:
+func _wander_step(ground: Vector2, area: Rect2, can_start: bool, delta: float, viewport: Vector2) -> Vector2:
 	match wander:
 		Wander.WAIT:
 			if wander_time < 0.0:
@@ -380,7 +429,7 @@ func _wander_step(ground: Vector2, area: Rect2, can_start: bool, delta: float) -
 			wander_time = maxf(0.0, wander_time - delta)
 			if is_zero_approx(wander_time):
 				if can_start:
-					_choose_lookout(ground, area)
+					_choose_lookout(ground, area, viewport)
 				else:
 					wander = Wander.REST
 		Wander.WALK:
@@ -399,7 +448,7 @@ func _wander_step(ground: Vector2, area: Rect2, can_start: bool, delta: float) -
 			wander_time = maxf(0.0, wander_time - delta)
 			if is_zero_approx(wander_time):
 				if wander_legs == 1 and can_start and wander_rng.randf() < 0.36:
-					_choose_lookout(ground, area)
+					_choose_lookout(ground, area, viewport)
 				else:
 					wander = Wander.REST
 	return ground
