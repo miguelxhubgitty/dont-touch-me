@@ -56,7 +56,28 @@ after a refusal, while still rubbing: when the turn has finished and the stroke 
 discovery notice: queue while an approach, contact or refusal line is showing
 ```
 
-**Status:** Implemented on #106 by Claude. The relationship visit, return and first-minutes scenarios, `fast` and `animation` pass. The results of the repeated desktop playtest are below.
+Framing follow-up from the desktop session: the room's walking bounds let the blob stand flush against the window's side, so a camera limited to the room couldn't keep it whole. The wall and floor are now drawn 27% beyond the sides and bottom. A close view may pan into that drawn margin when it needs to. Placement and walking bounds are unchanged. At the very front of a portrait room, the blob's perspective scale would exceed the space between the controls at 1.36×, so the zoom is reduced just enough to keep its silhouette whole. When there's room, the frame also keeps headroom for a Stretch or hat. A fixed 153-pixel prompt reserve stops caption changes from moving the view. An approach interrupted because the blob became busy now ends with the reason and Closer ready, as at the start. Sleepiness and annoyance still lead to a request for space.
+
+**Status:** Implemented on #106 by Claude. The relationship visit, return and first-minutes scenarios passed eight times in a row after the final framing change. `fast` and `animation` pass.
+
+**Repeated desktop playtest (about 15 minutes, Windows, ordinary mouse, fresh profile):**
+
+- The first approach asked for space and taught Farther.
+- After the break countdown, the blob invited a rub about 3 minutes after the first launch. That time includes a mid-session rebuild.
+- Held petting, the sway, the "loving this" line, the repeat invitation, and the reasoned, repeating refusal all read correctly in portrait and landscape.
+- Reduced Motion removed the tilt.
+- Closer and Farther stayed with an activity offer and changed only the view.
+- A discovery notice gave way to the approach line.
+- No tooltip covered the dock.
+
+[Desktop evidence](../docs/art-references/contact-camera/desktop-fixes/)
+
+**Still open:**
+
+- In the full 1.00× view, the walking bounds can still put part of the blob past the window edge. Changing those bounds affects movement and placement, so it needs owner approval.
+- The offer bubble can touch the top of the blob at the closest view.
+- The readiness cue is text only.
+- A physical touchscreen and macOS remain untested.
 
 ## Windows verification and playtest
 

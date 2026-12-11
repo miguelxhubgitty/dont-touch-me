@@ -21,6 +21,7 @@ class GroundShadow extends Node2D:
 		RoomFloor.draw_shadow(self, Vector2.ZERO, radii)
 
 class RoomGeometry extends Node2D:
+	const OVERSCAN := 0.27
 	var room: Node2D
 
 	func _draw() -> void:
@@ -29,12 +30,21 @@ class RoomGeometry extends Node2D:
 		var floor: Rect2 = room.placement_area(size)
 		var back := Color(geometry.floor_back_color)
 		var front := Color(geometry.floor_front_color)
-		draw_rect(Rect2(Vector2.ZERO, size), Color(geometry.wall_color))
-		draw_polygon(PackedVector2Array([floor.position, Vector2(floor.end.x, floor.position.y),
-			floor.end, Vector2(floor.position.x, floor.end.y)]), PackedColorArray([back, back, front, front]))
-		draw_rect(Rect2(floor.position - Vector2(0.0, 9.0), Vector2(floor.size.x, 9.0)),
+		# Wall and floor continue past the window's sides so a close view can keep an edge-side blob whole.
+		var overscan := size.x * OVERSCAN
+		draw_rect(Rect2(-overscan, 0.0, size.x + 2.0 * overscan, size.y + overscan), Color(geometry.wall_color))
+		var surface := floor
+		if surface.position.x <= 0.0:
+			surface = surface.grow_side(SIDE_LEFT, overscan)
+		if surface.end.x >= size.x:
+			surface = surface.grow_side(SIDE_RIGHT, overscan)
+		if surface.end.y >= size.y - room.HUD_BOTTOM - 1.0:
+			surface.end.y = size.y + overscan # Below the floor sits behind the dock in the full view.
+		draw_polygon(PackedVector2Array([surface.position, Vector2(surface.end.x, surface.position.y),
+			surface.end, Vector2(surface.position.x, surface.end.y)]), PackedColorArray([back, back, front, front]))
+		draw_rect(Rect2(surface.position - Vector2(0.0, 9.0), Vector2(surface.size.x, 9.0)),
 			Color(geometry.baseboard_color))
-		draw_line(floor.position, Vector2(floor.end.x, floor.position.y), Color(geometry.seam_color), 2.0)
+		draw_line(surface.position, Vector2(surface.end.x, surface.position.y), Color(geometry.seam_color), 2.0)
 		_draw_window(room._window_rect(size), geometry)
 		if room.arranging:
 			if floor.has_area():

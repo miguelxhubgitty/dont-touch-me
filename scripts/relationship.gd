@@ -10,6 +10,8 @@ const NO_POINTER := -2
 const MOUSE_POINTER := -1
 const CAMERA_ZOOM := 0.18
 const CLOSEST := 2
+## How far past each side of the room a close view may pan, as a share of the window width.
+const OVERSCAN := 0.27
 const RETREAT_SPEED := 180.0
 const REFUSAL_SECONDS := 2.7
 const REFUSAL_POSE_SECONDS := 0.9
@@ -17,8 +19,12 @@ const MORE_SECONDS := 9.0
 const HINT_SECONDS := 3.6
 const PURR_SECONDS := 1.8
 const DELIGHT_SECONDS := 3.6
-## Ground-anchored room the close camera keeps visible, including a full stretch or a worn hat.
-const FRAME := Rect2(Vector2(-135.0, -252.0), Vector2(270.0, 270.0))
+## Ground-anchored room the close camera keeps visible when it can, including a full stretch or a worn hat.
+const FRAME := Rect2(Vector2(-126.0, -243.0), Vector2(252.0, 261.0))
+## The resting silhouette with its shadow, which the close camera always keeps whole.
+const BODY := Rect2(Vector2(-126.0, -198.0), Vector2(252.0, 216.0))
+## Height kept clear above the dock for the approach prompt, so caption changes never move the view.
+const PROMPT_RESERVE := 153.0
 
 @export var watch_seconds := 1.8
 @export var move_seconds := 0.9
@@ -503,44 +509,74 @@ func _update_view(delta: float) -> void:
 		owns_camera = true
 	var previous := camera_amount
 	var blend := 1.0 if hud.reduce_motion else 1.0 - exp(-8.0 * delta)
-	camera_amount = lerpf(previous, float(camera_level), blend)
-	if absf(camera_amount - camera_level) < 0.002:
-		camera_amount = camera_level
 	var size := view.get_visible_rect().size
+	var target_extra := _fitting_extra(CAMERA_ZOOM * camera_level)
+	var target_amount := target_extra / CAMERA_ZOOM
+	camera_amount = lerpf(previous, target_amount, blend)
+	if absf(camera_amount - target_amount) < 0.002:
+		camera_amount = target_amount
 	var extra := CAMERA_ZOOM * camera_amount
-	var target_offset := _framed_shift(size, CAMERA_ZOOM * camera_level) / size
+	var target_offset := _framed_shift(size, target_extra) / size
 	camera_offset = camera_offset.lerp(target_offset, blend)
 	if camera_offset.distance_to(target_offset) < 0.0001:
 		camera_offset = target_offset
-	var shift := (size * camera_offset).clamp(-size * extra, Vector2.ZERO)
+	var shift := _clamp_shift(size * camera_offset, size, extra)
 	view.canvas_transform = Transform2D(0.0, Vector2.ONE * (1.0 + extra), 0.0, shift) * base_canvas
 	if previous != camera_amount and actor.companion.panel.visible:
 		hud.request_layout()
 
+func _frame_bounds() -> Rect2:
+	return Rect2(safe_area.position.x + 9.0, safe_area.position.y + 54.0, safe_area.size.x - 18.0,
+		dock_top - 12.0 - PROMPT_RESERVE - safe_area.position.y - 54.0)
+
+func _room_rect(local: Rect2) -> Rect2:
+	return base_canvas * actor.global_transform * Rect2(actor.anchor + local.position, local.size)
+
+## The requested zoom, reduced only when the blob is so large (near the front of a narrow room) that
+## its silhouette could not otherwise fit between the controls.
+func _fitting_extra(extra: float) -> float:
+	if extra <= 0.0 or not safe_area.has_area() or dock_top <= 0.0:
+		return extra
+	var area := _frame_bounds()
+	var body := _room_rect(BODY)
+	var largest := minf(area.size.x / maxf(1.0, body.size.x), area.size.y / maxf(1.0, body.size.y)) - 1.0
+	return clampf(largest, 0.0, extra)
+
 ## The view shift for a zoom step: centered on the chosen focus, then moved just enough to keep the
-## whole blob between the top controls and the approach prompt, and never past the room's edges.
+## blob (with headroom when it fits, otherwise its silhouette) between the top controls and the
+## approach prompt. Vertically it stays inside the room; sideways it may reach into the drawn overscan.
 func _framed_shift(size: Vector2, extra: float) -> Vector2:
-	var shift := -size * camera_focus * extra
+	var shift := (-size * camera_focus * extra).clamp(-size * extra, Vector2.ZERO)
 	if safe_area.has_area() and dock_top > 0.0:
 		var scale := 1.0 + extra
-		var body: Rect2 = base_canvas * actor.global_transform * Rect2(actor.anchor + FRAME.position, FRAME.size)
-		var top := safe_area.position.y + 81.0
-		var bottom := dock_top - 12.0 - maxf(prompt.size.y, 117.0)
-		shift.x = _contain(shift.x, body.position.x * scale, body.end.x * scale,
-			safe_area.position.x + 18.0, safe_area.end.x - 18.0)
-		shift.y = _contain(shift.y, body.position.y * scale, body.end.y * scale, top, bottom)
-	return shift.clamp(-size * extra, Vector2.ZERO)
+		var area := _frame_bounds()
+		var wide := _room_rect(FRAME)
+		var body := _room_rect(BODY)
+		shift.x = _contain(shift.x, wide.position.x * scale, wide.end.x * scale, body.position.x * scale,
+			body.end.x * scale, area.position.x, area.end.x)
+		shift.y = _contain(shift.y, wide.position.y * scale, wide.end.y * scale, body.position.y * scale,
+			body.end.y * scale, area.position.y, area.end.y)
+	return _clamp_shift(shift, size, extra)
 
-static func _contain(value: float, low: float, high: float, start: float, finish: float) -> float:
-	var least := start - low
-	var most := finish - high
+static func _contain(value: float, wide_low: float, wide_high: float, low: float, high: float,
+	start: float, finish: float) -> float:
+	var least := start - wide_low
+	var most := finish - wide_high
+	if least > most:
+		least = start - low
+		most = finish - high
 	return (least + most) * 0.5 if least > most else clampf(value, least, most)
+
+static func _clamp_shift(shift: Vector2, size: Vector2, extra: float) -> Vector2:
+	var side := size.x * OVERSCAN * minf(1.0, extra / CAMERA_ZOOM)
+	return Vector2(clampf(shift.x, -size.x * extra - side, side), clampf(shift.y, -size.y * extra - side, 0.0))
 
 func tick(delta: float) -> void:
 	if not _room_visible():
 		if phase != Phase.ROOM or pointer != NO_POINTER or refusal_time > 0.0 or hint_time > 0.0 or is_retreating():
 			cancel()
-		if prompt.visible != _controls_visible():
+		if prompt.visible != _controls_visible() or (prompt.visible and caption.visible) \
+			or (prompt.visible and closer.disabled != not _can_move_closer()):
 			_refresh()
 	else:
 		if not prompt.visible:
@@ -574,7 +610,13 @@ func _advance_gesture(delta: float) -> void:
 		return
 	if phase in [Phase.WATCH, Phase.MOVE, Phase.NEAR] \
 		and (not _available(phase == Phase.WATCH) or actor.annoyance > approach_annoyance_limit):
-		_enter(Phase.SPACE)
+		if _resting() or actor.annoyance > 0.0:
+			_enter(Phase.SPACE)
+		else:
+			# Distracted, not unwilling: end the approach, say why, and keep Closer ready.
+			var reason := _busy_reason()
+			cancel()
+			_hint(reason if not reason.is_empty() else "It got distracted. Try Closer again.")
 		return
 	match phase:
 		Phase.WATCH:

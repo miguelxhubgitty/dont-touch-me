@@ -231,11 +231,15 @@ func returning() -> void:
 	actor.clock = relation.next_approach
 	check(wait_for(func(): return not actor.spatial.walking, 300), "let any autonomous stroll finish")
 	var before_welcome: Transform2D = view.canvas_transform
+	var before_level: int = relation.camera_level
 	check(relation.try_welcome() and "Come a little closer" in relation.caption.text,
 		"comfortable blob initiates a voluntary welcome: phase=%s awake=%s walk=%s welcomed=%s cue=%s" % [
 			relation.phase, actor.companion.rest.awake_seconds, actor.spatial.walking, relation.welcomed, relation.caption.text])
 	tick(30)
-	check(view.canvas_transform.is_equal_approx(before_welcome), "a voluntary welcome does not change the camera")
+	# Containment may still follow the blob as it settles; the welcome itself never changes the step.
+	check(is_equal_approx(view.canvas_transform.x.length(), before_welcome.x.length())
+		and relation.camera_level == before_level,
+		"a voluntary welcome keeps the chosen distance: %s -> %s" % [before_welcome, view.canvas_transform])
 	relation.hud.reduce_motion = true
 	await layout()
 	await tap(relation.closer, true)
@@ -378,6 +382,8 @@ func first_minutes() -> void:
 			seconds, relation.phase, relation.caption.text])
 	print("First-minutes invitation after %.1f s of play" % seconds)
 	check(not relation.closer.disabled or relation.camera_level == Relationship.CLOSEST, "Closer is not stranded")
+	tick(45)
+	await layout()
 	check_framing("closest invitation")
 	actor.next_idle_at = 1000.0
 	await rub(true)
@@ -428,10 +434,16 @@ func first_minutes() -> void:
 	await tap(relation.closer, true)
 	check(relation.phase == Phase.WATCH, "a settled blob can be approached again from the closest view")
 	book.show_notice("Queued note.")
+	book._process(book.NOTICE_SECONDS)
 	await layout()
-	check(not book.toast.visible, "a discovery notice waits while the approach line is shown")
+	check(book.message.text != "Queued note." and book.notices.has("Queued note."),
+		"a discovery notice waits while the approach line is shown")
 	await press(KEY_ESCAPE)
-	book._process(DT)
+	for shown in range(6):
+		book._process(DT)
+		if book.message.text == "Queued note.":
+			break
+		book._process(book.NOTICE_SECONDS)
 	await layout()
 	check(book.toast.visible and book.message.text == "Queued note.", "the waiting notice appears afterwards")
 	book._process(book.NOTICE_SECONDS)
@@ -440,8 +452,13 @@ func first_minutes() -> void:
 	book.receipts["humming"] = {}
 	partner.room_time = 1000.0
 	partner.next_offer = 0.0
+	actor.clock = relation.next_approach
+	await tap(relation.closer, true)
+	await press(KEY_ESCAPE)
+	check(relation.camera_level == 1 and relation.caption.visible, "a status line is showing before the offer")
 	check(wait_for(func(): return not actor.spatial.walking and actor.active_idle == Blob.SpecialIdle.NONE, 600)
 		and partner.try_offer(), "an activity offer appears")
+	tick(1)
 	await layout()
 	await layout()
 	check(relation.prompt.visible and not relation.closer.disabled and not relation.caption.visible,
@@ -450,16 +467,16 @@ func first_minutes() -> void:
 		"the offer sits above the distance controls")
 	await tap(relation.closer, true)
 	tick(60)
-	check(partner.phase == partner.Phase.OFFER and relation.camera_level == 1 and relation.phase == Phase.ROOM,
-		"during an offer Closer changes only the view")
+	check(partner.phase == partner.Phase.OFFER and relation.camera_level == 2 and relation.phase == Phase.ROOM
+		and relation.closer.disabled, "during an offer Closer changes only the view, up to the closest step")
 	await tap(relation.farther, true)
-	check(relation.camera_level == 0, "Farther steps back during an offer")
+	check(relation.camera_level == 1, "Farther steps back during an offer")
 	var settings: Button = actor.get_node("SoundHUD").volume
 	check(settings.tooltip_text.is_empty() and settings.text == "Settings", "labeled dock buttons add no covering tooltip")
 
 func check_framing(context: String) -> void:
-	var frame: Rect2 = actor.get_global_transform_with_canvas() * Rect2(actor.anchor + Relationship.FRAME.position,
-		Relationship.FRAME.size)
+	var frame: Rect2 = actor.get_global_transform_with_canvas() * Rect2(actor.anchor + Relationship.BODY.position,
+		Relationship.BODY.size)
 	var screen := Rect2(Vector2.ZERO, Vector2(view.size))
 	check(screen.encloses(frame) and frame.end.y <= relation.prompt.get_global_rect().position.y + 1.0,
 		"%s keeps the whole blob clear of the edges and controls: %s in %s" % [context, frame, screen])

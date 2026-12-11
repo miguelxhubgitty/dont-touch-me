@@ -760,3 +760,5 @@ The fix separates distance from approach. It also gives busy states a short, exp
 
 Camera containment (`_framed_shift`) clamps the zoomed shift so that a ground-anchored frame stays between the top inset and the prompt. This replaces the earlier fixed framing, as owner priority 3 directs. A scenario now plays as a new player following only the on-screen lines, with the scheduler running. It reaches the invitation after about 15 seconds. Discovery notices now queue behind an active approach line instead of competing with it.
 
+The desktop session then exposed what the scripted scenario had not: the walking bounds let the blob reach the window's side, where no room-limited pan can contain it. Rather than change movement, the room geometry draws its wall and floor beyond the window. `_clamp_shift` then lets a close view pan into that margin. Repeated runs found three smaller issues: a perspective-enlarged blob at the front of a portrait room, caption height feeding back into the framing, and a stale line beside offers. The fixes are `_fitting_extra`, a fixed prompt reserve, and a refresh while the room is hidden.
+
