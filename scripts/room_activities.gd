@@ -23,6 +23,7 @@ const SCHEDULE_LEAD := 13.5
 ## Furniture routines start only from this close (room units of travel).
 const READ_REACH := 405.0
 const ZOOM_SPEED := Zoom.SPEED
+const ZOOM_MIN := Zoom.MIN_LENGTH
 ## Draw order matters for seeded runs: routines are offered in this order.
 const ORDER := [Kind.READ, Kind.ZOOM, Kind.TEA, Kind.EAT, Kind.KNIT]
 

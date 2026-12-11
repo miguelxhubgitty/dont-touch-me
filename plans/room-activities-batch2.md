@@ -129,7 +129,7 @@ interrupt (any kind): end at once with no record; every prop snaps back to its r
 
 **Preserving batch 1.** The restructure was checked before any new routine existed (the three were placeholders that never start): the batch-1 scenario passed in all six modes, and the seed sweep (portrait seeds 1–17, landscape 1, 3, 5, 9, 12, 27) passed in all 23 runs. Reading and zoomies are offered in the same order with the same weights, so the random stream for seeded runs is unchanged.
 
-**Differences from the proposal (minor; flagged for review):**
+**Differences from the proposal.** The owner approved the three player-visible ones on December 11, 2026: the file names, the side table's book moving left, and the biscuit fading back. The rest are implementation notes:
 
 - File names are `scripts/activities/<name>.gd` rather than `activity_<name>.gd`.
 - The side table's book moved left (art x 128 → 88) to leave room for the cup and saucer. Reading at the side table therefore takes its book from slightly further left.
@@ -145,4 +145,5 @@ interrupt (any kind): end at once with no record; every prop snaps back to its r
 - `-Mode fast`: pass (14 Godot suites, 12 scenarios). `tests/check_discovery.py`: pass.
 - Rendered previews: [docs/art-references/room-activities/](../docs/art-references/room-activities/README.md), all three activities in portrait and landscape on both renderers.
 - **Preview-harness failure, found and fixed (test-only):** windowed frame-capturing runs failed about one time in five. Reading ended early and no routine could start again. A probe showed that every hold was clear except `room_visible()`, which was false because `Discovery.focused` was false. Frame capture needs a real window, and when that window lost OS focus (to another window or a parallel run), `Blob._notification` did what it should: it left the room unwatched. It also turned the actor's own `_process` back on when focus returned. The scenario now makes the capture window unfocusable, and if focus is lost anyway it restores the test's state and logs a note. Six windowed runs, three at a time, then passed with no focus loss. Headless runs never showed it, and batch 1 uses the same harness, so this was not a batch 2 regression.
+- **Zoomies review fix (from #107).** #107's fixed branch is merged into this one. Because zoomies moved to `zoom.gd` here, the merge's conflict resolution carries the same change there, so #107 merging into `main` later brings nothing to redo. `zoom.gd` records zoomies only when the dash covered `MIN_LENGTH` (270 units), and `zoom_loop` plans only through lookouts reachable within a held close view. #107's `zoomies_held_view` case runs here against the routine API. The duplicated preview-focus fix from both branches was merged into one `tick` override.
 - **Not verified:** sound-on play (no new sounds; muted play is the design), devices, and listening.

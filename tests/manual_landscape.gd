@@ -17,6 +17,7 @@ class PreviewVolume extends "res://scripts/audio_volume_controls.gd":
 
 const PREFS := "user://orientation-regression.cfg"
 var failures := 0
+var audio_cleanup = preload("res://tests/audio_test_cleanup.gd").new()
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -41,6 +42,7 @@ func tap(viewport: Viewport, point: Vector2, emulate_mouse := false) -> void:
 			viewport.push_input(mouse, true)
 
 func run() -> void:
+	audio_cleanup.attach(self)
 	if FileAccess.file_exists(PREFS):
 		DirAccess.remove_absolute(PREFS)
 	var viewport := SubViewport.new()
@@ -107,4 +109,4 @@ func run() -> void:
 	DirAccess.remove_absolute(PREFS)
 	viewport.free()
 	print("Manual landscape checks: %d failures" % failures)
-	quit(1 if failures else 0)
+	await audio_cleanup.finish(self, 1 if failures else 0)
