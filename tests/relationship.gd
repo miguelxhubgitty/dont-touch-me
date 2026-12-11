@@ -444,6 +444,28 @@ func check_reaction_edge() -> void:
 			pose_excess, edge.x, ground.x])
 	pose_excess = maxf(before, pose_excess)
 
+## At a close step, a wander leg that the player's view mostly blocks ends instead of creeping sideways
+## forever: the view limit removes nearly the whole step, and the shrinking remainder never arrives.
+func check_blocked_leg() -> void:
+	var room = actor.spatial
+	actor.companion.interrupt()
+	tick(30)
+	var view: Rect2 = relation.held_view_rect()
+	for leg in range(2):
+		var ground: Vector2 = room.ground_point(actor)
+		var inward := signf(view.get_center().x - (actor.last_size.x * 0.5 + ground.x))
+		room.wander = room.Wander.WALK
+		room.wander_target = ground + Vector2(inward * leg, 900.0 if leg == 0 else 150.0)
+		room.route_revision = room.navigation.revision
+		room.route_path = PackedVector2Array([room.wander_target])
+		actor.idle_time = 0.0
+		if leg == 0:
+			wait_for(func(): return room.route_path.is_empty(), 600) # Walk forward to the edge of the view.
+		else:
+			tick(1)
+	check(view.has_area() and room.route_path.is_empty() and relation.held_view_rect().is_equal_approx(view),
+		"a leg the player's view mostly blocks ends at once, without a pan: route=%s" % [room.route_path])
+
 func check_retreat() -> void:
 	var origin: Vector2 = actor.spatial.ground_point(actor)
 	var path: PackedVector2Array = relation.retreat_path.duplicate()
@@ -622,6 +644,7 @@ func first_minutes() -> void:
 	check(relation.camera_level == 1, "Farther steps back during an offer")
 	var settings: Button = actor.get_node("SoundHUD").volume
 	check(settings.tooltip_text.is_empty() and settings.text == "Settings", "labeled dock buttons add no covering tooltip")
+	check_blocked_leg()
 	check_reaction_edge()
 	print("Close-view walking frames measured: %d" % view_frames)
 	check(view_frames > 0 and view_pans == 0 and view_excess <= 0.5,

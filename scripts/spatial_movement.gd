@@ -231,9 +231,10 @@ func view_step(actor: Node2D, ground: Vector2, next: Vector2, viewport: Vector2)
 	var view: Rect2 = relation.held_view_rect() if relation != null else Rect2()
 	if not view.has_area():
 		return next
-	var body: Rect2 = relation.BODY
-	var now := project_ground(ground, viewport)
 	var size := room_scale(next.y, viewport)
+	# The same rectangle the held view frames: with headroom when that fits, otherwise the silhouette.
+	var body: Rect2 = relation.FRAME if relation.FRAME.size.y * size <= view.size.y else relation.BODY
+	var now := project_ground(ground, viewport)
 	var low := minf(view.position.x - body.position.x * size, now.x)
 	var high := maxf(view.end.x - body.end.x * size, now.x)
 	next.x = clampf(viewport.x * 0.5 + next.x, low, high) - viewport.x * 0.5
@@ -440,8 +441,8 @@ func move(actor: Node2D, delta: float, direction: Vector2, lift: float) -> void:
 	var area := bounds(viewport)
 	var kept := next.clamp(area.position, area.end) if whole_floor \
 		else view_step(actor, ground, visible_step(ground, next, viewport), viewport)
-	if not whole_floor and kept.is_equal_approx(ground) and not next.is_equal_approx(ground):
-		# Blocked at the edge of the view or the band: end this leg instead of walking in place.
+	if not whole_floor and kept.distance_to(ground) < 0.5 * next.distance_to(ground):
+		# Mostly blocked at the edge of the view or the band: end this leg instead of creeping along it.
 		route_path.clear()
 		if actor.relationship != null:
 			actor.relationship.retreat_path.clear()
