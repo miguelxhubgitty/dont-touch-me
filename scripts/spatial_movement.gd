@@ -193,11 +193,14 @@ func pose_half_width(actor: Node2D, factor: float) -> float:
 
 ## A pose that widens the blob near the window edge (a touch reaction, leaning into contact) pushes it
 ## off the edge, so the whole blob stays in the full view without narrowing the walkable floor. The
-## deliberate exits (the run and the free jump) and furniture poses are left alone. The view itself
-## never moves for this.
+## deliberate exits (the run and the free jump), furniture routes and furniture poses are left alone.
+## The view itself never moves for this.
 func keep_pose_whole(actor: Node2D, factor: float) -> void:
 	if actor.reaction == actor.Reaction.RUN or (actor.free_jump_enabled \
 		and (actor.jump_returning or actor.reaction == actor.Reaction.JUMP)) or not activity.docked_id().is_empty():
+		return
+	# Routes to furniture (and the bed approach) may use the whole floor, so they are never pushed back.
+	if not target_id.is_empty() or activity.phase != FurnitureActivity.Phase.NONE:
 		return
 	var width: float = actor.last_size.x
 	var half := pose_half_width(actor, factor)
@@ -205,8 +208,21 @@ func keep_pose_whole(actor: Node2D, factor: float) -> void:
 	var high := width - VISIBLE_MARGIN - half
 	var center: float = actor.body_position.x
 	var kept: float = width * 0.5 if low > high else clampf(center, low, high)
-	if not is_equal_approx(kept, center):
-		actor.shift_reaction(kept - center)
+	if is_equal_approx(kept, center):
+		return
+	# The push obeys the same footprints and floor as walking: it stops at furniture clearance and the
+	# floor edge, so it never carries the blob (or the end of a slide) into a bed or off the floor. Where
+	# furniture blocks it, part of the pose may still reach past the window.
+	refresh_navigation(actor.last_size)
+	var area := bounds(actor.last_size)
+	var shift := kept - center
+	for x: float in [actor.anchor.x, actor.destination.x]:
+		var start := Vector2(x - width * 0.5, depth)
+		var goal := Vector2(clampf(start.x + shift, area.position.x, area.end.x), depth)
+		var allowed := navigation.walk_step(start, goal).x - start.x
+		shift = 0.0 if signf(allowed) != signf(shift) else signf(shift) * minf(absf(shift), absf(allowed))
+	if not is_zero_approx(shift):
+		actor.shift_reaction(shift)
 
 ## At a close step, the blob's own walking stays inside the view the player chose, so the camera never
 ## has to follow it. A blob already outside that view (after a reaction) is only kept from going further.
