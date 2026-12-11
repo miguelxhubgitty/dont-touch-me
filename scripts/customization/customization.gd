@@ -32,6 +32,8 @@ var _available := func(id: String) -> bool: return is_available(id)
 const PLAYTEST_FLAG := "--dtm-playtest=wardrobe"
 const NIGHTCAP := "nightcap"
 const STARTER_FURNITURE := ["bed-demo", "stool-stock-demo"]
+const CONTENT_STARTERS := ["day-cap", "woven-mat"]
+const CONTENT_REWARDS := ["soft-scarf", "side-table"]
 
 func _ready() -> void:
 	_store = get_node_or_null("/root/SaveStore")
@@ -43,7 +45,8 @@ func _ready() -> void:
 	if PLAYTEST_FLAG in OS.get_cmdline_user_args() or combined:
 		if developer_profile():
 			for id in catalog.items:
-				if id != NIGHTCAP and (combined or catalog.item(id).kind == "wearable") and count(id) == 0 and is_available(id):
+				if id != NIGHTCAP and id not in CONTENT_REWARDS and id not in CONTENT_STARTERS \
+					and (combined or catalog.item(id).kind == "wearable") and count(id) == 0 and is_available(id):
 					grant(id)
 			print("Wardrobe playtest: placeholder items granted in the isolated profile ", OS.get_user_data_dir())
 		elif not player_session:
@@ -66,16 +69,16 @@ func _player_asset_ready(id: String) -> bool:
 	var asset := AssetCatalog.resolve(item.get("asset_id", ""))
 	return asset.get("shippable", false) and asset.fit.slot == item.slot
 
-func grant_move_in_furniture() -> void:
+func grant_move_in_items() -> void:
 	if not player_session or not can_change():
 		return
 	var draft := data.duplicate(true)
-	for id: String in STARTER_FURNITURE:
-		if not draft.owned.has(id) and Inventory.grant(draft, id, 1, _lookup) != Inventory.Result.OK:
+	for id: String in STARTER_FURNITURE + CONTENT_STARTERS:
+		if not draft.owned.has(id) and _player_asset_ready(id) and Inventory.grant(draft, id, 1, _lookup) != Inventory.Result.OK:
 			return
 	if draft != data and _store.commit_sections({SECTION: draft}):
 		data = draft
-		placement_changed.emit()
+		announce_reward()
 
 func migrate_layout(from_version: int, previous):
 	if from_version != 1 or not Inventory.validate(previous):
@@ -165,13 +168,15 @@ func grant(id: String, amount := 1) -> Inventory.Result:
 	return _change(func(draft): return Inventory.grant(draft, id, amount, _lookup))
 
 ## One-time earned item. Save the caller's receipt in the same envelope as the inventory.
-func commit_reward(id: String, receipt_section: String, receipt: Dictionary) -> bool:
+func commit_reward(id: String, sections: Dictionary) -> bool:
 	if _store == null or not is_available(id):
 		return false
 	var draft := data.duplicate(true)
 	if count(id) == 0 and Inventory.grant(draft, id, 1, _lookup) != Inventory.Result.OK:
 		return false
-	if not _store.commit_sections({SECTION: draft, receipt_section: receipt}):
+	var drafts := sections.duplicate()
+	drafts[SECTION] = draft
+	if not _store.commit_sections(drafts):
 		return false
 	data = draft
 	return true

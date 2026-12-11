@@ -4,9 +4,11 @@ The game uses Godot Engine and its bundled components, including the engine's fa
 
 STOCK PLAYTEST ART
 ==================
-Bed: Microsoft Fluent Emoji, copyright Microsoft Corporation, MIT License. The full notice is in assets/customization/player/MICROSOFT-LICENSE.txt.
+Bed, Day Cap and Soft Scarf: Microsoft Fluent Emoji, copyright Microsoft Corporation, MIT License. The full notice is in assets/customization/player/MICROSOFT-LICENSE.txt.
 Stool: "Stool" by gramzon, Openclipart, CC0.
 Nightcap: "Nightcap" by Speedster, based on "Elf hat" by secretlondon, Openclipart, CC0.
+Side Table: "Table from Glitch", simplified by anarres, Openclipart, CC0.
+Woven Mat: "Carpet Pattern" by rfc1394a, Openclipart, CC0.
 Source links and the adapted files' hashes are in assets/customization/asset_map.json.
 
 GODOT ENGINE

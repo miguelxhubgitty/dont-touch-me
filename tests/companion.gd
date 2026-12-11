@@ -46,9 +46,25 @@ func run() -> void:
 				actor.spatial.wander_rng.seed = 18
 				await tap(book.m3.skip, true)
 				await visit()
+				await place_reward_table()
 			"player-memory":
 				check(not book.store_open() and partner.preferred_tune() == "step-up"
 					and partner.memory.last.get("tune") == "step-up", "ordinary restart keeps the learned tune and shared memory")
+				check(items.count("side-table") == 1 and book.receipts.has(book.DUET), "one table and duet receipt restore")
+				check(wait_for(func(): return partner.phase == Phase.OFFER, 1600), "returning blob offers a familiar tune naturally")
+				check(partner.familiar_offer and partner.tune == "step-up" and "again?" in partner.caption.text,
+					"returning offer makes the saved preference visible")
+				await capture_player("09-landscape-familiar-tune")
+				await tap(partner.offer_row.get_child(1), true)
+				check(partner.phase == Phase.ROOM and items.count("side-table") == 1, "declining the familiar offer preserves autonomy and reward")
+				await tap(book.handbook, true)
+				book.m3.expanded.open_section("Discoveries", book.DUET)
+				await layout()
+				book.book_scroll.ensure_control_visible(book.actions[book.DUET])
+				await layout()
+				await capture_player("11-landscape-duet-reward")
+				await tap(book.actions[book.DUET], true)
+				check(book.settings.panel_anchor.text == "Room", "the duet reward links to Room")
 			"duet": await visit()
 			"resume": await resume()
 			"floor": await floor_rest()
@@ -69,6 +85,12 @@ func visit() -> void:
 	check(partner.phase == Phase.LISTEN and not partner.chosen, "accept a spontaneous offer")
 	await answer_timed()
 	check(not partner.memory.last.is_empty() and partner.memory.choices.is_empty(), "spontaneous duet records a memory without teaching a preference")
+	if items.player_session:
+		var promoted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(store.save_path)).sections
+		check(promoted.companion.data.last == partner.memory.last
+			and promoted.discoveries.data[book.DUET].reward == "side-table"
+			and promoted.customization.data.owned["side-table"] == 1,
+			"one real save promotion contains the first duet memory, note and table")
 	var prior: Dictionary = partner.memory.duplicate(true)
 	partner._finish()
 	check(partner.memory == prior, "repeated finalize keeps the same record")
@@ -95,6 +117,22 @@ func visit() -> void:
 	check(partner.phase == Phase.ROOM and actor.reaction != Blob.Reaction.NONE and partner.memory == prior,
 		"accepted poke stops the duet and preserves the prior memory")
 	print("PASS: mutual invitations, timed and untimed duets, learned preference, and normal poke interruption")
+
+func place_reward_table() -> void:
+	var room = actor.get_node("RoomFurniture")
+	check(items.count("side-table") == 1, "repeat duets never duplicate the table")
+	await tap(dock("Room"), true)
+	await tap(room.arrange_button, true)
+	await tap(room.add_buttons.get("side-table"), true)
+	press_key(KEY_ENTER)
+	await layout()
+	point_input(Vector2(512, 943), true)
+	check(room.candidate_valid, "earned side table fits in the room")
+	press_key(KEY_ENTER)
+	await layout()
+	check(room.navigation_footprints().size() == 1, "the side table has a solid navigation footprint")
+	await tap(room.arrange_actions.get_child(0), true)
+	check(store.flush(), "side-table placement persisted")
 
 func ask_for_step_up(enable_untimed := false) -> void:
 	await tap(partner.activities)

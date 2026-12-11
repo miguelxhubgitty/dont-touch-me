@@ -75,17 +75,31 @@ def verify_player(godot, profile, screenshots=None):
     save, = profile.rglob("save.json")
     first = json.loads(save.read_text(encoding="utf-8"))
     owned = first["sections"]["customization"]["data"]["owned"]
-    assert owned == {"bed-demo": 1, "stool-stock-demo": 1, "nightcap": 1}
+    assert owned == {"bed-demo": 1, "stool-stock-demo": 1, "nightcap": 1, "day-cap": 1, "woven-mat": 1, "soft-scarf": 1}
     assert first["sections"]["discoveries"]["data"]["sleeping"] == {"reward": "nightcap"}
+    assert first["sections"]["discoveries"]["data"]["big-stretch"] == {"reward": "soft-scarf"}
     run(godot, profile, "player-return", "--dtm-playtest=combined", "--dtm-spatial",
         "--dtm-spatial-orthographic", "--dtm-spatial-fallback", "--dtm-annoyance-meter",
         player_profile=True, screenshots=screenshots)
     assert json.loads(save.read_text(encoding="utf-8")) == first
 
-def verify_player_companion(godot, profiles):
+def verify_player_companion(godot, profiles, screenshots=None):
     companion = profiles / "player-companion"
     run(godot, companion, "player-duet", script="companion", player_profile=True)
-    run(godot, companion, "player-memory", script="companion", player_profile=True)
+    run(godot, companion, "player-memory", script="companion", player_profile=True, screenshots=screenshots)
+    save, = companion.rglob("save.json")
+    legacy = json.loads(save.read_text(encoding="utf-8"))
+    legacy["sections"]["discoveries"]["data"].pop("tune-together")
+    legacy["sections"]["customization"]["data"]["owned"].pop("side-table")
+    previous = profiles / "legacy-duet"
+    legacy_save = previous / save.relative_to(companion)
+    legacy_save.parent.mkdir(parents=True)
+    legacy_save.write_text(json.dumps(legacy), encoding="utf-8")
+    run(godot, previous, "player-memory", script="companion", player_profile=True)
+    promoted = json.loads(legacy_save.read_text(encoding="utf-8"))
+    assert promoted["sections"]["customization"]["data"]["owned"]["side-table"] == 1
+    assert promoted["sections"]["customization"]["data"]["placed"] == legacy["sections"]["customization"]["data"]["placed"]
+    assert promoted["sections"]["companion"] == legacy["sections"]["companion"]
     relationship = profiles / "player-relationship"
     run(godot, relationship, "player-visit", script="relationship", player_profile=True)
     run(godot, relationship, "player-return", script="relationship", player_profile=True)
