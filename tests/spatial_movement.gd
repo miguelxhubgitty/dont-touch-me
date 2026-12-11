@@ -52,6 +52,7 @@ func run() -> void:
 	for dimensions in [Vector2i(432, 768), Vector2i(1280, 720)]:
 		for authored in [true, false]:
 			await exercise(customization, dimensions, authored)
+	preload("res://tests/save_test_cleanup.gd").discard(self)
 	await audio_cleanup.finish(self, 1 if failures else 0)
 
 func exercise(customization: Node, dimensions: Vector2i, authored: bool) -> void:
