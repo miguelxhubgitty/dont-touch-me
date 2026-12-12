@@ -105,6 +105,9 @@ var spatial: SpatialMovement
 var reaction_elevation := 0.0
 var body_scale := Vector2.ONE
 var body_angle := 0.0
+# Only set during a local handoff. Raw animation values remain valid for game logic.
+const Continuity := preload("res://scripts/pose_continuity.gd")
+var display_pose: Continuity.Pose
 var eye_open := 1.0
 var humming_squint := 0.0
 var contact_squint := 0.0
@@ -485,6 +488,12 @@ func _idle_choice(stage: IdleStage, roll: int) -> SpecialIdle:
 func _displayed_idle_scale() -> Vector2:
 	return _fallback_body_scale()
 
+func displayed_transform() -> Transform2D:
+	if display_pose != null:
+		var foot := Vector2(body_position.x, anchor.y - reaction_elevation + display_pose.offset)
+		return Transform2D(display_pose.roll, display_pose.shape, 0.0, foot)
+	return Transform2D(body_angle, _fallback_body_scale(), 0.0, body_position)
+
 func _fallback_body_scale() -> Vector2:
 	return body_scale
 
@@ -612,7 +621,7 @@ func contains_touch(point: Vector2) -> bool:
 	var prop_hit := _box_hit(point)
 	if prop_hit != BoxHit.EXPOSED:
 		return prop_hit == BoxHit.PEEK
-	var local := (point - body_position).rotated(-body_angle) / _fallback_body_scale()
+	var local := displayed_transform().affine_inverse() * point
 	var polygon := _silhouette()
 	return Geometry2D.is_point_in_polygon(local, polygon)
 
@@ -799,6 +808,10 @@ func _draw_yawn_mouth(canvas: CanvasItem) -> void:
 func _apply_stage_idle_pose() -> void:
 	if asleep:
 		gaze = Vector2.ZERO
+		# Settle into the support on the first exhale. The feet stay registered.
+		if spatial != null and not idle_handoff.is_empty():
+			var settle := smoothstep(0.0, 0.27, idle_time - idle_handoff_started) * (1.0 - smoothstep(0.27, 0.72, idle_time - idle_handoff_started))
+			idle_scale_offset += Vector2(0.036, -0.054) * settle
 	elif idle_stage == IdleStage.SLEEPY:
 		eye_open = minf(eye_open, 0.64)
 		gaze *= 0.55
@@ -1005,7 +1018,7 @@ func _update_pose() -> void:
 				var peek := Vector2(45.0 if direction < 0 else last_size.x - 45.0, anchor.y)
 				body_position = peek.lerp(destination, _ease((t - 0.7) / 0.3))
 				gaze.x = -direction * 12.0
-			body_position.y -= absf(sin(t * 55.0)) * 9.0
+			body_position.y -= absf(sin(t * 55.0)) * 9.0 * (1.0 - smoothstep(0.955, 1.0, t))
 		Reaction.RECOIL:
 			var anticipation := _ease(elapsed / 0.09) * (1.0 - _ease((elapsed - 0.09) / 0.18))
 			var hop := _ease((elapsed - 0.09) / 0.18) * (1.0 - _ease((elapsed - 0.27) / 0.36))
@@ -1029,7 +1042,7 @@ func _update_pose() -> void:
 			bubble = "I was DREAMING."
 			reaction_elevation = sin(PI * minf(t * 2.0, 1.0)) * 100.0
 			body_scale += Vector2(-0.12, 0.24) * envelope
-			eye_open = 1.35 if t < 0.55 else 0.4
+			eye_open = lerpf(1.35, 0.4, smoothstep(0.505, 0.595, t))
 	body_position.y -= reaction_elevation
 
 ## Equips a cosmetic item by asset_id (see assets/customization/asset_map.json). Test fixtures and
@@ -1139,7 +1152,7 @@ func _ellipse(center: Vector2, radius: Vector2, color: Color, canvas: CanvasItem
 
 func _sleep_eye_fringe() -> float:
 	var viewport_transform := get_viewport().get_stretch_transform() * get_global_transform_with_canvas()
-	var body_transform := Transform2D(body_angle, _fallback_body_scale(), 0.0, body_position)
+	var body_transform := displayed_transform()
 	var screen := viewport_transform * body_transform
 	return 0.5 / maxf(0.01, screen.y.length())
 
@@ -1171,7 +1184,7 @@ func _draw() -> void:
 	if spatial == null:
 		_draw_intro(self)
 		_draw_ground_shadow(self)
-	draw_set_transform(body_position, body_angle, _fallback_body_scale())
+	draw_set_transform_matrix(displayed_transform())
 	if attachments != null:
 		attachments.draw_fallback(self, true)
 	var outline := _silhouette()
@@ -1185,12 +1198,14 @@ func _draw() -> void:
 	if not yawn_mouth.is_empty():
 		_draw_yawn_mouth(self)
 	var startled := _startled_active()
-	if turn_amount < 0.97 and (eye_open > 0.0 or startled):
+	var aperture := display_pose.aperture if display_pose != null else eye_open
+	var look := display_pose.look if display_pose != null else gaze
+	if turn_amount < 0.97 and (aperture > 0.0 or startled):
 		var face_alpha := 1.0 - turn_amount
 		var fringe := _sleep_eye_fringe() if asleep else 0.0
 		for side in [-1.0, 1.0]:
-			var eye := Vector2(side * 37.0 + gaze.x, -113.0 + gaze.y)
-			var opening := eye_open
+			var eye := Vector2(side * 37.0 + look.x, -113.0 + look.y)
+			var opening := aperture
 			if reaction == Reaction.SERIOUSLY and side < 0:
 				opening *= 0.5
 			var minimum_height := 0.0 if active_idle == SpecialIdle.STRETCH else 2.0
@@ -1200,7 +1215,8 @@ func _draw() -> void:
 				if radius_y <= 0.0:
 					continue
 			_ellipse(eye, Vector2(13.5 * (1.0 - turn_amount * 0.8), radius_y), Color(WHITE, face_alpha), self,
-				humming_squint, fringe, contact_squint)
+				display_pose.hum if display_pose != null else humming_squint, fringe,
+				display_pose.contact if display_pose != null else contact_squint)
 	if turn_amount > 0.1:
 		draw_arc(Vector2(0, -105), 21, 0.35, 1.5, 20, Color(0.30, 0.30, 0.31, turn_amount * 0.45), 2.0, true)
 	if touch_flash > 0.0:
@@ -1219,7 +1235,7 @@ func _draw() -> void:
 		for i in range(3):
 			var phase := fposmod(clock * 0.35 + float(i) * 0.32, 1.0)
 			var pos := body_position + Vector2(76.0 + phase * 38.0, -198.0 - phase * 85.0)
-			_text_center("z" if i < 2 else "Z", pos, 19 + i * 5, Color(MUTED, sin(phase * PI) * 0.7))
+			_text_center("z" if i < 2 else "Z", pos, 19 + i * 5, Color(MUTED, sin(phase * PI) * 0.7 * (1.0 - _idle_handoff_weight())))
 
 func _draw_sign(canvas: CanvasItem = null) -> void:
 	if canvas == null:

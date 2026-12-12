@@ -1,5 +1,10 @@
 extends "res://scripts/blob.gd"
-## Experiment adapter only. Native scene/AnimationPlayer own visual transforms.
+## Native scene and procedural fallback share the same final pose and event clock.
+signal animation_marker(cue: StringName)
+
+var continuity := Continuity.new()
+var markers := preload("res://scripts/animation_markers.gd").new()
+
 const VisualScene = preload("res://scenes/blob/blob.tscn")
 const AUTHORED_REACTIONS := {Reaction.BLINK:"reaction_blink",Reaction.SIDE_EYE:"reaction_side_eye",Reaction.SQUISH:"reaction_squish",Reaction.IRRITATED:"reaction_irritated",Reaction.DONT:"reaction_dont",Reaction.SERIOUSLY:"reaction_seriously",Reaction.SLIDE:"reaction_slide",Reaction.JUMP:"reaction_jump",Reaction.SHAKE:"reaction_shake",Reaction.FLATTEN:"reaction_flatten",Reaction.TURN:"reaction_turn",Reaction.STOP:"reaction_stop",Reaction.SIGN:"reaction_sign",Reaction.BOX:"reaction_box",Reaction.RUN:"reaction_run",Reaction.WAKE:"reaction_wake",Reaction.RECOIL:"reaction_recoil",Reaction.PUFFER_HUFF:"reaction_puffer_huff"}
 const MODEL_EYE_REACTIONS := [Reaction.FLATTEN, Reaction.TURN, Reaction.STOP, Reaction.SIGN, Reaction.BOX, Reaction.RUN, Reaction.WAKE, Reaction.RECOIL, Reaction.PUFFER_HUFF]
@@ -222,6 +227,7 @@ func contains_touch(point: Vector2) -> bool:
 	return inside
 
 func _update_pose() -> void:
+	display_pose = null
 	super._update_pose()
 	if visual == null:
 		return
@@ -280,6 +286,8 @@ func _update_pose() -> void:
 			eyes.scale.y = eye_open
 		else:
 			eyes.scale.y = maxf(2.0/21,eye_open)
+	continuity.sample(self)
+	markers.sample(self)
 	_update_eye_shapes()
 	if uses_authored_reaction() and _startled_active():
 		var left := _startled_aperture(eyes.scale.y * left_eye.scale.y)
@@ -309,11 +317,13 @@ func _update_pose() -> void:
 		attachments.sync()
 
 func _update_eye_shapes() -> void:
-	if humming_squint > 0.0 or contact_squint > 0.0:
+	var contact := display_pose.contact if display_pose != null else contact_squint
+	var hum := display_pose.hum if display_pose != null else humming_squint
+	if hum > 0.0 or contact > 0.0:
 		var shape := PackedVector2Array()
 		var radius := Vector2(13.5, 21.0)
 		for point in oval_eye:
-			shape.append(_eye_shape_point(point / radius, humming_squint, contact_squint) * radius)
+			shape.append(_eye_shape_point(point / radius, hum, contact) * radius)
 		left_eye.polygon = shape
 		right_eye.polygon = shape
 		eyes_morphed = true
@@ -333,10 +343,10 @@ func _draw() -> void:
 		_draw_intro(self)
 		_draw_ground_shadow(self)
 	if spike_extension > 0.0:
-		draw_set_transform(body_position, breathing.rotation, breathing.scale)
+		draw_set_transform(visual.position, breathing.rotation, breathing.scale)
 		_draw_puffer_spikes(idle_outline)
 	if touch_flash > 0 and reaction != Reaction.TURN:
-		draw_set_transform(body_position,breathing.rotation,breathing.scale)
+		draw_set_transform(visual.position,breathing.rotation,breathing.scale)
 		for side in [-1.0,1.0]:
 			draw_line(Vector2(side*136,-143),Vector2(side*(136+13*touch_flash),-151),Color(MUTED,touch_flash),3,true)
 		draw_set_transform(Vector2.ZERO)
