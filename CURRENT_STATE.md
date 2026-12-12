@@ -6,6 +6,8 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 
 The [Windows player candidate](plans/our-first-tune.md) connects Humming and a shared duet to immediate use of the earned Side Table. The local room pause covers major discoveries, with quieter feedback for other notes. An interrupted sole activity may return after waking. Existing inventory and discovery receipts remain authoritative. The Windows player route uses companion rest timing. The older 18-second rule below describes the original baseline.
 
+The [combined audiovisual candidate](plans/audiovisual-candidate.md) puts #113, #114 and #115 together for Windows evaluation. The mix is provisional, the three-bite snack fix is under review and the gameplay loop remains unresolved. Original vocalizations and M4 stay deferred.
+
 ## Implemented on main
 
 - Mouse and native touch share the blob's hit rules. Accepted pokes roll +1.8–3.6 annoyance points before the gameplay streak multiplier. Blocked cardboard subtracts 1.8–3.6 and a background tap subtracts 0.9–1.8. Annoyance stays between 0 and 100. A streak expires 1.8 seconds after its first accepted poke or after 1.8 seconds without one. Four reaction pools avoid immediate repeats when selecting a new reaction. After three seconds, annoyance decays at 0.9 points per second for each second past the grace period, integrated over elapsed gameplay time.

@@ -61,7 +61,7 @@ bought or generated for this pass.
 | Walking | Each hop lands | — | `walk.step`: 9 `step-carpet` (Footsteps) | −27 | |
 | Jumping | Jump landing | Generated thump | `jump.land` with 5 takes: `land-carpet` | −16 (takes −8 dB at import) | Take-off has the touch sound |
 | Zoomies | Wind-up | — | `zoom.wind_up`: 5 `dash-whoosh` (Combat) | −27 | |
-| Zoomies | Dash | — | `zoom.step`: 9 `step-carpet` | −30 | Every 0.18 s |
+| Zoomies | Dash | — | `zoom.step`: 9 `step-carpet` | −30 | Each dash stride replaces the ordinary step |
 | Zoomies | Landing | — | `zoom.land`: 5 `land-carpet` | −18 | |
 | Zoomies | Panting | — | **Gap** | | Needs a creature vocalisation |
 | Sleeping | Falls asleep | Kitten clip | Unchanged; ambience −4.5 dB and music −9 dB while asleep | | |
@@ -82,7 +82,7 @@ bought or generated for this pass.
 | Eating | Three bites | — | `snack.bite`: 6 `treat-crunch` (Holiday) | −24 | |
 | Eating | Chewing | — | `snack.chew`: 6 `eat` (Farm) | −30 | |
 | Knitting | Lift needles | — | `knit.lift`: 5 `item-pick` | −30 | |
-| Knitting | Stitches | — | `knit.stitch`: 8 `click-wood` (UI) | −36 | Every 0.45 s, ±8% pitch |
+| Knitting | Stitches | — | `knit.stitch`: 8 `click-wood` (UI) | −36 | Every 0.45 s while stitching, silent while watching the yarn, ±8% pitch |
 | Knitting | Yarn ball rolls | — | `knit.roll`: 6 `ribbon-slide` (Holiday) | −30 | Only when it rolls |
 | Knitting | Put down | — | `knit.done`: 5 `item-drop` (UI) | −33 | |
 | Furniture | Place or move a piece | — | `furniture.place`: 5 `item-drop` | −24 | |
@@ -95,9 +95,9 @@ bought or generated for this pass.
 | Menus | Handbook opens | — | `ui.book`: 5 `page-turn` (UI) | −27 | |
 | Menus | Missed tap on the room | Generated click | Unchanged | | |
 | Notices | A notice appears | — | `ui.notice`: 5 `notify-chime` (UI) | −27 | Not with a discovery |
-| Discoveries | New discovery recorded | — | `discovery.found`: `secret-found-warm` (Jingles) | −24 | |
-| Rewards | Reward reveal | — | `reward.reveal`: `item-get-warm` (Jingles) | −24 | No caller on main; for #113's reveal |
-| Achievements | Achievement | — | `achievement`: `achievement-warm` (Jingles) | −24 | No caller yet |
+| Discoveries | Discovery presented | — | `discovery.found`: `secret-found-warm` (Jingles) | −24 | |
+| Rewards | Reward reveal | — | `reward.reveal`: `item-get-warm` (Jingles) | −24 | Side Table, Nightcap or Soft Scarf reveal |
+| Achievements | Achievement | — | `achievement`: `achievement-warm` (Jingles) | −24 | Humming unlocks Activities |
 | Duet | Companion duet tones | Synthesized | Unchanged; music fades out during the duet | | |
 | Humming | Humming idle | Original melody | Unchanged; music fades out while humming | | |
 | Start | Game start | Generated chime | Unchanged | | |
@@ -108,5 +108,4 @@ bought or generated for this pass.
 
 The packs have no character vocalisations that suit the blob. These stay silent: yawn,
 microsleep, fighting sleep, sleep twitch, snoring, sigh after tea, savouring, panting after
-zoomies. They need an original blob voice set, generated or recorded; that is the owner's decision,
-not a purchase. Tea preparation, shop and purchase sounds have no matching gameplay on `main`.
+zoomies. Original character vocalizations are deferred to a separate design milestone. Tea preparation, shop and purchase sounds have no matching gameplay on `main`.

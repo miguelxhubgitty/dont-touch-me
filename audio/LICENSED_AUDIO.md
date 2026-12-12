@@ -58,9 +58,6 @@ start or `godot --headless --import`.
 
 ## Release status
 
-Not shipped. Exported builds leave out `audio/room_sounds.json` and the licensed files: the export
-presets only include `audio/blob_events.json`, and the release audio audit
-([stage 4](../plans/stage-4-audio-export-hygiene.md)) rejects streams that are not on the approved
-list. Shipping the purchased sounds needs the owner's approval, then the release step: add the
-files to the approved list and `release/audio-manifest.json`, add the credits to the notices,
-include the bank in the presets, and audit the export.
+Playtest only. The presets omit the room bank JSON but collect all resources. They do not explicitly exclude the licensed directory. A provisioned workstation could therefore package optional audio even if the room soundscape is silent. The public checkout contains no purchased files. Do not export from this playtest tree.
+
+Follow the [private export gates](../plans/audiovisual-candidate.md#licensed-audio-export-plan) and [existing audio audit](../plans/stage-4-audio-export-hygiene.md). After separate owner approval, review each source and both licences, update the release allowlist and `release/audio-manifest.json`, add credits and audit the target resource package. The release audit must cover optional event takes as well as the room bank.

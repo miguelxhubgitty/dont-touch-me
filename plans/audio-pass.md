@@ -1,10 +1,6 @@
 # Audio pass: purchased sound for the room
 
-**Status:** Requested by the owner on December 12, 2026 ("Conduct a comprehensive audio development
-pass … using our purchased sound libraries … Implement in a separate draft PR … Do not change gameplay
-mechanics or progression. Do not merge."). Proposed and implemented together in draft
-[PR #115](https://github.com/miguelxhubgitty/dont-touch-me/pull/115) (`claude/audio-pass`, first commit `1bcd2e6`) for review; **not approved, not merged**. Sound choices, levels and the
-licensed-file approach below are proposals for the owner to judge by ear. M4 stays paused.
+**Status** The owner provisionally approved the selections, levels, fireplace and intermittent music from [#115](https://github.com/miguelxhubgitty/dont-touch-me/pull/115). The [combined playtest](audiovisual-candidate.md) integrates the other two independent drafts. M4, shipping approval and original character vocalizations remain deferred.
 
 Inventory, audit and per-interaction mapping: [audio/COVERAGE.md](../audio/COVERAGE.md).
 Provenance and licence: [audio/LICENSED_AUDIO.md](../audio/LICENSED_AUDIO.md).
@@ -34,7 +30,7 @@ and the purchased files installed:
 
 All of it follows the existing mute button and the five saved volume sliders (User SFX, Character
 SFX, Character Voice, Environment, Music). Without the purchased files (CI, a fresh clone, the
-current web build) the game sounds exactly as it does on `main`.
+other unprovisioned environments) the original event streams and generated reward answer remain available.
 
 ## Current behavior (main at `838aa4c`)
 
@@ -62,11 +58,8 @@ current web build) the game sounds exactly as it does on `main`.
 3. **A new observer, [`RoomSound`](../scripts/room_sound.gd)**, is added by `blob.gd` beside the
    audio manager. It reads game state each frame and listens to existing signals; it changes no
    gameplay state and never touches the gameplay RNG. Its bank is
-   [`audio/room_sounds.json`](room_sounds.json): 35 events, one ambience and one music list.
-4. No edits to the files Codex's draft PR #113 (*Our First Tune*) changes beyond three lines at the
-   end of `blob.gd._ready()`, away from #113's hunks. `reward.reveal` and `achievement` are bank
-   events with no caller yet: #113's reward reveal can call `room_sound.queue_ui("reward.reveal")`
-   once both land.
+   [`audio/room_sounds.json`](../audio/room_sounds.json): 35 events, one ambience and one music list.
+4. Animation markers own moving contacts. The reward presentation owns one reveal cue. A recorded receipt can wait behind an activity or return in another session, so its save time is too early for playback.
 
 ## Pseudocode
 
@@ -89,18 +82,19 @@ each frame:
             play a calm track once, never the previous one; fade in 3.6 s
         while humming or the duet runs: fade music out (1.8 s) and stop it, timer restarts
         when a track ends: next one in 36–72 s
-        observe:
-            walking and the hop height fell from >= 0.5 to <= 0.15 of HOP_HEIGHT → walk.step
-            activity phase entered or a timed beat crossed (read pages at 1.8/3.6 s,
-                tea puffs at 0.27/1.08 s, sips at 0 and 1.35 s, a stitch every 0.45 s,
-                the yarn roll at 2.7 s when it rolls, a dash step every 0.18 s) → that event
-            bed activity entered ENTRY → bed.enter
-            relationship PET: each 90 px of stroke → pet.stroke; PET → MORE/AFTER with
-                contact completed → pet.happy; refusal starts → pet.refuse
-            idle stage left ASLEEP with no reaction playing → wake.stir
-            menu panel shown/hidden, Handbook shown, discovery receipts grew,
-                a notice was added (not with a discovery) → queued UI event
-        play the highest-priority queued UI event, if any
+        observe pointer travel for pet strokes and menu state for UI signals
+        keep music out of a major result and suppress competing UI cues
+        otherwise play the highest-priority queued UI event
+
+on animation marker:
+    play the matching contact once through the normal pool and budget
+    map bed.land to bed.enter and a completed, welcome pet.end to pet.happy
+    leave unmapped markers silent
+
+on result:
+    choose achievement for Humming, reward.reveal for items, discovery.found for other notes
+    play at the bloom or immediately with reduced motion
+    if unavailable, keep the generated pickup on the major result instead
 
 button gui_input: left release or touch release inside it, or ui_accept → queue click/toggle
 slider value_changed → queue slider tick
@@ -132,9 +126,7 @@ play(event):
   1.8 s and the music timer after 9 s.
 - Volume sliders at 0 mute their bus as before. Changing a slider plays a tick on User SFX, so a
   User SFX slider at 0 is silent.
-- Exported builds: the bank and licensed files are not exported (export filters); the layer stays
-  silent and the event map uses its own streams. Shipping needs release review (see
-  LICENSED_AUDIO.md).
+- Export status is subject to [private staging and package inspection](../audio/LICENSED_AUDIO.md#release-status).
 - Setup emissions (move-in items, restored layouts) during the first 1.8 s are not heard.
 - A take file that fails to load is skipped; an event without takes is silent, never an error.
 - Disabled buttons, and releases outside the button, are silent. `pressed` connections are never
@@ -143,10 +135,7 @@ play(event):
 - Startup: preloading the 152 effect takes made the room's setup about 85 ms longer in a
   headless Windows measurement (137 ms against 53 ms, two runs); the loops load only when they
   first play. Phones will be slower; lazy loading per event is possible if needed.
-- Found while making the previews, not changed here: the snack plays one bite, not three.
-  [`snack.gd`](../scripts/activities/snack.gd) adds a bite on every frame after the first bite's
-  midpoint, so `bites` reaches 3 inside the first BITE phase and CHEW goes straight to SAVOR. The
-  sound follows each BITE phase, so a fix there gives three crunches with no audio change.
+- The combined candidate corrects the original one-bite snack. Each of three bite phases now has one midpoint contact and one chew.
 
 ## Acceptance criteria
 
@@ -163,11 +152,6 @@ play(event):
   (previews provided in the PR report).
 - [ ] Owner decision on shipping the purchased sounds (release audio review).
 
-## Open decisions for the owner
+## Remaining review
 
-1. Approve or change the sound choices and levels after listening.
-2. Ambience: fireplace room tone (proposed), light rain, or none.
-3. Music: the six calm lo-fi/café loops with long gaps (proposed), fewer, or none by default.
-4. Whether to ship the purchased sounds in the next release (release audio review and credits).
-5. Character vocalisations the packs cannot supply (yawn, sigh, pant, snore): generate or commission
-   an original blob voice set, or leave them silent.
+Listen on the target speakers and revisit the provisional selections and levels if needed. Shipping requires separate release audio review. Original vocalizations remain deferred.
