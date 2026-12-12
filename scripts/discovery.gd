@@ -557,6 +557,8 @@ func _present_result() -> void:
 		discovery_messages[caption] = true
 		_notice(caption)
 		toast_entry = id
+		if actor.room_sound != null:
+			actor.room_sound.queue_ui("discovery.found")
 		thumbnail.texture = m3.expanded.picture(id)
 		thumbnail.show()
 		read_note.show()

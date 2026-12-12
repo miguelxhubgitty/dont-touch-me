@@ -469,7 +469,7 @@
    "volume_db": -24,
    "pitch": 0.0,
    "cooldown": 1.8,
-   "covers": "reward reveal (API hook for plans/our-first-tune.md)"
+   "covers": "earned item reveal"
   },
   "achievement": {
    "takes": [
@@ -479,7 +479,7 @@
    "volume_db": -24,
    "pitch": 0.0,
    "cooldown": 1.8,
-   "covers": "achievement (API hook; no caller yet)"
+   "covers": "Humming unlocks Activities"
   }
  },
  "ambience": {

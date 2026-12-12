@@ -80,6 +80,10 @@ func run() -> void:
 func first_tune() -> void:
 	var guide = book.m3
 	var stage = book.reveal
+	var sound = actor.room_sound
+	sound.trace_enabled = true
+	actor.audio_manager.set_focused(true)
+	actor.audio_manager.muted = false
 	await tap(guide.meet, true)
 	check("0 of 2" in guide.goal.text and "Side Table" in guide.instruction.text, "first goal explains the prize")
 	await capture_player("goal")
@@ -89,6 +93,7 @@ func first_tune() -> void:
 		return
 	await layout()
 	check(stage.current == book.HUMMING and stage.use_now.text == "Choose a tune", "Humming links to Activities")
+	check_reveal_audio("achievement")
 	await reveal_frames("hum")
 	var before: float = actor.clock
 	var room_time: float = partner.room_time
@@ -107,8 +112,11 @@ func first_tune() -> void:
 	check(book.celebrating() and stage.current == book.DUET and items.count("side-table") == 1, "duet celebration is tied to the saved reward")
 	if not book.celebrating():
 		return
+	check_reveal_audio("reward.reveal")
 	await reveal_frames("table")
 	await tap(stage.use_now, true)
+	check(sound._result_voice == null and not stage.chime.playing, "Place now ends the reveal sound")
+	actor.audio_manager.muted = true
 	var room = actor.spatial.furniture
 	check(room.arranging and room.pending_item == "side-table", "Place now preselects the table")
 	await capture_player("arrange")
@@ -129,6 +137,20 @@ func first_tune() -> void:
 	await layout()
 	check(not book.celebrating() and book.receipts[book.SLEEPING].has("pending"), "observation defers results")
 	check(store.flush(), "pending discovery saved")
+
+func check_reveal_audio(id: String) -> void:
+	var sound = actor.room_sound
+	var stage = book.reveal
+	check(sound._music_held(), "reveal holds the background track")
+	stage._process(stage.REVEAL_BEAT)
+	stage._process(0.0)
+	sound._process(DT)
+	check(not sound.trace.has("discovery.found"), "no receipt jingle underneath " + id)
+	if sound.events[id].streams.is_empty():
+		check(stage.pending_cue.is_empty() and not sound.trace.has(id), "no licensed cue on fallback")
+	else:
+		check(sound.trace.count(id) == 1 and not stage.chime.playing, "one purchased " + id)
+		check(sound._result_voice != null and sound._result_voice.bus == "UserSFX", "licensed result on saved UI bus")
 
 func catch_up() -> void:
 	var stage = book.reveal
