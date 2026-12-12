@@ -262,6 +262,11 @@ func _notification(what: int) -> void:
 			audio_manager.set_focused(true)
 
 func _input(event: InputEvent) -> void:
+	if discovery != null and discovery.celebrating():
+		if event.is_action_pressed("ui_cancel"):
+			discovery.reveal.close()
+			get_viewport().set_input_as_handled()
+		return
 	if relationship != null and relationship.track_pointer(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -269,6 +274,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if discovery != null and discovery.celebrating():
+		get_viewport().set_input_as_handled()
+		return
 	if discovery != null and discovery.store_open():
 		if event.is_action_pressed("ui_cancel"):
 			discovery.m3.leave_store(false)
@@ -334,7 +342,7 @@ var relationship: Node
 
 func _process(delta: float) -> void:
 	_resize()
-	if discovery != null and discovery.store_open():
+	if discovery != null and (discovery.store_open() or discovery.celebrating()):
 		return
 	if spatial != null and spatial.furniture.arranging:
 		spatial.activities.interrupt()
@@ -361,7 +369,7 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 func advance(delta: float) -> void:
-	if discovery != null and discovery.store_open():
+	if discovery != null and (discovery.store_open() or discovery.celebrating()):
 		return
 	var was_asleep := asleep
 	var free_contact := reaction == Reaction.JUMP and _free_jump_enabled() and elapsed < FREE_JUMP_FLIGHT and elapsed+delta >= FREE_JUMP_FLIGHT

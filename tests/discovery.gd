@@ -77,6 +77,13 @@ func run() -> void:
 				check(items.count("nightcap") == 0 and not book.receipts.has("sleeping"), "read-only receipt never grants reward")
 	await audio_cleanup.finish(self, 1 if failures else 0)
 
+func dismiss_result(id: String) -> void:
+	await layout()
+	check(book.celebrating() and book.reveal.current == id, "reward pause for " + id)
+	if book.celebrating():
+		await tap(book.reveal.later, true)
+		check(not book.celebrating() and not book.receipts[id].has("pending"), "Later keeps the receipt and acknowledges the result")
+
 func player_visit(returning: bool) -> void:
 	if book == null or book.m3 == null or actor.spatial == null or actor.companion == null or actor.relationship == null:
 		check(false, "the Windows player launch enables the whole room")
@@ -128,10 +135,12 @@ func player_visit(returning: bool) -> void:
 	await tap(book.handbook, true)
 	await tap(book.actions["personal-space"], true)
 	check(wait_for(func(): return book.receipts.has("personal-space"), 240), "ordinary quiet watch earns Personal Space")
+	await dismiss_result(book.SPACE)
 	await tap(book.handbook, true)
 	await tap(book.actions["humming"], true)
 	actor.spatial.wander_time = 0.08
 	check(wait_for(func(): return book.receipts.has("humming"), 480), "ordinary visual Humming earns a muted discovery")
+	await dismiss_result(book.HUMMING)
 	check(not actor.spatial.walking, "a requested hum finishes before an early autonomous walk")
 	check(wait_for(func(): return actor.spatial.wander == actor.spatial.Wander.REST, 660), "autonomous wandering resumes after the requested hum")
 	await earn_stretch()
@@ -182,6 +191,7 @@ func player_visit(returning: bool) -> void:
 	while book.notice_time > 0.0:
 		book._process(book.NOTICE_SECONDS + 0.01)
 	check(wait_for(func(): return book.receipts.has("sleeping"), 7800), "ordinary visible sleep earns Sleeping")
+	await dismiss_result(book.SLEEPING)
 	check(items.count("nightcap") == 1, "Sleeping commits exactly one Nightcap")
 	check(actor.spatial.activity.docked_id() != "", "placed bed supports ordinary mattress sleep")
 	await capture_player("05-portrait-mattress")
@@ -226,6 +236,7 @@ func earn_stretch() -> void:
 	tick(48)
 	await capture_player("08-portrait-stretch")
 	check(wait_for(func(): return book.receipts.has(book.STRETCH), 90), "fully observed Stretch earns the note")
+	await dismiss_result(book.STRETCH)
 	check(items.count("soft-scarf") == 1 and book.record(book.STRETCH) and items.count("soft-scarf") == 1,
 		"Stretch records exactly one Soft Scarf")
 
