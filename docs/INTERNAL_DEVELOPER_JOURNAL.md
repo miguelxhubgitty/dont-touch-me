@@ -841,3 +841,9 @@ The first Handbook link could focus a note outside its scroll window. The regres
 [Discovery.record](../scripts/discovery.gd) includes the result type in the existing save operation. [RewardReveal](../scripts/reward_reveal.gd) takes focus at a safe point and the actor holds its local clock. Dismissal acknowledges the result separately from the optional wardrobe or room action. The distinction mattered on restart. An unread Zoomies note should leave a quiet reminder while an unseen earned item deserves the foreground.
 
 The first capture had text inside the medallion because wrapped labels were measured before width settled. The landscape log also exposed an invalid star polygon at a subpixel radius. The corrected version sizes text after layout, draws the star around the origin and omits subpixel glints. [Player checks and walkthrough](../plans/our-first-tune.md) cover the [implementation](https://github.com/miguelxhubgitty/dont-touch-me/commit/e6457076819a51147f609c1eebbe5c31291ff589).
+
+## Combined audiovisual candidate (December 12, 2026)
+
+The isolated snapshot preserves the three drafts. [The integration](https://github.com/miguelxhubgitty/dont-touch-me/commit/9047eb3) gives each animated contact one owner. Polling alongside the pose signal would double footsteps. Playing the earned cue on save would make a deferred reveal sound before the player saw it. The visible bloom now determines its timing.
+
+An end count of three hid a snack bug. The test recorded the bite phase for each increment and got 1, 1, 1. The fix allows one midpoint per phase and requires a chew before the next contact. A separate rendered mixer probe checked that the first chew could be interrupted and a later snack completed. The [review record and export plan](../plans/audiovisual-candidate.md) distinguish measured output from speaker listening and explain why a missing JSON bank alone cannot establish package contents.
