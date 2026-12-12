@@ -1,6 +1,6 @@
 extends RefCounted
-## Resolves visual asset_ids through assets/customization/asset_map.json (the two-track
-## contract from the adobe-production skill), and attachment slots through slots.json.
+## Resolves visual asset_ids through assets/customization/asset_map.json (see
+## dual-reference-asset-generation), and attachment slots through slots.json.
 ## Gameplay code only ever names an asset_id and a slot; positions live in these files, so art
 ## and fit can be adjusted without code changes.
 

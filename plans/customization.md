@@ -12,8 +12,8 @@ approved step adds a way to obtain and equip items.
 
 - **Gameplay never depends on art.** Items are data with stable IDs. Visuals are looked up by
   `asset_id` through an asset map, so placeholders can be swapped for approved originals by
-  changing only the map and the image (the zero-logic-change rule in the `adobe-production` skill's
-  two-track pipeline).
+  changing only the map and the image (see `dual-reference-asset-generation` for asset
+  replacement and catalog validation).
 - **Placeholders until approved originals exist.** Palette-matched geometric placeholders
   (`license_type: placeholder`, `shippable: false`). The asset gate (`validate_asset_gate.py
   --mode release`) blocks any placeholder from a store build.

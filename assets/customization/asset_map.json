@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "notes": "Runtime asset catalog (adobe-production two-track contract). Gameplay refers to asset_id only. Placeholders (shippable: false) live under tests/, which every export preset excludes, and the game refuses them outside debug builds. Swap to approved originals by changing an entry and its file only. Each wearable has a fit: slot, mode (rigid follows position and tilt only; deform also follows squash and stretch; default rigid), offset (px), scale and rotation_degrees, applied around its pivot.",
+  "notes": "Runtime asset catalog (dual-reference-asset-generation). Gameplay refers to asset_id only. Placeholders (shippable: false) live under tests/, which every export preset excludes, and the game refuses them outside debug builds. Swap to approved originals by changing an entry and its file only. Each wearable has a fit: slot, mode (rigid follows position and tilt only; deform also follows squash and stretch; default rigid), offset (px), scale and rotation_degrees, applied around its pivot.",
   "assets": {
     "wear-day-cap": {
       "active_path": "assets/customization/player/day-cap.svg",
