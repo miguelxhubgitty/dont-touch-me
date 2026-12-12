@@ -7,14 +7,23 @@ const TIMEOUT_MS := 2000
 var _managers: Array[WeakRef] = []
 var _playbacks := {}
 
-## Call first in a suite's run(). Watches every audio manager added afterwards.
+## Call first in a suite's run(). Watches every audio manager and room soundscape added afterwards.
 func attach(tree: SceneTree) -> void:
 	tree.node_added.connect(func(node: Node) -> void:
 		if node.has_signal("event_played"):
 			_managers.append(weakref(node))
 			node.event_played.connect(func(_id) -> void:
 				for player in node.players.values() + node.fade_players.values():
-					observe(player)))
+					observe(player))
+		elif node.has_signal("played") and "pools" in node:
+			# The room soundscape (scripts/room_sound.gd): one-shot pools and both loops.
+			_managers.append(weakref(node))
+			node.played.connect(func(_id, _stream, _pitch, _volume) -> void:
+				for pool in node.pools.values():
+					for player in pool:
+						observe(player)
+				observe(node.ambience)
+				observe(node.music)))
 
 func observe(player: AudioStreamPlayer) -> void:
 	if player.has_stream_playback():
