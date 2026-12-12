@@ -31,9 +31,15 @@ var opening := "Discoveries"
 var opening_entry := ""
 var invoker: Button
 var card_style: StyleBox
+var goal: Label
+var player := false
+var next_step := false
+enum GoalAction { HUM, TUNE, QUIET, ROOM }
+var goal_action := GoalAction.HUM
 
 func setup(observer) -> void:
 	discovery = observer
+	player = discovery.customization.player_session
 	settings = observer.settings
 	discovery.actor.intro_alpha = 0.0
 	card_style = settings.get_parent().readable_panel
@@ -65,6 +71,11 @@ func setup(observer) -> void:
 	if fresh:
 		_room_controls(false)
 		meet.grab_focus.call_deferred()
+	elif player and choice == GUIDED and not discovery.receipts.has(discovery.DUET):
+		if discovery.receipts.has(discovery.HUMMING):
+			next_step = true
+		else:
+			start_guide(false)
 	elif choice == GUIDED and not discovery.NOTES.keys().any(func(id): return discovery.receipts.has(id)):
 		start_guide(false)
 	_sync_hint()
@@ -108,6 +119,14 @@ func _build_hint(hud: Node) -> void:
 	_block_touch(hint)
 	var content := VBoxContainer.new()
 	hint.add_child(content)
+	if player:
+		var header := HBoxContainer.new()
+		content.add_child(header)
+		header.add_child(hud.RoomTheme.illustration(expanded.picture(discovery.DUET), 54))
+		goal = hud.RoomTheme.heading("Our first tune", 27)
+		goal.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		header.add_child(goal)
+		hint.minimum_size_changed.connect(hud.request_layout)
 	instruction = discovery._label(content, "")
 	var row := HFlowContainer.new()
 	content.add_child(row)
@@ -172,14 +191,26 @@ func start_guide(replay: bool) -> void:
 		watch.grab_focus.call_deferred()
 
 func dismiss_guide() -> void:
-	if guiding and not replaying:
+	if (guiding or next_step) and not replaying:
 		_save_choice(DISMISSED)
 	guiding = false
+	next_step = false
 	revealed = ""
 	_sync_hint()
 	help.grab_focus()
 
 func _request() -> void:
+	if player and not replaying:
+		match goal_action:
+			GoalAction.TUNE:
+				discovery.actor.companion.activities.pressed.emit()
+				return
+			GoalAction.QUIET:
+				discovery._choose(discovery.SPACE)
+				return
+			GoalAction.ROOM:
+				discovery.open_item_menu("Room")
+				return
 	instruction.text = WATCHING if discovery.request_hum() else LATER
 	settings.get_parent().request_layout()
 
@@ -193,6 +224,13 @@ func known_hum_observed() -> void:
 		_show_entry(discovery.HUMMING)
 
 func discovery_saved(id: String) -> void:
+	if player:
+		if id == discovery.HUMMING or id == discovery.DUET or (guiding and not replaying):
+			guiding = false
+			replaying = false
+			next_step = discovery.receipts.get(CHOICE) == GUIDED and not discovery.receipts.has(discovery.DUET)
+			_sync_hint()
+		return
 	if guiding and (not replaying or id == discovery.HUMMING):
 		_show_entry(id)
 
@@ -209,14 +247,59 @@ func has_guide_prompt() -> bool:
 
 func _sync_hint() -> void:
 	hint.visible = not settings.get_parent().observing and not store_card.visible and not discovery.panel_open() \
-		and not discovery.room_arranging() and has_guide_prompt()
+		and not discovery.room_arranging() and (has_guide_prompt() or next_step)
 	discovery.sync_notices()
 	instruction.visible = guiding
 	watch.visible = guiding
 	watch.text = "Invite a hum" if discovery.receipts.has(discovery.HUMMING) else "Watch for a hum"
 	reveal.visible = not revealed.is_empty()
 	skip_guide.text = "Skip guide" if guiding else "Dismiss"
+	if player:
+		goal.get_parent().visible = not replaying and revealed.is_empty()
+		_update_goal()
 	settings.get_parent().request_layout()
+
+# The second step is a suggestion. It must yield to the companion and never reserve a turn.
+func _process(_delta: float) -> void:
+	if player and (guiding or next_step):
+		_update_goal()
+
+func _update_goal() -> void:
+	if replaying or not (guiding or next_step):
+		return
+	var actor = discovery.actor
+	var partner = actor.companion
+	var available: bool = not settings.get_parent().observing and not store_card.visible \
+		and not discovery.panel_open() and not discovery.room_arranging() and not discovery.toast.visible \
+		and partner.phase == partner.Phase.ROOM and not discovery.celebrating() \
+		and (actor.relationship == null or not actor.relationship.is_interacting())
+	hint.visible = available
+	if not available:
+		return
+	var known: bool = discovery.receipts.has(discovery.HUMMING)
+	goal.text = "Our first tune    ·    " + ("1 of 2" if known else "0 of 2")
+	instruction.show()
+	watch.visible = not discovery.hum_requested and not discovery.watching_hum \
+		and not (discovery.watching_space and not discovery.receipts.has(discovery.SPACE))
+	skip_guide.text = "Maybe later"
+	if discovery.hum_requested or discovery.watching_hum:
+		var beat := clampi(floori((actor.idle_time - actor.special_idle_started) / actor.HUMMING_BEAT + 0.5), 0, 3)
+		instruction.text = "Watch closely…" if not discovery.watching_hum else "Little bobs    " + "●  ".repeat(beat) + "○  ".repeat(3 - beat)
+	elif discovery.watching_space and not discovery.receipts.has(discovery.SPACE):
+		instruction.text = "Giving it space    " + "●  ".repeat(mini(3, floori(discovery.quiet_seconds)))
+	elif actor.asleep or partner.rest.drowsy() or partner.rest.wake_remaining > 0:
+		instruction.text = "It’s resting. Try a tune once it’s awake."
+		goal_action = GoalAction.ROOM
+	elif known and not partner.can_ask():
+		instruction.text = partner._retry_cue()
+		goal_action = GoalAction.QUIET if actor.annoyance > 0 and not discovery.receipts.has(discovery.SPACE) else GoalAction.ROOM
+	elif not known and discovery._busy():
+		instruction.text = "Watch for a hum once it settles."
+		goal_action = GoalAction.ROOM
+	else:
+		instruction.text = "Take turns for three rounds to earn a Side Table." if known else "Play together to earn a Side Table. First, look for three little bobs."
+		goal_action = GoalAction.TUNE if known else GoalAction.HUM
+	watch.text = ["Watch for a hum", "Choose a tune", "Watch quietly", "Open Room"][goal_action]
 
 func _open_result() -> void:
 	var id := revealed

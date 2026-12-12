@@ -15,6 +15,8 @@ var groups: Dictionary = {}
 var cards: Dictionary = {}
 var preference: Label
 var memory: Label
+var progress: Label
+var follow_up: Button
 
 func setup(observer, onboarding) -> void:
 	discovery = observer
@@ -35,14 +37,14 @@ func setup(observer, onboarding) -> void:
 		index[title] = jump
 
 	var notes := _section("Discoveries")
+	if discovery.customization.player_session:
+		progress = discovery._label(notes, "")
+		follow_up = discovery._button(notes, "", _follow_up)
 	for id in discovery.visible_notes:
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", RoomTheme.surface(RoomTheme.CREAM, 16, 12))
 		var row := HBoxContainer.new()
-		var illustration: Texture2D = RoomTheme.DISCOVERIES.get(id)
-		if illustration == null:
-			var reward: Dictionary = discovery.customization.catalog.item(discovery.REWARDS.get(id, ""))
-			illustration = AssetCatalog.resolve(reward.get("asset_id", "")).get("texture")
+		var illustration := picture(id)
 		if illustration != null:
 			row.add_child(RoomTheme.illustration(illustration))
 		var body := VBoxContainer.new()
@@ -105,7 +107,46 @@ func open_section(title: String, discovery_id := "") -> void:
 		var target: Control = cards.get(discovery_id, anchor)
 		scroll.ensure_control_visible(target if target.size.y <= scroll.size.y else anchor)
 
+func picture(id: String) -> Texture2D:
+	if RoomTheme.DISCOVERIES.has(id):
+		return RoomTheme.DISCOVERIES[id]
+	var reward: String = discovery.REWARDS.get(id, "")
+	if reward.is_empty():
+		return RoomTheme.ICONS["Handbook"]
+	var item: Dictionary = discovery.customization.catalog.item(reward)
+	return AssetCatalog.resolve(item.get("asset_id", "")).get("texture")
+
+func _follow_up() -> void:
+	discovery.dismiss_book()
+	if not discovery.receipts.has(discovery.HUMMING):
+		guide.start_guide(false)
+	elif discovery.receipts.has(discovery.DUET) and discovery.customization.available_to_place("side-table") > 0:
+		discovery.actor.spatial.furniture._choose("side-table")
+	else:
+		discovery.actor.companion.activities.pressed.emit()
+
+func _progress() -> void:
+	var count := 0
+	for id in discovery.visible_notes:
+		if discovery.receipts.has(id):
+			count += 1
+	var tune := int(discovery.receipts.has(discovery.HUMMING)) + int(discovery.receipts.has(discovery.DUET))
+	headings.Discoveries.text = "Discoveries   ·   %d" % count
+	progress.text = "Our first tune    %d of 2" % tune
+	if tune == 2:
+		if discovery.customization.available_to_place("side-table") > 0:
+			follow_up.text = "Place Side Table"
+		else:
+			follow_up.text = "Play again"
+			if not discovery.receipts.has(discovery.TEA):
+				progress.text += "\nIt sometimes takes tea at the table."
+	else:
+		progress.text += "\nPlay together to earn a Side Table."
+		follow_up.text = "Choose a tune" if discovery.receipts.has(discovery.HUMMING) else "Show me how"
+
 func refresh() -> void:
+	if progress != null:
+		_progress()
 	var companion: Node = discovery.actor.companion
 	var preferred: String = companion.preferred_tune() if companion != null else ""
 	preference.text = "You’re still getting to know each other."

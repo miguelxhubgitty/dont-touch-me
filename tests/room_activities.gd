@@ -81,6 +81,8 @@ func run() -> void:
 	if items.count(MAT) == 0:
 		check(items.grant(MAT) == 0, "a woven mat for the snack")
 	await reading(mode)
+	if player:
+		await dismiss_result(book.READING)
 	await zoomies(mode)
 	await tea(mode)
 	await snack(mode)

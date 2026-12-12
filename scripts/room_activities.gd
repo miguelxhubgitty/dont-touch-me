@@ -104,6 +104,8 @@ func ready_to_start(movement) -> bool:
 
 func _scheduled_soon() -> bool:
 	var partner = actor.companion
+	if actor.discovery.settings.get_parent().observing and actor.discovery.blocks_activity_offer():
+		return false
 	var soon: float = partner.room_time + SCHEDULE_LEAD
 	if partner.phase == partner.Phase.ROOM and partner.knows_hum() and soon >= partner.next_offer:
 		return true
