@@ -804,6 +804,12 @@ Each new routine puts its expression in the body rather than in sound: cheeks pu
 
 Windowed preview runs sometimes failed: reading stopped before putting the book back, and nothing could start again. Headless runs never did this. A probe printed when a routine ended unfinished showed every hold clear except `room_visible`, which was false through `Discovery.focused`. Frame capture needs a real window, so it takes part in OS focus. When another window, often a parallel Godot run, took focus, `Blob._notification` correctly left the room unwatched. On focus in, it also turned the actor's `_process` back on behind the test's back. That explains why the failure was intermittent and appeared mostly under parallel load. The capture window is now unfocusable, and `tick` restores the test's state and logs a note if focus is lost anyway. See [plans/room-activities-batch2.md](../plans/room-activities-batch2.md).
 
+## Transitions between room actions (December 12, 2026)
+
+[10a0ae0](https://github.com/miguelxhubgitty/dont-touch-me/commit/10a0ae0) keeps a short memory of the pose the player saw. The worst measured change came when a walk cut a tall stretch short. Sleep already had a useful handoff. Smoothing every frame would have weakened pokes and changed the rhythm of the walk.
+
+The first experiment wrote the blended channels into the model. The renderer parity test caught the changed values, and the tier fixture exposed an obsolete silhouette after a forced reset. The correction lives in the displayed pose, with the same transform for procedural drawing, touch and attachments. Seeks invalidate the outgoing pose. Both tests then passed. The footage also exposed a disappearing yawn on the first step. The mouth now closes through that step. See [measurements and marker ownership](../plans/animation-continuity.md).
+
 ## Consolidated Windows playtest (December 11, 2026)
 
 After #107, #108 and #109 merged, [plans/consolidated-playtest.md](../plans/consolidated-playtest.md) became the single walkthrough for one fresh ordinary-route profile. It is ordered so each earned item unlocks the next step: hum, then duet (Side Table), Stretch (Soft Scarf), furniture staging for the five activities, and sleep (Nightcap). `tests/playtest.ps1 -TimeScale` passes Godot's `--time-scale`. Gameplay timing all runs on frame delta, and the save timestamp is the only wall-clock read in `scripts/`, so a faster scale shortens waits without changing rules. Sound is not scaled, so duets and feel are judged at normal speed.

@@ -19,6 +19,8 @@ The [Windows player candidate](plans/our-first-tune.md) connects Humming and a s
 
 ## Recent integrations and review queue
 
+- [Character continuity](plans/animation-continuity.md) is implemented for draft review in [10a0ae0](https://github.com/miguelxhubgitty/dont-touch-me/commit/10a0ae0). The Windows review covers both renderers and orientations. Sound playback integration and owner visual approval remain separate.
+
 - [PR #104](https://github.com/miguelxhubgitty/dont-touch-me/pull/104) merged the [ordinary Windows playtest](plans/pre-m4-player.md). It includes the unplaced bed and stool, earned Nightcap, and positioning with mouse, keyboard or touch.
 - The [pre-M4 content candidate](plans/pre-m4-content.md) adds a Day Cap, Woven Mat, two earned items, familiar duet offers and refined room, animation and sound cues. The visual review and owner playtest precede the uncoached study. M4 is paused.
 - [Room activities](plans/room-activities.md) merged on December 11, 2026: batch 1 in [PR #107](https://github.com/miguelxhubgitty/dont-touch-me/pull/107) (merge `4f76112`) and [batch 2](plans/room-activities-batch2.md) in [PR #108](https://github.com/miguelxhubgitty/dont-touch-me/pull/108) (merge `34d5aea`), both after independent review. In the player session the blob sometimes reads a book at a side table or stool, has zoomies, takes a tea break at a side table, has a snack on the woven mat, or knits beside a stool. Each records a Handbook entry the first time the player sees it finish. Zoomies count only after a real run of at least 270 units and are not offered at the closest camera step. Previews: `docs/art-references/room-activities/`. No further activities are planned yet; M4 and general animation transitions remain paused.

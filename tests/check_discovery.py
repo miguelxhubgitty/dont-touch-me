@@ -190,6 +190,8 @@ def verify(godot, profiles):
 
     relationship = profiles / "relationship"
     relationship_flags = (*combined_m3, "--dtm-relationship", "--dtm-annoyance-meter")
+    for mode in ("continuity", "continuity-wide-fallback"):
+        run(godot, profiles / mode, mode, *relationship_flags, script="pose_continuity")
     run(godot, relationship, "visit", *relationship_flags, script="relationship")
     relationship_save, = relationship.rglob("save.json")
     previous = json.loads(relationship_save.read_text(encoding="utf-8"))

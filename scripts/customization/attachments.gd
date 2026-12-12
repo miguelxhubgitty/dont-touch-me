@@ -126,4 +126,4 @@ func visual_top() -> float:
 	return top
 
 func fallback_body() -> Transform2D:
-	return Transform2D(actor.body_angle, actor._fallback_body_scale(), 0.0, actor.body_position)
+	return actor.displayed_transform()
