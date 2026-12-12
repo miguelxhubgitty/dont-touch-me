@@ -2,8 +2,8 @@
 
 **Status:** Requested by the owner on December 12, 2026 ("Conduct a comprehensive audio development
 pass … using our purchased sound libraries … Implement in a separate draft PR … Do not change gameplay
-mechanics or progression. Do not merge."). Proposed and implemented together on the draft PR branch
-`claude/audio-pass` for review; **not approved, not merged**. Sound choices, levels and the
+mechanics or progression. Do not merge."). Proposed and implemented together in draft
+[PR #115](https://github.com/miguelxhubgitty/dont-touch-me/pull/115) (`claude/audio-pass`, first commit `1bcd2e6`) for review; **not approved, not merged**. Sound choices, levels and the
 licensed-file approach below are proposals for the owner to judge by ear. M4 stays paused.
 
 Inventory, audit and per-interaction mapping: [audio/COVERAGE.md](../audio/COVERAGE.md).
