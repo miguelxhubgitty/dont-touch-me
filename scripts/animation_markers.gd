@@ -54,10 +54,17 @@ func _activity(actor, a) -> void:
 	if a.phase != phase:
 		phase = a.phase
 		elapsed = 0.0
-		if phase == p.DASH:
-			actor.animation_marker.emit(&"zoom.launch")
-		elif phase == p.LAND:
-			actor.animation_marker.emit(&"zoom.land")
+		match phase:
+			p.REACH, p.RETURN:
+				var lift: bool = phase == p.REACH
+				match a.kind:
+					a.Kind.READ: actor.animation_marker.emit(&"read.lift" if lift else &"read.close")
+					a.Kind.TEA: actor.animation_marker.emit(&"tea.cup")
+					a.Kind.KNIT: actor.animation_marker.emit(&"knit.lift" if lift else &"knit.done")
+			p.WIND_UP: actor.animation_marker.emit(&"zoom.wind_up")
+			p.DASH: actor.animation_marker.emit(&"zoom.launch")
+			p.LAND: actor.animation_marker.emit(&"zoom.land")
+			p.CHEW: actor.animation_marker.emit(&"snack.chew")
 	var now: float = a.elapsed
 	match phase:
 		p.READ:

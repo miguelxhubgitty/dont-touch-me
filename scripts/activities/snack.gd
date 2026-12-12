@@ -22,6 +22,7 @@ const PLATE := Color("f1ece2")
 const PLATE_RIM := Color("cdbfa9")
 
 var bites := 0
+var bitten := false
 ## Falling and resting crumbs: start (blob space), land (blob space and canvas), birth time, piece.
 var crumbs: Array[Dictionary] = []
 ## Piece key -> effects_time when the biscuit on its plate was put back.
@@ -38,6 +39,7 @@ func first_phase() -> int:
 
 func begin(_movement, _target: Dictionary) -> void:
 	bites = 0
+	bitten = false
 
 func step(_movement, ground: Vector2, _delta: float) -> Vector2:
 	var P = ctl.Phase
@@ -47,13 +49,15 @@ func step(_movement, ground: Vector2, _delta: float) -> Vector2:
 			if t >= SIT_TIME:
 				ctl.enter(P.BITE)
 		P.BITE:
-			if bites < BITES and t >= BITE_TIME * 0.5:
+			if not bitten and t >= BITE_TIME * 0.5:
+				bitten = true
 				bites += 1
 				_drop_crumbs()
 			if t >= BITE_TIME:
 				ctl.enter(P.CHEW)
 		P.CHEW:
 			if t >= CHEW_TIME:
+				bitten = false
 				ctl.enter(P.BITE if bites < BITES else P.SAVOR)
 		P.SAVOR:
 			if t >= SAVOR_TIME:
@@ -192,4 +196,3 @@ static func draw_rest(rest) -> void:
 	for crumb: Array in rest.state.get("crumbs", []):
 		var size: float = crumb[1] * 0.8
 		rest.draw_rect(Rect2(crumb[0] - Vector2.ONE * size * 0.5, Vector2.ONE * size), BISCUIT_EDGE * Color(1, 1, 1, crumb[2]))
-

@@ -48,6 +48,18 @@ func run() -> void:
 		check(items.grant(TABLE) == 0, "table fixture")
 	if items.count(MAT) == 0:
 		check(items.grant(MAT) == 0, "mat fixture")
+	# Drive the real sound observer on this fixture's clock. CI substitutes short
+	# silent samples so timing, budgets and duplicates are still observable.
+	var sound = actor.room_sound
+	sound.set_process(false)
+	actor.audio_manager.muted = false
+	actor.audio_manager.set_focused(true)
+	sound.trace_enabled = true
+	for cue in sound.events.values():
+		if cue.streams.is_empty():
+			var tone := AudioStreamWAV.new()
+			tone.data = PackedByteArray([0, 0, 0, 0])
+			cue.streams = [tone]
 	actor.animation_marker.connect(func(cue): markers.append(cue))
 	await locomotion()
 	await naps()
@@ -75,6 +87,12 @@ func run() -> void:
 		check(markers.count(cue) == 2, "two cues " + cue)
 	check(markers.has(&"walk.step") and markers.has(&"zoom.step") and markers.has(&"snack.bite"), "visible contacts")
 	check(markers.count(&"knit.stitch") == 9, "no needle sounds while watching the yarn")
+	for id in ["read.page", "tea.blow", "tea.sip", "tea.cup", "snack.bite", "snack.chew", "knit.stitch",
+			"knit.roll", "zoom.step", "zoom.land", "pet.refuse", "wake.stir", "walk.step"]:
+		check(sound.trace.count(id) == markers.count(StringName(id)), "single playback per " + id)
+	check(sound.trace.count("bed.enter") == 1 and sound.trace.count("pet.happy") == 1, "one landing and happy release")
+	check(sound.trace.count("snack.bite") == 3 and sound.trace.count("snack.chew") == 3, "three audible bites and chews")
+	print("Contacts ", sound.trace)
 	print("Markers ", markers)
 	print("Failures ", failures)
 	await audio_cleanup.finish(self, 1 if failures else 0)
@@ -121,6 +139,7 @@ func step_frames(count: int, travel := Vector2.ZERO, edge := "") -> void:
 		var previous := pose()
 		motion.move(actor, DT, travel, 0)
 		actor.advance(DT)
+		actor.room_sound._process(DT)
 		if i == 0 and not edge.is_empty():
 			measure(edge, previous)
 			var count_before := markers.size()

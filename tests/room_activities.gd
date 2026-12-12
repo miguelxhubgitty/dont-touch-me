@@ -275,13 +275,23 @@ func snack(mode: String) -> void:
 	var eat = acts.routines[Kind.EAT]
 	var phases := {}
 	var seen := {"alpha": 1.0, "bites": 0, "falling": 0}
+	var sequence := []
+	var contacts := []
 	await run_activity(mode + "-snack", 900, func():
 		phases[acts.phase] = true
 		seen.alpha = minf(seen.alpha, plate.alpha)
+		if acts.phase in [APhase.BITE, APhase.CHEW] and (sequence.is_empty() or sequence.back() != acts.phase):
+			sequence.append(acts.phase)
+		if eat.bites > seen.bites:
+			check(acts.phase == APhase.BITE and absf(acts.elapsed - eat.BITE_TIME * 0.5) <= DT,
+				"each crumb burst belongs to a bite midpoint")
+			contacts.append(sequence.size())
 		seen.bites = maxi(seen.bites, eat.bites)
 		seen.falling = maxi(seen.falling, eat.crumbs.size()))
 	check(not acts.active() and [APhase.SIT, APhase.BITE, APhase.CHEW, APhase.SAVOR].all(func(p): return phases.has(p)),
 		"snack: sit, bite, chew, savour: %s" % [phases.keys()])
+	check(sequence == [APhase.BITE, APhase.CHEW, APhase.BITE, APhase.CHEW, APhase.BITE, APhase.CHEW]
+		and contacts == [1, 3, 5], "three distinct bites alternate with chews: %s contacts %s" % [sequence, contacts])
 	check(seen.bites == 3 and seen.falling >= 6, "three bites, each dropping crumbs: %d bites, %d crumbs" % [seen.bites, seen.falling])
 	tick(2)
 	var resting: int = plate.state.get("crumbs", []).size()

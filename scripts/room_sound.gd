@@ -8,11 +8,6 @@ extends Node
 signal played(id: String, stream: AudioStream, pitch: float, volume_db: float)
 
 const BANK_PATH := "res://audio/room_sounds.json"
-const RoomActivities := preload("res://scripts/room_activities.gd")
-const FurnitureActivity := preload("res://scripts/customization/furniture_activity.gd")
-const Read := preload("res://scripts/activities/read.gd")
-const Tea := preload("res://scripts/activities/tea.gd")
-const Knit := preload("res://scripts/activities/knit.gd")
 const Relationship := preload("res://scripts/relationship.gd")
 ## No more than this many character one-shots inside BUDGET_WINDOW seconds.
 const BUDGET := 3
@@ -20,10 +15,7 @@ const BUDGET_WINDOW := 0.45
 const PLAYERS := {"CharacterSFX": 4, "UserSFX": 2}
 ## Signals during setup (move-in items, restored layouts) are not player actions.
 const SETTLE_SECONDS := 1.8
-const ZOOM_STEP := 0.18
 const PET_STROKE := 90.0
-const HOP_HIGH := 0.5
-const HOP_LOW := 0.15
 ## One user-interface sound per frame: the most meaningful one wins, so a button that opens a
 ## menu, or equips an item, is heard once rather than as a click plus the result.
 const UI_PRIORITY := {"discovery.found": 9, "reward.reveal": 9, "achievement": 9, "wardrobe.equip": 6,
@@ -53,16 +45,8 @@ var trace_enabled := false
 var trace: Array[String] = []
 
 # Observed state from the previous frame.
-var _kind := 0
-var _phase := 0
-var _elapsed := 0.0
-var _hop := 0.0
-var _zoom_step := 0.0
-var _rel_phase := -1
 var _pet_mark := 0.0
-var _refusing := false
-var _idle_stage := -1
-var _bed_phase := 0
+var _result_voice: AudioStreamPlayer
 var _panel_open := false
 var _book_open := false
 var _receipts := -1
@@ -105,6 +89,8 @@ func setup(blob: Node2D, manager: Node) -> void:
 	ambience.bus = str(ambience_cue.get("bus", "Environment"))
 	music.bus = str(music_cue.get("bus", "Music"))
 	_connect_signals()
+	if actor.has_signal("animation_marker"):
+		actor.connect("animation_marker", _on_marker)
 
 static func _load_takes(paths: Array) -> Array:
 	var loaded := []
@@ -160,10 +146,14 @@ func play(id: String) -> bool:
 		index = (index + 1 + rng.randi_range(0, choices.size() - 2)) % choices.size()
 	last_take[id] = index
 	var player := _free_player(bus)
+	if player == _result_voice:
+		_result_voice = null
 	player.stream = choices[index]
 	var spread := float(cue.pitch)
 	player.pitch_scale = 1.0 + rng.randf_range(-spread, spread)
 	player.volume_db = float(cue.volume_db) + rng.randf_range(-1.0, 1.0)
+	if id in ["achievement", "reward.reveal", "discovery.found"] and _celebrating():
+		_result_voice = player
 	player.play()
 	last_played[id] = time
 	played.emit(id, player.stream, player.pitch_scale, player.volume_db)
@@ -181,7 +171,14 @@ func _free_player(bus: String) -> AudioStreamPlayer:
 			oldest = player
 	return oldest
 
+func stop_result() -> void:
+	if _result_voice != null:
+		_result_voice.stop()
+		_result_voice = null
+
 func stop_all() -> void:
+	_result_voice = null
+	pending_ui = ""
 	for pool in pools.values():
 		for player: AudioStreamPlayer in pool:
 			player.stop()
@@ -217,6 +214,9 @@ func _process(delta: float) -> void:
 		music_next = time + float(music_cue.get("start_after", 9.0))
 	_update_loops(delta)
 	_observe(true)
+	if _celebrating():
+		pending_ui = "" # The reveal owns the downbeat, including deferred receipts.
+		return
 	if pending_ui == "ui.toggle":
 		# Resolved now: a toggle flips after its own input handler has run.
 		var on := is_instance_valid(toggled_button) and toggled_button.button_pressed
@@ -231,8 +231,11 @@ func _asleep() -> bool:
 	return actor.idle_stage == actor.IdleStage.ASLEEP
 
 ## Music steps aside for the blob's own melodies: humming and the companion duet.
+func _celebrating() -> bool:
+	return actor.discovery != null and actor.discovery.celebrating()
+
 func _music_held() -> bool:
-	if actor.active_idle == actor.SpecialIdle.HUMMING:
+	if _celebrating() or actor.active_idle == actor.SpecialIdle.HUMMING:
 		return true
 	return actor.companion != null and actor.companion.duet_active()
 
@@ -279,108 +282,33 @@ func _music_finished() -> void:
 
 # --- Observing the room -------------------------------------------------------------
 
-func _observe(sounding: bool) -> void:
-	var spatial = actor.spatial
-	if spatial != null:
-		_observe_walk(spatial, sounding)
-		_observe_activity(spatial.activities, sounding)
-		_observe_bed(spatial.activity, sounding)
-	_observe_petting(sounding)
-	_observe_sleep(sounding)
-	_observe_menus(sounding)
-
-func _observe_walk(spatial, sounding: bool) -> void:
-	var hop: float = spatial.walk_hop / spatial.HOP_HEIGHT
-	if sounding and spatial.walking and _hop >= HOP_HIGH and hop <= HOP_LOW:
-		play("walk.step")
-	if hop >= HOP_HIGH or hop <= HOP_LOW:
-		_hop = hop
-
-func _crossed(at: float, elapsed: float) -> bool:
-	return _elapsed < at and elapsed >= at
-
-func _observe_activity(activities, sounding: bool) -> void:
-	var kind: int = activities.kind
-	var phase: int = activities.phase
-	var elapsed: float = activities.elapsed
-	var entered := phase != _phase or kind != _kind
-	if entered:
-		_elapsed = -1.0
-		_zoom_step = 0.0
-	if sounding:
-		_activity_sounds(kind, phase, elapsed, entered, activities)
-	_kind = kind
-	_phase = phase
-	_elapsed = elapsed
-
-func _activity_sounds(kind: int, phase: int, elapsed: float, entered: bool, activities) -> void:
-	var K := RoomActivities.Kind
-	var P := RoomActivities.Phase
-	match kind:
-		K.READ:
-			if entered and phase == P.REACH: play("read.lift")
-			elif phase == P.READ:
-				for at: float in Read.PAGE_TURNS:
-					if _crossed(at, elapsed): play("read.page")
-			elif entered and phase == P.RETURN: play("read.close")
-		K.TEA:
-			if entered and phase in [P.REACH, P.RETURN]: play("tea.cup")
-			elif phase == P.BLOW:
-				for at: float in Tea.PUFFS:
-					if _crossed(at, elapsed): play("tea.blow")
-			elif phase == P.SIP and (_crossed(0.0, elapsed) or _crossed(Tea.ONE_SIP, elapsed)):
-				play("tea.sip")
-		K.EAT:
-			if entered and phase == P.BITE: play("snack.bite")
-			elif entered and phase == P.CHEW: play("snack.chew")
-		K.KNIT:
-			if entered and phase == P.REACH: play("knit.lift")
-			elif phase == P.KNIT:
-				if _crossed(Knit.ROLL_AT, elapsed) and activities.routine().watching(): play("knit.roll")
-				elif floorf(elapsed / Knit.STITCH) > floorf(maxf(_elapsed, 0.0) / Knit.STITCH): play("knit.stitch")
-			elif entered and phase == P.RETURN: play("knit.done")
-		K.ZOOM:
-			if entered and phase == P.WIND_UP: play("zoom.wind_up")
-			elif phase == P.DASH:
-				_zoom_step += get_process_delta_time()
-				if _zoom_step >= ZOOM_STEP:
-					_zoom_step = 0.0
-					play("zoom.step")
-			elif entered and phase == P.LAND: play("zoom.land")
-
-func _observe_bed(activity, sounding: bool) -> void:
-	var phase: int = activity.phase
-	if sounding and phase != _bed_phase and phase == FurnitureActivity.Phase.ENTRY:
-		play("bed.enter")
-	_bed_phase = phase
-
-func _observe_petting(sounding: bool) -> void:
-	var relation = actor.relationship
-	if relation == null:
+## The actor emits after sampling its visible pose. Do not infer a second contact
+## from a timer, a redraw or a second observer of the same activity phase.
+func _on_marker(cue: StringName) -> void:
+	if _celebrating():
 		return
-	var phase: int = relation.phase
-	var P := Relationship.Phase
-	if phase == P.PET:
-		if _rel_phase != P.PET:
-			_pet_mark = relation.pointer_travel
-		elif relation.pointer_travel - _pet_mark >= PET_STROKE:
-			_pet_mark = relation.pointer_travel
-			if sounding: play("pet.stroke")
-	elif _rel_phase == P.PET and phase in [P.MORE, P.AFTER] and relation.contact_completed and sounding:
-		play("pet.happy")
-	var refusing: bool = relation.refusal_time > 0.0
-	if refusing and not _refusing and sounding:
-		play("pet.refuse")
-	_refusing = refusing
-	_rel_phase = phase
+	match cue:
+		&"bed.land":
+			play("bed.enter")
+		&"pet.begin":
+			_pet_mark = actor.relationship.pointer_travel
+		&"pet.end":
+			var relation = actor.relationship
+			if relation.contact_completed and relation.phase in [Relationship.Phase.MORE, Relationship.Phase.AFTER]:
+				play("pet.happy")
+		_:
+			# Unmapped visual cues (e.g. retreat.start) intentionally stay silent.
+			if events.has(String(cue)):
+				play(String(cue))
 
-## Waking on its own; a touch-wake already has its own reaction sounds.
-func _observe_sleep(sounding: bool) -> void:
-	var stage: int = actor.idle_stage
-	var asleep: int = actor.IdleStage.ASLEEP
-	if sounding and _idle_stage == asleep and stage != asleep and actor.reaction == actor.Reaction.NONE:
-		play("wake.stir")
-	_idle_stage = stage
+func _observe(sounding: bool) -> void:
+	# Stroke distance belongs to the pointer, independent of the animation clock.
+	var relation = actor.relationship
+	if relation != null and relation.phase == Relationship.Phase.PET and relation.pointer_travel - _pet_mark >= PET_STROKE:
+		_pet_mark = relation.pointer_travel
+		if sounding:
+			play("pet.stroke")
+	_observe_menus(sounding)
 
 func _observe_menus(sounding: bool) -> void:
 	var discovery = actor.discovery
@@ -397,7 +325,7 @@ func _observe_menus(sounding: bool) -> void:
 	_book_open = book_open
 	var receipts: int = discovery.receipts.size()
 	var found := _receipts >= 0 and receipts > _receipts and time >= SETTLE_SECONDS
-	if found and sounding:
+	if found and sounding and discovery.reveal == null:
 		queue_ui("discovery.found")
 	_receipts = receipts
 	var notices: int = discovery.notices.size()

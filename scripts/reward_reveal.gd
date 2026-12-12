@@ -6,6 +6,8 @@ const PEACH := Color("f39e76")
 const MINT := Color("afd4c0")
 const PAPER := Color("fff6e5")
 const END := 1.44
+const REVEAL_BEAT := 0.27
+var pending_cue := ""
 
 var book
 var hud
@@ -122,8 +124,19 @@ func present(id: String, summary: bool) -> void:
 	_layout()
 	_layout.call_deferred()
 	_lock_focus()
-	if not book.actor.audio_manager.muted and book.focused:
-		chime.play()
+	var sound = book.actor.room_sound
+	pending_cue = ""
+	if book.focused and sound.audible():
+		var cue := "discovery.found"
+		if not reward.is_empty():
+			cue = "reward.reveal"
+		elif id == book.HUMMING:
+			cue = "achievement"
+		if sound.events.has(cue) and not sound.events[cue].streams.is_empty():
+			pending_cue = cue
+			_sound_beat()
+		else:
+			chime.play() # The original score includes its own pickup.
 	set_process(true)
 	queue_redraw()
 
@@ -172,6 +185,8 @@ func close() -> void:
 		return
 	hide()
 	set_process(false)
+	pending_cue = ""
+	book.actor.room_sound.stop_result()
 	chime.stop()
 	book.acknowledge([current])
 	book.m3._sync_hint()
@@ -195,12 +210,20 @@ func _use() -> void:
 	else:
 		book.show_notice("Couldn’t change outfits. Your item is in Wardrobe.")
 
+func _sound_beat() -> void:
+	if not pending_cue.is_empty() and elapsed >= REVEAL_BEAT:
+		book.actor.room_sound.play(pending_cue)
+		pending_cue = ""
+
 func _process(delta: float) -> void:
-	if not book.focused or book.actor.audio_manager.muted:
+	if not book.focused or not book.actor.room_sound.audible():
+		pending_cue = ""
+		book.actor.room_sound.stop_result()
 		chime.stop()
 	if not book.focused or elapsed >= END:
 		return
 	elapsed = minf(END, elapsed + delta)
+	_sound_beat()
 	queue_redraw()
 
 # A pickup and an answering fifth with a soft octave tail. Envelopes start and end at zero.
@@ -233,7 +256,7 @@ func _draw() -> void:
 	var open := smoothstep(0.0, 0.18, t)
 	var spring := smoothstep(0.18, 0.45, t)
 	var settle := smoothstep(0.45, 0.72, t)
-	var bloom := smoothstep(0.27, 0.81, t)
+	var bloom := smoothstep(REVEAL_BEAT, 0.81, t)
 	draw_rect(Rect2(Vector2.ZERO, size), Color("30251f", 0.68 + 0.22 * open))
 	# Soft pools of light, an opening iris, then a small recoil on the downbeat.
 	for i in range(12, 0, -1):
