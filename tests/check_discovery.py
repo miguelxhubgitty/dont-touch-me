@@ -84,6 +84,8 @@ def verify_player(godot, profile, screenshots=None):
     assert json.loads(save.read_text(encoding="utf-8")) == first
 
 def verify_player_companion(godot, profiles, screenshots=None):
+    for mode in ("player-tune", "player-catchup"):
+        run(godot, profiles / "first-tune", mode, script="companion", player_profile=True)
     companion = profiles / "player-companion"
     run(godot, companion, "player-duet", script="companion", player_profile=True)
     run(godot, companion, "player-memory", script="companion", player_profile=True, screenshots=screenshots)
@@ -148,8 +150,10 @@ def verify(godot, profiles):
             run(godot, profiles / mode, mode, script="room_activities", player_profile=True)
             save, = (profiles / mode).rglob("save.json")
             receipts = json.loads(save.read_text(encoding="utf-8"))["sections"]["discoveries"]["data"]
-            assert receipts.get("reading") == {} and receipts.get("zoomies") == {}, receipts
-        print("PASS: reading and zoomies are saved as Handbook discoveries")
+            assert receipts.get("reading") == {}, receipts  # first reveal acknowledged with Later
+            for note in ("zoomies", "tea", "snack", "knitting"):
+                assert receipts.get(note) == {"pending": "note"}, receipts
+        print("PASS: acknowledged reading and all four unread routines survive as distinct discoveries")
     for mode in ("activities", "activities-procedural"):  # Both renderers.
         run(godot, profiles / mode, mode, "--dtm-playtest=combined", "--dtm-discovery", "--dtm-spatial",
             "--dtm-companion", "--dtm-handbook", "--dtm-relationship", script="room_activities")
@@ -186,6 +190,8 @@ def verify(godot, profiles):
 
     relationship = profiles / "relationship"
     relationship_flags = (*combined_m3, "--dtm-relationship", "--dtm-annoyance-meter")
+    for mode in ("continuity", "continuity-wide-fallback"):
+        run(godot, profiles / mode, mode, *relationship_flags, script="pose_continuity")
     run(godot, relationship, "visit", *relationship_flags, script="relationship")
     relationship_save, = relationship.rglob("save.json")
     previous = json.loads(relationship_save.read_text(encoding="utf-8"))

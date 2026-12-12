@@ -9,7 +9,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "side_eye.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -17,7 +25,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "squish.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -25,7 +41,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "irritated.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -33,7 +57,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "dont.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -41,7 +73,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "seriously.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -49,7 +89,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "slide.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -57,7 +105,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "jump.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -65,7 +121,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "shake.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -73,7 +137,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "flatten.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -81,7 +153,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "turn.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -89,7 +169,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "stop.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -97,7 +185,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "sign.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -105,7 +201,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "box.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -113,7 +217,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "run.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -121,7 +233,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "wake.contact": {
       "stream": "res://audio/candidate_sfx/user/tap_success.wav",
@@ -129,7 +249,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "irritated.voice": {
       "stream": "res://audio/voice/puppy_chihuahua_whine.wav",
@@ -226,7 +354,14 @@
       "marker": "end",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/foley/land-carpet/land-carpet-1.ogg",
+        "res://audio/licensed/foley/land-carpet/land-carpet-2.ogg",
+        "res://audio/licensed/foley/land-carpet/land-carpet-3.ogg",
+        "res://audio/licensed/foley/land-carpet/land-carpet-4.ogg",
+        "res://audio/licensed/foley/land-carpet/land-carpet-5.ogg"
+      ]
     },
     "flatten.compress": {
       "stream": "res://audio/candidate_sfx/character/squish.wav",
@@ -374,7 +509,15 @@
       "marker": "contact",
       "enabled": true,
       "volume_db": -16,
-      "max_seconds": 0.3
+      "max_seconds": 0.3,
+      "takes": [
+        "res://audio/licensed/ui/click-bubble/click-bubble-1.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-2.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-3.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-4.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-5.ogg",
+        "res://audio/licensed/ui/click-bubble/click-bubble-6.ogg"
+      ]
     },
     "puffer_huff.action": {
       "stream": "res://audio/animation_cues/01-air-valve.wav",

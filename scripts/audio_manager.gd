@@ -11,6 +11,9 @@ var players: Dictionary = {}
 var fade_players: Dictionary = {}
 var fades: Dictionary = {}
 var streams: Dictionary = {}
+## Optional licensed variations per cue (plans/audio-pass.md); absent files are skipped.
+var takes: Dictionary = {}
+var last_take: Dictionary = {}
 var slots: Dictionary = {}
 var fired: Dictionary = {}
 var active_reaction := ""
@@ -58,6 +61,12 @@ func _ready() -> void:
 			push_error("Invalid audio cue: " + id)
 			cue.enabled = false
 			continue
+		for take_path in cue.get("takes", []):
+			if str(take_path).begins_with("res://audio/licensed/") and ResourceLoader.exists(take_path):
+				var take = load(take_path)
+				if take is AudioStream:
+					if not takes.has(id): takes[id] = []
+					takes[id].append(take)
 		if not streams.has(path):
 			# Release packs omit dormant streams. Present candidates still load in development.
 			if not cue.enabled and not ResourceLoader.exists(path):
@@ -246,7 +255,7 @@ func play_event(id: String, attenuation_db: float = 0.0) -> bool:
 	var role: String = cue.role
 	if role == "contact" and id != "user.game_start" and time - last_contact < 0.1 - 0.000001: return false
 	if role == "voice" and time - last_voice < 0.3 - 0.000001: return false
-	var stream = streams.get(str(cue.stream))
+	var stream = _pick_take(id) if takes.has(id) else streams.get(str(cue.stream))
 	if stream == null: return false
 	stop_role(role)
 	var player: AudioStreamPlayer = players[role]
@@ -265,3 +274,12 @@ func play_event(id: String, attenuation_db: float = 0.0) -> bool:
 		if trace.size() > 512: trace.pop_front()
 	event_played.emit(id)
 	return true
+
+## A random licensed take, never the same one twice in a row.
+func _pick_take(id: String) -> AudioStream:
+	var choices: Array = takes[id]
+	var index := audio_rng.randi_range(0, choices.size() - 1)
+	if choices.size() > 1 and index == last_take.get(id, -1):
+		index = (index + 1 + audio_rng.randi_range(0, choices.size() - 2)) % choices.size()
+	last_take[id] = index
+	return choices[index]

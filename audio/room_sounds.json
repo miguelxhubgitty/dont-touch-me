@@ -1,0 +1,519 @@
+{
+ "description": "Room soundscape bank (plans/audio-pass.md). Purchased takes live in the gitignored audio/licensed/ folder; a missing take is skipped and an event with no takes stays silent.",
+ "events": {
+  "walk.step": {
+   "takes": [
+    "res://audio/licensed/foley/step-carpet/step-carpet-1.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-2.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-3.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-4.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-5.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-6.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-7.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-8.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-9.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -27,
+   "pitch": 0.06,
+   "cooldown": 0.18,
+   "covers": "each walking hop lands"
+  },
+  "zoom.step": {
+   "takes": [
+    "res://audio/licensed/foley/step-carpet/step-carpet-1.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-2.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-3.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-4.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-5.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-6.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-7.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-8.ogg",
+    "res://audio/licensed/foley/step-carpet/step-carpet-9.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -30,
+   "pitch": 0.09,
+   "cooldown": 0.09,
+   "covers": "quick padding during a zoomies dash"
+  },
+  "zoom.wind_up": {
+   "takes": [
+    "res://audio/licensed/foley/dash-whoosh/dash-whoosh-1.ogg",
+    "res://audio/licensed/foley/dash-whoosh/dash-whoosh-2.ogg",
+    "res://audio/licensed/foley/dash-whoosh/dash-whoosh-3.ogg",
+    "res://audio/licensed/foley/dash-whoosh/dash-whoosh-4.ogg",
+    "res://audio/licensed/foley/dash-whoosh/dash-whoosh-5.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -27,
+   "pitch": 0.05,
+   "cooldown": 0.9,
+   "covers": "zoomies wind-up"
+  },
+  "zoom.land": {
+   "takes": [
+    "res://audio/licensed/foley/land-carpet/land-carpet-1.ogg",
+    "res://audio/licensed/foley/land-carpet/land-carpet-2.ogg",
+    "res://audio/licensed/foley/land-carpet/land-carpet-3.ogg",
+    "res://audio/licensed/foley/land-carpet/land-carpet-4.ogg",
+    "res://audio/licensed/foley/land-carpet/land-carpet-5.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -18,
+   "pitch": 0.04,
+   "cooldown": 0.45,
+   "covers": "zoomies landing (takes are imported 8 dB down)"
+  },
+  "bed.enter": {
+   "takes": [
+    "res://audio/licensed/foley/land-carpet/land-carpet-1.ogg",
+    "res://audio/licensed/foley/land-carpet/land-carpet-2.ogg",
+    "res://audio/licensed/foley/land-carpet/land-carpet-3.ogg",
+    "res://audio/licensed/foley/land-carpet/land-carpet-4.ogg",
+    "res://audio/licensed/foley/land-carpet/land-carpet-5.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -21,
+   "pitch": 0.04,
+   "cooldown": 0.9,
+   "covers": "settling into a bed"
+  },
+  "pet.stroke": {
+   "takes": [
+    "res://audio/licensed/ui/hover-bubble/hover-bubble-1.ogg",
+    "res://audio/licensed/ui/hover-bubble/hover-bubble-2.ogg",
+    "res://audio/licensed/ui/hover-bubble/hover-bubble-3.ogg",
+    "res://audio/licensed/ui/hover-bubble/hover-bubble-4.ogg",
+    "res://audio/licensed/ui/hover-bubble/hover-bubble-5.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -30,
+   "pitch": 0.06,
+   "cooldown": 0.27,
+   "covers": "each stroke while petting"
+  },
+  "pet.happy": {
+   "takes": [
+    "res://audio/licensed/ui/heart/heart-1.ogg",
+    "res://audio/licensed/ui/heart/heart-2.ogg",
+    "res://audio/licensed/ui/heart/heart-3.ogg",
+    "res://audio/licensed/ui/heart/heart-4.ogg",
+    "res://audio/licensed/ui/heart/heart-5.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -27,
+   "pitch": 0.03,
+   "cooldown": 1.8,
+   "covers": "a petting moment ends well"
+  },
+  "pet.refuse": {
+   "takes": [
+    "res://audio/licensed/foley/whoosh-soft/whoosh-soft-1.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -30,
+   "pitch": 0.05,
+   "cooldown": 0.9,
+   "covers": "the blob turns away from a rub"
+  },
+  "wake.stir": {
+   "takes": [
+    "res://audio/licensed/foley/whoosh-soft/whoosh-soft-1.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -33,
+   "pitch": 0.05,
+   "cooldown": 1.8,
+   "covers": "waking on its own"
+  },
+  "read.lift": {
+   "takes": [
+    "res://audio/licensed/ui/item-pick/item-pick-1.ogg",
+    "res://audio/licensed/ui/item-pick/item-pick-2.ogg",
+    "res://audio/licensed/ui/item-pick/item-pick-3.ogg",
+    "res://audio/licensed/ui/item-pick/item-pick-4.ogg",
+    "res://audio/licensed/ui/item-pick/item-pick-5.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -30,
+   "pitch": 0.04,
+   "cooldown": 0.45,
+   "covers": "picking up the book"
+  },
+  "read.page": {
+   "takes": [
+    "res://audio/licensed/foley/spellbook-page/spellbook-page-1.ogg",
+    "res://audio/licensed/foley/spellbook-page/spellbook-page-2.ogg",
+    "res://audio/licensed/foley/spellbook-page/spellbook-page-3.ogg",
+    "res://audio/licensed/foley/spellbook-page/spellbook-page-4.ogg",
+    "res://audio/licensed/foley/spellbook-page/spellbook-page-5.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -27,
+   "pitch": 0.05,
+   "cooldown": 0.36,
+   "covers": "page turns"
+  },
+  "read.close": {
+   "takes": [
+    "res://audio/licensed/foley/book-close/book-close-1.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -27,
+   "pitch": 0.04,
+   "cooldown": 0.45,
+   "covers": "putting the book back"
+  },
+  "tea.cup": {
+   "takes": [
+    "res://audio/licensed/foley/cup-place/cup-place-1.ogg",
+    "res://audio/licensed/foley/cup-place/cup-place-2.ogg",
+    "res://audio/licensed/foley/cup-place/cup-place-3.ogg",
+    "res://audio/licensed/foley/cup-place/cup-place-4.ogg",
+    "res://audio/licensed/foley/cup-place/cup-place-5.ogg",
+    "res://audio/licensed/foley/cup-place/cup-place-6.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -27,
+   "pitch": 0.04,
+   "cooldown": 0.36,
+   "covers": "lifting and setting down the cup"
+  },
+  "tea.blow": {
+   "takes": [
+    "res://audio/licensed/foley/whoosh-soft/whoosh-soft-1.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -33,
+   "pitch": 0.06,
+   "cooldown": 0.27,
+   "covers": "blowing on the tea"
+  },
+  "tea.sip": {
+   "takes": [
+    "res://audio/licensed/foley/drink/drink-1.ogg",
+    "res://audio/licensed/foley/drink/drink-2.ogg",
+    "res://audio/licensed/foley/drink/drink-3.ogg",
+    "res://audio/licensed/foley/drink/drink-4.ogg",
+    "res://audio/licensed/foley/drink/drink-5.ogg",
+    "res://audio/licensed/foley/drink/drink-6.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -30,
+   "pitch": 0.04,
+   "cooldown": 0.45,
+   "covers": "sips"
+  },
+  "snack.bite": {
+   "takes": [
+    "res://audio/licensed/foley/treat-crunch/treat-crunch-1.ogg",
+    "res://audio/licensed/foley/treat-crunch/treat-crunch-2.ogg",
+    "res://audio/licensed/foley/treat-crunch/treat-crunch-3.ogg",
+    "res://audio/licensed/foley/treat-crunch/treat-crunch-4.ogg",
+    "res://audio/licensed/foley/treat-crunch/treat-crunch-5.ogg",
+    "res://audio/licensed/foley/treat-crunch/treat-crunch-6.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -24,
+   "pitch": 0.05,
+   "cooldown": 0.27,
+   "covers": "bites"
+  },
+  "snack.chew": {
+   "takes": [
+    "res://audio/licensed/foley/eat/eat-1.ogg",
+    "res://audio/licensed/foley/eat/eat-2.ogg",
+    "res://audio/licensed/foley/eat/eat-3.ogg",
+    "res://audio/licensed/foley/eat/eat-4.ogg",
+    "res://audio/licensed/foley/eat/eat-5.ogg",
+    "res://audio/licensed/foley/eat/eat-6.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -30,
+   "pitch": 0.05,
+   "cooldown": 0.45,
+   "covers": "chewing"
+  },
+  "knit.lift": {
+   "takes": [
+    "res://audio/licensed/ui/item-pick/item-pick-1.ogg",
+    "res://audio/licensed/ui/item-pick/item-pick-2.ogg",
+    "res://audio/licensed/ui/item-pick/item-pick-3.ogg",
+    "res://audio/licensed/ui/item-pick/item-pick-4.ogg",
+    "res://audio/licensed/ui/item-pick/item-pick-5.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -30,
+   "pitch": 0.04,
+   "cooldown": 0.45,
+   "covers": "picking up the knitting"
+  },
+  "knit.stitch": {
+   "takes": [
+    "res://audio/licensed/ui/click-wood/click-wood-1.ogg",
+    "res://audio/licensed/ui/click-wood/click-wood-2.ogg",
+    "res://audio/licensed/ui/click-wood/click-wood-3.ogg",
+    "res://audio/licensed/ui/click-wood/click-wood-4.ogg",
+    "res://audio/licensed/ui/click-wood/click-wood-5.ogg",
+    "res://audio/licensed/ui/click-wood/click-wood-6.ogg",
+    "res://audio/licensed/ui/click-wood/click-wood-7.ogg",
+    "res://audio/licensed/ui/click-wood/click-wood-8.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -36,
+   "pitch": 0.08,
+   "cooldown": 0.36,
+   "covers": "needle clicks"
+  },
+  "knit.roll": {
+   "takes": [
+    "res://audio/licensed/foley/ribbon-slide/ribbon-slide-1.ogg",
+    "res://audio/licensed/foley/ribbon-slide/ribbon-slide-2.ogg",
+    "res://audio/licensed/foley/ribbon-slide/ribbon-slide-3.ogg",
+    "res://audio/licensed/foley/ribbon-slide/ribbon-slide-4.ogg",
+    "res://audio/licensed/foley/ribbon-slide/ribbon-slide-5.ogg",
+    "res://audio/licensed/foley/ribbon-slide/ribbon-slide-6.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -30,
+   "pitch": 0.05,
+   "cooldown": 0.9,
+   "covers": "the yarn ball rolls"
+  },
+  "knit.done": {
+   "takes": [
+    "res://audio/licensed/ui/item-drop/item-drop-1.ogg",
+    "res://audio/licensed/ui/item-drop/item-drop-2.ogg",
+    "res://audio/licensed/ui/item-drop/item-drop-3.ogg",
+    "res://audio/licensed/ui/item-drop/item-drop-4.ogg",
+    "res://audio/licensed/ui/item-drop/item-drop-5.ogg"
+   ],
+   "bus": "CharacterSFX",
+   "volume_db": -33,
+   "pitch": 0.04,
+   "cooldown": 0.45,
+   "covers": "putting the knitting down"
+  },
+  "ui.click": {
+   "takes": [
+    "res://audio/licensed/ui/click-soft/click-soft-1.ogg",
+    "res://audio/licensed/ui/click-soft/click-soft-2.ogg",
+    "res://audio/licensed/ui/click-soft/click-soft-3.ogg",
+    "res://audio/licensed/ui/click-soft/click-soft-4.ogg",
+    "res://audio/licensed/ui/click-soft/click-soft-5.ogg",
+    "res://audio/licensed/ui/click-soft/click-soft-6.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -24,
+   "pitch": 0.03,
+   "cooldown": 0.054,
+   "covers": "buttons and selections"
+  },
+  "ui.toggle_on": {
+   "takes": [
+    "res://audio/licensed/ui/toggle-on/toggle-on-1.ogg",
+    "res://audio/licensed/ui/toggle-on/toggle-on-2.ogg",
+    "res://audio/licensed/ui/toggle-on/toggle-on-3.ogg",
+    "res://audio/licensed/ui/toggle-on/toggle-on-4.ogg",
+    "res://audio/licensed/ui/toggle-on/toggle-on-5.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -24,
+   "pitch": 0.02,
+   "cooldown": 0.054,
+   "covers": "toggle buttons switched on"
+  },
+  "ui.toggle_off": {
+   "takes": [
+    "res://audio/licensed/ui/toggle-off/toggle-off-1.ogg",
+    "res://audio/licensed/ui/toggle-off/toggle-off-2.ogg",
+    "res://audio/licensed/ui/toggle-off/toggle-off-3.ogg",
+    "res://audio/licensed/ui/toggle-off/toggle-off-4.ogg",
+    "res://audio/licensed/ui/toggle-off/toggle-off-5.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -24,
+   "pitch": 0.02,
+   "cooldown": 0.054,
+   "covers": "toggle buttons switched off"
+  },
+  "ui.slider": {
+   "takes": [
+    "res://audio/licensed/ui/slider-tick/slider-tick-1.ogg",
+    "res://audio/licensed/ui/slider-tick/slider-tick-2.ogg",
+    "res://audio/licensed/ui/slider-tick/slider-tick-3.ogg",
+    "res://audio/licensed/ui/slider-tick/slider-tick-4.ogg",
+    "res://audio/licensed/ui/slider-tick/slider-tick-5.ogg",
+    "res://audio/licensed/ui/slider-tick/slider-tick-6.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -30,
+   "pitch": 0.03,
+   "cooldown": 0.072,
+   "covers": "volume sliders while dragging"
+  },
+  "ui.menu_open": {
+   "takes": [
+    "res://audio/licensed/ui/menu-open/menu-open-1.ogg",
+    "res://audio/licensed/ui/menu-open/menu-open-2.ogg",
+    "res://audio/licensed/ui/menu-open/menu-open-3.ogg",
+    "res://audio/licensed/ui/menu-open/menu-open-4.ogg",
+    "res://audio/licensed/ui/menu-open/menu-open-5.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -27,
+   "pitch": 0.02,
+   "cooldown": 0.18,
+   "covers": "menu panel opens"
+  },
+  "ui.menu_close": {
+   "takes": [
+    "res://audio/licensed/ui/menu-close/menu-close-1.ogg",
+    "res://audio/licensed/ui/menu-close/menu-close-2.ogg",
+    "res://audio/licensed/ui/menu-close/menu-close-3.ogg",
+    "res://audio/licensed/ui/menu-close/menu-close-4.ogg",
+    "res://audio/licensed/ui/menu-close/menu-close-5.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -27,
+   "pitch": 0.02,
+   "cooldown": 0.18,
+   "covers": "menu panel closes"
+  },
+  "ui.book": {
+   "takes": [
+    "res://audio/licensed/ui/page-turn/page-turn-1.ogg",
+    "res://audio/licensed/ui/page-turn/page-turn-2.ogg",
+    "res://audio/licensed/ui/page-turn/page-turn-3.ogg",
+    "res://audio/licensed/ui/page-turn/page-turn-4.ogg",
+    "res://audio/licensed/ui/page-turn/page-turn-5.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -27,
+   "pitch": 0.03,
+   "cooldown": 0.18,
+   "covers": "handbook opens"
+  },
+  "ui.notice": {
+   "takes": [
+    "res://audio/licensed/ui/notify-chime/notify-chime-1.ogg",
+    "res://audio/licensed/ui/notify-chime/notify-chime-2.ogg",
+    "res://audio/licensed/ui/notify-chime/notify-chime-3.ogg",
+    "res://audio/licensed/ui/notify-chime/notify-chime-4.ogg",
+    "res://audio/licensed/ui/notify-chime/notify-chime-5.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -27,
+   "pitch": 0.02,
+   "cooldown": 0.9,
+   "covers": "a notice appears"
+  },
+  "wardrobe.equip": {
+   "takes": [
+    "res://audio/licensed/ui/equip/equip-1.ogg",
+    "res://audio/licensed/ui/equip/equip-2.ogg",
+    "res://audio/licensed/ui/equip/equip-3.ogg",
+    "res://audio/licensed/ui/equip/equip-4.ogg",
+    "res://audio/licensed/ui/equip/equip-5.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -24,
+   "pitch": 0.02,
+   "cooldown": 0.18,
+   "covers": "putting an item on"
+  },
+  "wardrobe.unequip": {
+   "takes": [
+    "res://audio/licensed/ui/unequip/unequip-1.ogg",
+    "res://audio/licensed/ui/unequip/unequip-2.ogg",
+    "res://audio/licensed/ui/unequip/unequip-3.ogg",
+    "res://audio/licensed/ui/unequip/unequip-4.ogg",
+    "res://audio/licensed/ui/unequip/unequip-5.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -24,
+   "pitch": 0.02,
+   "cooldown": 0.18,
+   "covers": "taking an item off"
+  },
+  "furniture.place": {
+   "takes": [
+    "res://audio/licensed/ui/item-drop/item-drop-1.ogg",
+    "res://audio/licensed/ui/item-drop/item-drop-2.ogg",
+    "res://audio/licensed/ui/item-drop/item-drop-3.ogg",
+    "res://audio/licensed/ui/item-drop/item-drop-4.ogg",
+    "res://audio/licensed/ui/item-drop/item-drop-5.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -24,
+   "pitch": 0.03,
+   "cooldown": 0.18,
+   "covers": "furniture placed or moved"
+  },
+  "discovery.found": {
+   "takes": [
+    "res://audio/licensed/jingles/secret-found-warm-1.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -24,
+   "pitch": 0.0,
+   "cooldown": 1.8,
+   "covers": "a new discovery is recorded"
+  },
+  "reward.reveal": {
+   "takes": [
+    "res://audio/licensed/jingles/item-get-warm-1.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -24,
+   "pitch": 0.0,
+   "cooldown": 1.8,
+   "covers": "earned item reveal"
+  },
+  "achievement": {
+   "takes": [
+    "res://audio/licensed/jingles/achievement-warm-1.ogg"
+   ],
+   "bus": "UserSFX",
+   "volume_db": -24,
+   "pitch": 0.0,
+   "cooldown": 1.8,
+   "covers": "Humming unlocks Activities"
+  }
+ },
+ "ambience": {
+  "takes": [
+   "res://audio/licensed/ambience/fireplace-room-1.ogg",
+   "res://audio/licensed/ambience/fireplace-room-2.ogg",
+   "res://audio/licensed/ambience/fireplace-room-3.ogg",
+   "res://audio/licensed/ambience/fireplace-room-4.ogg",
+   "res://audio/licensed/ambience/fireplace-room-5.ogg"
+  ],
+  "bus": "Environment",
+  "volume_db": -27,
+  "sleep_db": -4.5,
+  "start_after": 1.8,
+  "fade": 3.6
+ },
+ "music": {
+  "takes": [
+   "res://audio/licensed/music/bedroom-desk-calm.ogg",
+   "res://audio/licensed/music/cat-nap-calm.ogg",
+   "res://audio/licensed/music/window-seat-calm.ogg",
+   "res://audio/licensed/music/sunday-morning-calm.ogg",
+   "res://audio/licensed/music/rainy-window-calm.ogg",
+   "res://audio/licensed/music/tea-garden-calm.ogg"
+  ],
+  "bus": "Music",
+  "volume_db": -30,
+  "sleep_db": -9,
+  "start_after": 9,
+  "gap": [
+   36,
+   72
+  ],
+  "fade_in": 3.6,
+  "fade_out": 1.8
+ }
+}

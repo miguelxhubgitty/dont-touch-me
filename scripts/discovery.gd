@@ -1,6 +1,7 @@
 extends Node
 ## Observes normal room behavior and owns the handbook's saved receipts.
 
+const AssetCatalog := preload("res://scripts/customization/asset_catalog.gd")
 const SECTION := "discoveries"
 const VERSION := 1
 const HUMMING := "humming"
@@ -41,6 +42,14 @@ var store: Node
 var customization: Node
 var receipts: Dictionary
 var new_notes: Dictionary = {}
+var reveal
+var pending: Array[String] = []
+var returning_results := false
+var toast_entry := ""
+var read_note: Button
+var thumbnail: TextureRect
+var read_times := {}
+var unread_dot: Label
 var _read_new_notes := false
 var hum_requested := false
 var watching_hum := false
@@ -87,6 +96,18 @@ func enable_m3() -> void:
 	m3 = preload("res://scripts/onboarding.gd").new()
 	add_child(m3)
 	m3.setup(self)
+	if customization.player_session:
+		reveal = preload("res://scripts/reward_reveal.gd").new()
+		reveal.setup(self)
+		for id in visible_notes:
+			if receipts.get(id, {}).get("pending") in ["major", "note"]:
+				new_notes[id] = true
+				pending.append(id)
+		returning_results = not pending.is_empty()
+		_refresh_book()
+
+func celebrating() -> bool:
+	return reveal != null and reveal.visible
 
 func store_open() -> bool:
 	return m3 != null and m3.store_card.visible
@@ -112,6 +133,8 @@ func _build_book() -> void:
 	for id in visible_notes:
 		entries[id] = _label(book_page, "")
 		actions[id] = _button(book_page, "", _choose.bind(id))
+		if id in ACTIVITY_NOTES:
+			actions[id].hide()
 	reading = _label(book_page, "Reading the blob\nIf it pulls away or looks bothered, pause and let it settle.")
 	handbook = settings.add_menu("Handbook", book, func(): return true)
 	settings.get_parent().menu_header(book, "Handbook")
@@ -142,7 +165,23 @@ func _build_notices() -> void:
 	hud.add_child(prompt)
 	intro_pending = receipts.is_empty()
 	prompt.visible = intro_pending
-	message = _label(toast, "")
+	if customization.player_session:
+		var strip := HBoxContainer.new()
+		toast.add_child(strip)
+		thumbnail = hud.RoomTheme.illustration(hud.RoomTheme.ICONS["Handbook"], 54)
+		strip.add_child(thumbnail)
+		thumbnail.hide()
+		message = _label(strip, "")
+		read_note = _button(strip, "Read", _read_toast)
+		read_note.hide()
+		unread_dot = hud.RoomTheme.heading("●", 21)
+		unread_dot.add_theme_color_override("font_color", Color("a34d2c"))
+		unread_dot.position = Vector2(73, -8)
+		unread_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		handbook.add_child(unread_dot)
+		unread_dot.hide()
+	else:
+		message = _label(toast, "")
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -182,6 +221,8 @@ func position_notices(safe: Rect2) -> void:
 		panel.position = Vector2(safe.get_center().x - panel.size.x * 0.5, safe.position.y + 18.0)
 	if m3 != null:
 		m3.place_cards(safe)
+	if reveal != null:
+		reveal.size = get_viewport().get_visible_rect().size
 
 func _refresh_book() -> void:
 	for id in visible_notes:
@@ -196,9 +237,13 @@ func _refresh_book() -> void:
 	actions[SPACE].text = "Watch quietly"
 	actions[SPACE].visible = not receipts.has(SPACE)
 	reading.visible = receipts.has(SPACE)
+	if unread_dot != null:
+		unread_dot.visible = not new_notes.is_empty()
 	handbook.tooltip_text = "" if new_notes.is_empty() else "New discoveries"
 	if actor.companion != null:
 		actor.companion.refresh_book()
+	if m3 != null and m3.expanded != null and book.is_visible_in_tree():
+		m3.expanded.refresh()
 	settings.get_parent().request_layout()
 
 func _book_changed() -> void:
@@ -209,7 +254,7 @@ func _book_changed() -> void:
 			m3.book_opened()
 		else:
 			(actions[HUMMING] as Button).grab_focus.call_deferred()
-	elif _read_new_notes and (m3 == null or m3.saw_discoveries):
+	elif reveal == null and _read_new_notes and (m3 == null or m3.saw_discoveries):
 		new_notes.clear()
 		_refresh_book()
 		if not panel_open() and m3 == null:
@@ -236,7 +281,7 @@ func _arrangement_changed() -> void:
 func sync_notices() -> void:
 	var shown: bool = not settings.get_parent().observing and not room_arranging() and not panel_open()
 	prompt.visible = shown and intro_pending
-	toast.visible = shown and notice_time > 0.0
+	toast.visible = shown and not celebrating() and notice_time > 0.0
 	if m3 != null and actor.spatial != null:
 		actor.spatial.show_help(not store_open() and not m3.hint.visible and not toast.visible \
 			and shown)
@@ -245,7 +290,7 @@ func guide_pending() -> bool:
 	return intro_pending or (m3 != null and m3.has_guide_prompt())
 
 func blocks_activity_offer() -> bool:
-	return guide_pending() \
+	return guide_pending() or celebrating() or (not pending.is_empty() and not settings.get_parent().observing) \
 		or (notice_time > 0.0 and discovery_messages.has(message.text)) \
 		or notices.any(func(caption): return discovery_messages.has(caption))
 
@@ -391,6 +436,9 @@ func record(id: String, related_sections: Dictionary = {}) -> bool:
 	var draft := receipts.duplicate(true)
 	var reward: String = REWARDS.get(id, "")
 	draft[id] = {} if reward.is_empty() else {"reward": reward}
+	if reveal != null:
+		var first := not visible_notes.any(func(key): return receipts.has(key))
+		draft[id]["pending"] = "major" if first or id == HUMMING or not reward.is_empty() else "note"
 	var sections := related_sections.duplicate()
 	sections[SECTION] = draft
 	var saved: bool
@@ -408,6 +456,10 @@ func record(id: String, related_sections: Dictionary = {}) -> bool:
 		customization.announce_reward()
 	new_notes[id] = true
 	_refresh_book()
+	if reveal != null:
+		pending.append(id)
+		m3.discovery_saved(id)
+		return true
 	var caption: String = NOTES[id][0] + ". " + NOTES[id][2]
 	discovery_messages[caption] = true
 	if actor.companion != null:
@@ -431,12 +483,103 @@ func _show_next_notice() -> void:
 		return
 	if actor.relationship != null and actor.relationship.holds_notices():
 		return # Shown once the approach, contact or refusal line has finished.
+	if celebrating():
+		return
+	toast_entry = ""
+	if read_note != null:
+		read_note.hide()
+		thumbnail.hide()
 	message.text = notices.pop_front()
 	notice_time = NOTICE_SECONDS
 	sync_notices()
 	settings.get_parent().request_layout()
 
+# A reminder is disposable. The discovery and any item have already been committed.
+func acknowledge(ids: Array) -> void:
+	var draft := receipts.duplicate(true)
+	for id in ids:
+		if new_notes.has(id):
+			draft[id].erase("pending")
+			new_notes.erase(id)
+			pending.erase(id)
+			read_times.erase(id)
+	if store.set_section(SECTION, draft):
+		receipts = draft
+	_refresh_book()
+
+func _read_visible(delta: float) -> void:
+	var seen := []
+	var viewport := book_scroll.get_global_rect()
+	for id in new_notes:
+		var entry: Label = entries[id]
+		if not entry.is_visible_in_tree() or not viewport.encloses(entry.get_global_rect()):
+			read_times.erase(id)
+			continue
+		read_times[id] = read_times.get(id, 0.0) + delta
+		if read_times[id] >= 0.54:
+			seen.append(id)
+	if not seen.is_empty():
+		acknowledge(seen)
+
+func _read_toast() -> void:
+	var id := toast_entry
+	notice_time = 0.0
+	sync_notices()
+	m3._open_book("Discoveries", id, handbook)
+
+func _present_result() -> void:
+	var hud = settings.get_parent()
+	if not _room_visible() or hud.observing or room_arranging() or notice_time > 0 or not notices.is_empty():
+		return
+	var relation = actor.relationship
+	if actor.reaction != actor.Reaction.NONE or actor.jump_returning or actor.companion.holds_idle() \
+		or actor.spatial.activities.active() or actor.spatial.activity.startled or actor.spatial.walking \
+		or relation.is_interacting() or relation.pointer != relation.NO_POINTER or settings.menu_touch_button != null \
+		or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_action_pressed("ui_accept"):
+		return
+	var id := pending[0]
+	for candidate in pending:
+		if REWARDS.has(candidate):
+			id = candidate
+			break
+		if receipts[candidate].get("pending") == "major":
+			id = candidate
+	var grouped := pending.size() > 1 or returning_results
+	pending.clear()
+	returning_results = false
+	if receipts[id].get("pending") == "major":
+		reveal.present(id, grouped)
+		m3._sync_hint()
+	else:
+		var caption: String = NOTES[id][0] + "  ·  New discovery\n" + NOTES[id][2]
+		if grouped:
+			caption = "New in your Handbook\n" + NOTES[id][0]
+		discovery_messages[caption] = true
+		_notice(caption)
+		toast_entry = id
+		if actor.room_sound != null:
+			actor.room_sound.queue_ui("discovery.found")
+		thumbnail.texture = m3.expanded.picture(id)
+		thumbnail.show()
+		read_note.show()
+		hud.request_layout()
+
 func _process(delta: float) -> void:
+	if reveal != null:
+		if not focused or celebrating():
+			return
+		if book.is_visible_in_tree() and not new_notes.is_empty():
+			_read_visible(delta)
+		else:
+			read_times.clear()
+		if not pending.is_empty():
+			_present_result()
+		if not toast_entry.is_empty() and notice_time > 0.0:
+			if not toast.visible or read_note.has_focus():
+				return
+			if not settings.get_parent().reduce_motion:
+				thumbnail.pivot_offset = thumbnail.size * 0.5
+				thumbnail.scale = Vector2.ONE * (1.0 + 0.18 * sin(PI * smoothstep(0, 0.45, NOTICE_SECONDS - notice_time)))
 	if notice_time <= 0.0 and not notices.is_empty():
 		_show_next_notice()
 	if notice_time > 0.0:

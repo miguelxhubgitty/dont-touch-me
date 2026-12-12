@@ -72,7 +72,18 @@ func apply_pose() -> void:
 		P.READ:
 			var turn := page_turn()
 			var line := fposmod(ctl.elapsed, LINE_TIME) / LINE_TIME
-			var scan := lerpf(-9.0, 9.0, smoothstep(0.0, 0.85, line))
+			# Carry the eyes back to the margin on the last beat or with the page itself.
+			var line_start: float = ctl.elapsed - line * LINE_TIME
+			var begin := 0.0
+			var turning_next := false
+			for at: float in PAGE_TURNS:
+				if is_equal_approx(line_start, at):
+					begin = PAGE_TURN_TIME / LINE_TIME
+				if is_equal_approx(line_start + LINE_TIME, at):
+					turning_next = true
+			var scan := lerpf(-9.0, 9.0, smoothstep(begin, 0.85, line))
+			if not turning_next:
+				scan = lerpf(scan, -9.0, smoothstep(0.85, 1.0, line))
 			if turn >= 0.0:
 				scan = lerpf(9.0, -9.0, smoothstep(0.0, 1.0, turn))
 				actor.body_position.y += 3.0 * sin(PI * turn)
