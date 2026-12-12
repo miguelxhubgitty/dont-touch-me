@@ -37,6 +37,8 @@ class Prop extends Node2D:
 var kind := Kind.NONE
 var phase := Phase.NONE
 var last_kind := Kind.NONE
+var interrupted := false
+var retry_after_wake := false
 var elapsed := 0.0
 var clock := 0.0
 ## Always runs (unlike clock), for effects that outlast an activity: crumbs fading, steam recovering.
@@ -83,6 +85,7 @@ func pause(seconds := -1.0) -> void:
 	next_at = clock + (rng.randf_range(PAUSE.x, PAUSE.y) if seconds < 0.0 else seconds)
 
 func restart_window() -> void:
+	retry_after_wake = interrupted
 	pause(FIRST_PAUSE)
 
 func reduce_motion() -> bool:
@@ -105,7 +108,7 @@ func _scheduled_soon() -> bool:
 	if partner.phase == partner.Phase.ROOM and partner.knows_hum() and soon >= partner.next_offer:
 		return true
 	var relation = actor.relationship
-	return relation != null and not relation.welcomed and relation.comfortable() and soon >= relation.welcome_at
+	return relation != null and not relation.hud.observing and not relation.welcomed and relation.comfortable() and soon >= relation.welcome_at
 
 func try_start(movement) -> bool:
 	if not ready_to_start(movement):
@@ -115,15 +118,19 @@ func try_start(movement) -> bool:
 	var targets := {}
 	for candidate: Kind in ORDER:
 		var each = routines[candidate]
-		if candidate == last_kind or (not allowed.is_empty() and candidate not in allowed) \
+		if (candidate == last_kind and not retry_after_wake) or (not allowed.is_empty() and candidate not in allowed) \
 				or (reduce_motion() and not each.allowed_with_reduced_motion()):
 			continue
 		var found: Dictionary = each.target(movement, ground)
 		if found.is_empty():
 			continue
 		targets[candidate] = found
+		if candidate == last_kind:
+			continue # Only retry a cancelled routine when nothing else is reachable.
 		for draw in range(each.weight()):
 			options.append(candidate)
+	if options.is_empty() and targets.has(last_kind):
+		options.append(last_kind)
 	if options.is_empty():
 		pause(RETRY)
 		return false
@@ -180,6 +187,8 @@ func finish(done: bool) -> void:
 	var each = routine()
 	completed = kind if done else Kind.NONE
 	last_kind = kind
+	interrupted = not done
+	retry_after_wake = false
 	kind = Kind.NONE
 	phase = Phase.NONE
 	elapsed = 0.0

@@ -112,6 +112,8 @@ func _build_book() -> void:
 	for id in visible_notes:
 		entries[id] = _label(book_page, "")
 		actions[id] = _button(book_page, "", _choose.bind(id))
+		if id in ACTIVITY_NOTES:
+			actions[id].hide()
 	reading = _label(book_page, "Reading the blob\nIf it pulls away or looks bothered, pause and let it settle.")
 	handbook = settings.add_menu("Handbook", book, func(): return true)
 	settings.get_parent().menu_header(book, "Handbook")

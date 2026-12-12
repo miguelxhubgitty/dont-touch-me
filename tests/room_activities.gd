@@ -90,6 +90,8 @@ func run() -> void:
 	choice_rules()
 	await zoomies_held_view()
 	handbook()
+	if player:
+		await retry_after_wake()
 	print("Room activities (%s): %d failure(s)" % [mode, failures])
 	await audio_cleanup.finish(self, 1 if failures else 0)
 
@@ -502,11 +504,39 @@ func choice_rules() -> void:
 	tick(1)
 	check(not acts.active(), "activities wait for the ordinary exploration to finish")
 
+func retry_after_wake() -> void:
+	await stage(MAT, "plate")
+	var hud = actor.get_node("SoundHUD")
+	hud.reduce_motion = true
+	ready_quiet(Kind.NONE)
+	actor.companion.next_offer = INF
+	actor.relationship.welcomed = false
+	actor.relationship.facts = {"approached": true, "gave_space": true}
+	actor.relationship.welcome_at = actor.companion.room_time
+	check(acts._scheduled_soon(), "a visible pending welcome reserves time")
+	hud.set_observation(true)
+	check(not acts._scheduled_soon(), "a hidden welcome cannot reserve the room")
+	actor.relationship.welcomed = true
+	check(acts.try_start(motion), "sole mat routine is reachable")
+	acts.interrupt()
+	acts.clock = acts.next_at
+	check(not acts.try_start(motion), "no immediate retry when the pause expires")
+	acts.restart_window()
+	check(not acts.try_start(motion), "wake retains the quiet interval")
+	acts.clock = acts.next_at
+	check(acts.try_start(motion), "interrupted sole activity is eligible after wake")
+	if acts.active():
+		acts.finish(true)
+		acts.restart_window()
+		acts.clock = acts.next_at
+		check(not acts.try_start(motion), "a completed routine cannot repeat after wake")
+
 func handbook() -> void:
 	if not player:
 		check(book.ACTIVITY_NOTES.all(func(id): return id not in book.visible_notes),
 			"developer playtests keep their earlier Handbook")
 		return
 	for id in book.ACTIVITY_NOTES:
+		check(not book.actions[id].visible, "passive note has no empty action: " + id)
 		check(id in book.visible_notes and book.entries[id].text.begins_with(book.NOTES[id][0])
 			and book.NOTES[id][2] in book.entries[id].text, "the Handbook shows " + id + " with its description")

@@ -12,6 +12,7 @@ var page: VBoxContainer
 var headings: Dictionary = {}
 var index: Dictionary = {}
 var groups: Dictionary = {}
+var cards: Dictionary = {}
 var preference: Label
 var memory: Label
 
@@ -54,6 +55,7 @@ func setup(observer, onboarding) -> void:
 		action.reparent(body, false)
 		_focusable(entry)
 		card.add_child(row)
+		cards[id] = card
 		notes.add_child(card)
 	for entry in original:
 		if entry.get_parent() == page:
@@ -95,8 +97,13 @@ func open_section(title: String, discovery_id := "") -> void:
 	var anchor: Control = headings[title] if discovery_id.is_empty() else discovery.entries[discovery_id]
 	anchor.grab_focus()
 	scroll.scroll_vertical = 0
-	scroll.ensure_control_visible.call_deferred(anchor)
 	discovery.settings.get_parent().request_layout()
+	# The first open lays out wrapped labels after the scroll viewport receives its width.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if anchor.is_visible_in_tree() and anchor.has_focus():
+		var target: Control = cards.get(discovery_id, anchor)
+		scroll.ensure_control_visible(target if target.size.y <= scroll.size.y else anchor)
 
 func refresh() -> void:
 	var companion: Node = discovery.actor.companion
