@@ -212,6 +212,8 @@ func refresh_book() -> void:
 	if mode_button == null:
 		return
 	journal.text = "Trade a tune\nTake turns with the blob. Either of you can stop."
+	if book.customization.player_session:
+		journal.text = "Trade a tune\nTake turns for three rounds. Play at least one note on your turn. Either of you can stop."
 	if not memory.last.is_empty():
 		journal.text += "\nLast duet: " + TUNES[memory.last.tune][0]
 	if book.m3 == null and preferred_tune() != "":
@@ -285,9 +287,12 @@ func accept() -> void:
 	elif phase == Phase.OFFER:
 		interrupt()
 
+func can_ask() -> bool:
+	return phase == Phase.ROOM and room_time >= next_ask and knows_hum() and not book.hum_requested and _free()
+
 func ask(id: String) -> void:
 	book.dismiss_book()
-	if phase != Phase.ROOM or room_time < next_ask or not knows_hum() or book.hum_requested or not _free():
+	if not can_ask():
 		book.show_notice(_retry_cue())
 		return
 	tune = id
@@ -432,6 +437,8 @@ func _finish() -> void:
 	if phase != Phase.ACKNOWLEDGE or round_index != 3:
 		return
 	interrupt()
+	if not heard_reply and book.customization.player_session:
+		book.show_notice("Try a note on your turn. Untimed lets you take your time.")
 	if not heard_reply or memory.last.get("id") == duet_id:
 		return
 	var draft := memory.duplicate(true)
@@ -472,6 +479,8 @@ func _refresh_panel() -> void:
 		Phase.LISTEN: caption.text = "Listen · " + title
 		Phase.HANDOFF, Phase.REPLY: caption.text = "Your turn"
 		Phase.ACKNOWLEDGE: caption.text = "♪" if reply.any(func(note): return note >= 0) else "Listen again" if round_index < 2 else "All done"
+	if book.customization.player_session and duet_active():
+		caption.text += "    ·    %d/3" % (round_index + 1)
 	notation.visible = duet_active()
 	for i in range(3):
 		var expected: int = TUNES[tune][1][i]

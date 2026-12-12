@@ -7,6 +7,8 @@ var partner: Node
 
 func tick(count: int) -> void:
 	for i in range(count):
+		if book.celebrating() and book.reveal.current in [book.SLEEPING, book.STRETCH]:
+			book.reveal.later.pressed.emit() # Incidental rewards during long cooldowns.
 		super.tick(1)
 		book._process(DT)
 
@@ -20,7 +22,7 @@ func run() -> void:
 	items = root.get_node("Customization")
 	view = SubViewport.new()
 	view.size = Vector2i(432, 768) if mode == "duet" else Vector2i(1280, 720)
-	if mode == "player-duet":
+	if mode in ["player-duet", "player-tune"]:
 		view.size = Vector2i(720, 1280)
 	view.handle_input_locally = true
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -42,12 +44,16 @@ func run() -> void:
 	else:
 		partner.rest.rng.seed = 9
 		match mode:
+			"player-tune": await first_tune()
+			"player-catchup": await catch_up()
 			"player-duet":
 				actor.spatial.wander_rng.seed = 18
 				await tap(book.m3.skip, true)
 				await visit()
 				await place_reward_table()
 			"player-memory":
+				if book.celebrating():
+					await dismiss_result(book.DUET) # recovered legacy reward
 				check(not book.store_open() and partner.preferred_tune() == "step-up"
 					and partner.memory.last.get("tune") == "step-up", "ordinary restart keeps the learned tune and shared memory")
 				check(items.count("side-table") == 1 and book.receipts.has(book.DUET), "one table and duet receipt restore")
@@ -71,12 +77,121 @@ func run() -> void:
 			"bed": await bed_rest()
 	await audio_cleanup.finish(self, 1 if failures else 0)
 
+func first_tune() -> void:
+	var guide = book.m3
+	var stage = book.reveal
+	await tap(guide.meet, true)
+	check("0 of 2" in guide.goal.text and "Side Table" in guide.instruction.text, "first goal explains the prize")
+	await capture_player("goal")
+	await tap(guide.watch, true)
+	check(wait_for(book.celebrating, 720), "visual hum opens the first result")
+	if not book.celebrating():
+		return
+	await layout()
+	check(stage.current == book.HUMMING and stage.use_now.text == "Choose a tune", "Humming links to Activities")
+	await reveal_frames("hum")
+	var before: float = actor.clock
+	var room_time: float = partner.room_time
+	poke()
+	press_key(KEY_G)
+	actor.advance(9.0)
+	check(actor.clock == before and partner.room_time == room_time and actor.successful_poke_streak == 0, "celebration holds room input and both clocks")
+	await tap(stage.use_now)
+	check(partner.activity_menu.is_visible_in_tree(), "shortcut opens the real tune choices")
+	await capture_player("choices")
+	await tap(partner.mode_button)
+	await tap(partner.activity_menu.get_child(2).get_child(1), true)
+	check(partner.untimed and partner.phase == Phase.LISTEN, "ordinary choice accepted")
+	await answer_untimed()
+	await layout()
+	check(book.celebrating() and stage.current == book.DUET and items.count("side-table") == 1, "duet celebration is tied to the saved reward")
+	if not book.celebrating():
+		return
+	await reveal_frames("table")
+	await tap(stage.use_now, true)
+	var room = actor.spatial.furniture
+	check(room.arranging and room.pending_item == "side-table", "Place now preselects the table")
+	await capture_player("arrange")
+	press_key(KEY_ESCAPE)
+	press_key(KEY_ESCAPE)
+	await layout()
+	check(not room.arranging and items.available_to_place("side-table") == 1, "cancelling leaves the table in inventory")
+	await tap(book.handbook, true)
+	await layout()
+	check("2 of 2" in guide.expanded.progress.text, "achievement survives cancelling placement")
+	await capture_player("progress")
+	press_key(KEY_ESCAPE)
+	await layout()
+	# Leave an earned item unseen and exit. The next process must show it once.
+	var hud = actor.get_node("SoundHUD")
+	hud.set_observation(true)
+	check(book.record(book.SLEEPING), "receive an item in observation")
+	await layout()
+	check(not book.celebrating() and book.receipts[book.SLEEPING].has("pending"), "observation defers results")
+	check(store.flush(), "pending discovery saved")
+
+func catch_up() -> void:
+	var stage = book.reveal
+	check(book.celebrating() and stage.current == book.SLEEPING and items.count("nightcap") == 1,
+		"new process catches up on an unseen item")
+	if not book.celebrating():
+		return
+	await reveal_frames("cap")
+	await tap(stage.use_now, true)
+	check(items.visible().get("head") == "wear-nightcap" and items.count("nightcap") == 1, "Wear now equips a single earned item")
+	check(not book.receipts[book.SLEEPING].has("pending"), "acknowledged item has no reminder")
+	book._process(4)
+	var hud = actor.get_node("SoundHUD")
+	if not OS.get_environment("DTM_TUNE_FRAMES").is_empty():
+		hud.reduce_motion = false
+	else:
+		hud.reduce_motion = true
+	check(book.record(book.STRETCH), "second reward committed")
+	await layout()
+	if hud.reduce_motion:
+		check(book.celebrating() and stage.elapsed == stage.END and not stage.chime.playing, "reduced motion and mute give immediate static result")
+	else:
+		await reveal_frames("scarf")
+	press_key(KEY_ESCAPE)
+	await layout()
+	check(not book.celebrating() and book.record(book.STRETCH) and items.count("soft-scarf") == 1, "escape preserves one accessory")
+	check(store.flush(), "user choice saved")
+
+func reveal_frames(prefix: String) -> void:
+	var result = book.reveal
+	var bounds := Rect2(Vector2.ZERO, Vector2(view.size))
+	var bottom := 0.0
+	for control in [result.badge, result.title, result.prize, result.detail, result.row]:
+		var rect: Rect2 = control.get_global_rect()
+		check(bounds.encloses(rect) and rect.position.y >= bottom, "reward text and actions fit in order: %s %s" % [prefix, rect])
+		bottom = rect.end.y
+	check(result.title.get_global_rect().end.y < view.size.y / 2.0 - 20 - result._radius(), "art clears the title")
+	var folder := OS.get_environment("DTM_TUNE_FRAMES")
+	if folder.is_empty():
+		return
+	var stage = book.reveal
+	stage.set_process(false)
+	check(stage.chime.stream.save_to_wav(folder.path_join("answer.wav")) == OK, "preview score")
+	for frame in range(46):
+		stage.elapsed = frame / 30.0
+		stage.queue_redraw()
+		await RenderingServer.frame_post_draw
+		check(view.get_texture().get_image().save_png(folder.path_join("%s-%02d.png" % [prefix, frame])) == OK, "preview frame")
+	if prefix == "scarf":
+		for frame in range(90):
+			stage.elapsed = 0.27 + frame * 0.002
+			stage.queue_redraw()
+			await RenderingServer.frame_post_draw
+	stage.set_process(true)
+
 func visit() -> void:
 	check(actor.audio_manager.muted and not partner.knows_hum(), "fresh muted room needs the Humming discovery")
 	check(not partner.activities.visible, "locked Activities has no dock control")
 	await tap(book.handbook)
 	await tap(book.actions["humming"])
 	check(wait_for(partner.knows_hum, 600), "full solo hum still earns T02")
+	if items.player_session:
+		await dismiss_result(book.HUMMING)
 	check(partner.activities.visible, "Humming unlocks the independent Activities menu")
 	check(wait_for(func(): return partner.phase == Phase.OFFER, 1600), "blob initiates the duet")
 	check(partner.room_time >= partner.timing.first_offer_at, "first offer waits at least eighteen seconds")
@@ -91,6 +206,7 @@ func visit() -> void:
 			and promoted.discoveries.data[book.DUET].reward == "side-table"
 			and promoted.customization.data.owned["side-table"] == 1,
 			"one real save promotion contains the first duet memory, note and table")
+		await dismiss_result(book.DUET)
 	var prior: Dictionary = partner.memory.duplicate(true)
 	partner._finish()
 	check(partner.memory == prior, "repeated finalize keeps the same record")
