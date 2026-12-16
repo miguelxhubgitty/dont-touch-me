@@ -1,5 +1,6 @@
 """Local release preparation; explicit owner-approved GitHub upload adapter. Standard library only."""
 from __future__ import annotations
+from contextlib import contextmanager
 import argparse
 import configparser
 import hashlib
@@ -238,6 +239,27 @@ def release_filters(text):
         prefix = '' if desktop and private_alpha() else 'native/*,'
         sections[i] = re.sub(r'^exclude_filter="(?:native/\*,)?', 'exclude_filter="' + prefix, section, flags=re.M)
     return ''.join(sections)
+
+
+@contextmanager
+def staging_presets():
+    """Keep the version tag reproducible without committing private export settings."""
+    if not private_alpha():
+        yield
+        return
+    path = ROOT / 'export_presets.cfg'
+    original = path.read_bytes()
+    effective = release_filters(path.read_text(encoding='utf-8')).encode('utf-8')
+    if original == effective:
+        yield
+        return
+    path.write_bytes(effective)
+    try:
+        yield
+    finally:
+        if path.read_bytes() != effective:
+            raise RuntimeError('Presets changed during export. Preserve changes and review before continuing.')
+        path.write_bytes(original)
 
 
 def check_player_pack(pack, key):
@@ -552,6 +574,10 @@ class Release:
         return result
 
     def validate(self):
+        with staging_presets():
+            self._validate()
+
+    def _validate(self):
         check_catalog()
         if load(ROOT / 'release/listing.json') != self.catalog['store_text']:
             raise RuntimeError('Generated listing is stale; run sync.')
@@ -596,6 +622,8 @@ class Release:
         paths = [p for p in git('ls-files').splitlines() if p in inputs or p.startswith(('assets/', 'scripts/', 'audio/', 'scenes/', 'release/licenses/'))]
         hashes = {p:sha(ROOT/p,True) for p in paths}
         if private_alpha():
+            effective = release_filters((ROOT / 'export_presets.cfg').read_text(encoding='utf-8'))
+            hashes['export_presets.cfg'] = hashlib.sha256(effective.encode('utf-8')).hexdigest()
             hashes.update(licensed_streams())
             mac_library = LOCK_DIR + '/' + DESKTOP_LIBS['macos']
             if (ROOT / mac_library).is_file():
@@ -653,6 +681,10 @@ class Release:
 
     def export(self, keys):
         clean_tree()
+        with staging_presets():
+            self._export(keys)
+
+    def _export(self, keys):
         if private_alpha() and set(keys) - {'windows', 'linux', 'macos', 'ios', 'android-aab', 'android-apk', 'web'}:
             raise RuntimeError('Private Alpha target not qualified for licensed distribution.')
         if any(key.startswith('android-') for key in keys):

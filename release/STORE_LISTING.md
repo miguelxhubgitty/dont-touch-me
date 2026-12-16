@@ -1,87 +1,45 @@
-# Don't Touch Me — store listing copy
+# Store listing — generated from release/catalog/game.json
 
-English (US), version 1.0.0. Copy fields below without the headings. Pricing, publisher identity, support email, target audience, and final ratings require owner confirmation. No store record has been created.
-
-## App name
+## name
 
 Don't Touch Me
 
-## Categories
+## google_play_short
 
-- Google Play: Game → Casual.
-- Apple: Games → Casual. Confirm available classifications in the current store console.
-- Avoid Kids Category or child-directed claims until the owner explicitly selects and checks that audience.
+Give a tiny blob some space, earn its trust and play your first duet.
 
-## Google Play short description
+## google_play_full
 
-A tiny blob. A big need for personal space. Tap at your own risk.
+The blob has one request. Please don't poke it.
 
-## Google Play full description
+Of course you can try. Watch its patience wear thin, give it a little space, then see what happens when you let it come to you. It might invite you to play a tune together.
 
-Meet a tiny black blob with two white eyes and one very reasonable request: don't touch it.
+Listen for a hum, follow the notes and discover what your companion enjoys. Check the Handbook for discoveries, try on the things you earn and rearrange the room. Come back later to see what the blob remembers.
 
-Naturally, you can tap it.
+Play offline, with no ads, accounts or in-app purchases.
 
-Watch it blink, squish, give you the side-eye, and question your manners. Keep poking and its patience wears thin. It might jump away, hold up a tiny NO sign, hide behind a cardboard box, or make a dramatic exit.
-
-Leave it alone and it gradually calms down. Wait a little longer and it falls asleep. Yes, you can wake it. No, it won't appreciate that.
-
-Discover 15 regular reactions and a special wake-up reaction, brought to life with simple shapes and expressive animation. There are no levels, scores, or tasks to complete. The comedy is in the character.
-
-Plays offline. No ads, accounts, or in-app purchases. Just a small blob with a shrinking supply of patience.
-
-## Apple subtitle
+## apple_subtitle
 
 A tiny comedy about boundaries
 
-## Apple promotional text
+## apple_promotional
 
-Meet a tiny blob with one reasonable request: don't touch it. Discover 16 expressive reactions, then leave it alone long enough to dream.
+A poke gets a reaction. A little patience might get you a duet. Meet the blob and see what it remembers next time.
 
-## Apple full description
+## apple_description
 
-A tiny blob would like a little personal space.
+The blob has one request. Please don't poke it.
 
-You have a finger. This may be a problem.
+Of course you can try. Watch its patience wear thin, give it a little space, then see what happens when you let it come to you. It might invite you to play a tune together.
 
-Tap to meet a small character with a surprisingly expressive objection to being poked. At first it blinks, squishes, and gives you the side-eye. Keep going and the complaints get firmer. The blob jumps away, produces a tiny NO sign, hides in a cardboard box, and sometimes runs off altogether.
+Listen for a hum, follow the notes and discover what your companion enjoys. Check the Handbook for discoveries, try on the things you earn and rearrange the room. Come back later to see what the blob remembers.
 
-Give it a break and it slowly relaxes. Leave it in peace and it drifts off to sleep. Wake it up to discover how it feels about that.
+Play offline, with no ads, accounts or in-app purchases.
 
-Don't Touch Me is a minimalist interactive comedy with 15 regular reactions and one special wake-up reaction. There are no levels to finish and no scores to chase. Just a character, a tap, and an increasingly strained relationship.
+## apple_keywords
 
-Plays offline, with no ads, accounts, or in-app purchases.
+blob,companion,casual,offline,character,duet,music,decorate,wardrobe,cozy
 
-## Apple keywords
+## release_notes
 
-blob,comedy,casual,minimalist,offline,interactive,character,funny,expressions
-
-## Version 1.0 release notes
-
-Meet the blob. Discover 15 expressive reactions, a special wake-up reaction, and a firm objection to being poked. Version 1.0 introduces the complete offline game.
-
-## Rating and audience guidance
-
-See CONTENT_RATING.md. Suggested answers are drafts, not assigned ratings. Confirm cartoon behavior, audience selection, content rights, countries, and pricing yourself. The game has no ads, in-app purchases, accounts, or user-generated content.
-
-## Support and policy fields
-
-- Support website: https://miguelxhubgitty.github.io/dont-touch-me/ (published and verified); issue tracker linked there.
-- Store support email: support@wandiel.com (owner-provided; confirm mailbox access before submission).
-- General business contact: hello@wandiel.com.
-- Privacy policy URL: https://miguelxhubgitty.github.io/dont-touch-me/privacy.html (published and verified). Source: PRIVACY_POLICY.md and ../docs/privacy.html.
-- Screenshots: assets/screenshots/google-play/ contains actual renderer captures. Apple-sized reference folders require Mac/iOS validation before store use.
-
-## Character-limit validation
-
-- name: 14 / 30 characters.
-- google_play_short: 65 / 80 characters.
-- google_play_full: 789 / 4000 characters.
-- apple_subtitle: 30 / 30 characters.
-- apple_promotional: 137 / 170 characters.
-- apple_description: 812 / 4000 characters.
-- apple_keywords: 77 / 100 characters.
-
-Canonical fields are in listing.json. Keywords are ASCII and also fit the 100-byte constraint.
-
-References: [Google Play metadata](https://support.google.com/googleplay/android-developer/answer/9859152), [Apple product page](https://developer.apple.com/app-store/product-page/).
+Play Our First Tune together and see what you earn. The blob moves more smoothly between activities, takes three distinct bites at snack time and has new sounds for everyday moments. Turn sound on in Settings to hear the fireplace and occasional music.

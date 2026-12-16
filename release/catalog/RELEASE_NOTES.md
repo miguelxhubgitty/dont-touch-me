@@ -1,5 +1,5 @@
-# Public Alpha v0.1.0-alpha
+# Public Alpha v0.1.2
 
-Public Alpha v0.1.0-alpha. Meet the blob: 15 regular reactions, a special wake-up reaction, tap/click interaction, relaxation and sleep. Free, offline native gameplay with no ads, accounts, purchases or currency integration. Alpha builds may contain issues; platform compatibility is limited to the recorded validation.
+Play Our First Tune together and see what you earn. The blob moves more smoothly between activities, takes three distinct bites at snack time and has new sounds for everyday moments. Turn sound on in Settings to hear the fireplace and occasional music.
 
-This is a prepared release, not a claim of publication or store approval.
+Prepared for review. Publication and store approval are pending.
