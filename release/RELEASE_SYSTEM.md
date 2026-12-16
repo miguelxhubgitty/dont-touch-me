@@ -6,6 +6,22 @@ The optional [GitHub Releases adapter](GITHUB_RELEASES.md) publishes existing di
 
 The core system prepares free Public Alpha artifacts locally; only the separately approved GitHub adapter publishes. It creates no account, payment or signing identity. Follow `../BRANCH_WORKFLOW.md` first: current gameplay from main, a fresh `release/v<version>` branch and the reviewed aesthetic patch. Never merge release presentation into main.
 
+## Desktop gameplay gate
+
+Keep the private native setting enabled from sync through packaging in the dedicated release checkout.
+Sync generates `native/profile_lock.gdextension` from the source adapter without changing its ignored
+directory. Include the generated descriptor and UID in the local release commit before validation.
+Never push private staging files. Non-desktop packs exclude the adapter. Use a separate ordinary
+checkout for Web verification.
+
+For Windows and Linux, export checks the player feature, extension registration and matching library.
+Keep the DLL or SO beside the executable. On a matching host, a 120-frame smoke run must report
+`DTM_PLAYER_READY` from a fresh isolated profile after the full room and introduction initialize.
+A cross-built Linux package still needs a Linux launch before distribution. To repeat this gate
+on Linux, extract the ZIP and use a fresh temporary XDG_DATA_HOME, XDG_CONFIG_HOME and XDG_CACHE_HOME
+with `./DontTouchMe.x86_64 --headless --quit-after 120 -- --verify-player`. Check the marker and
+reject script or engine errors. This diagnostic never unlocks features or grants inventory.
+
 ## Canonical editable information
 
 For the immutable runtime source and per-version build, submission and publication outcomes, use the [versioned release manifests](distribution/RELEASE_MANIFESTS.md).
@@ -23,14 +39,15 @@ override and pass it as `BROWSER_EXECUTABLE` or `--makeappx` for the command. Bu
 continue to resolve relative to the checkout and release catalog.
 
 ```powershell
+# Private native Alpha checkout with verified licensed imports (see audio/LICENSED_AUDIO.md).
+$env:DTM_PRIVATE_ALPHA = '1'
 python release/tools/release.py sync
 python release/tools/release.py doctor --godot <godot-executable>
 # After text/gameplay freeze: reuse cached phrases and capture the final artwork once.
 python release/tools/release.py finalize-assets --godot <godot-executable>
 python -m unittest discover -s tests -p test_distribution.py
 # Review and commit source, configuration and finalized shared assets before export.
-python release/tools/release.py prepare --godot <godot-executable>
-python release/tools/release.py web-test --godot <godot-executable>
+python release/tools/release.py prepare --targets windows linux android-aab --godot <godot-executable>
 python release/tools/release.py report
 python release/tools/release.py verify
 ```

@@ -3,10 +3,10 @@
 SaveStore loads this extension for Windows and Linux x86-64 source runs. The checked-in DLL and SO
 are built from `profile_lock.c`. Windows uses `LockFileEx` and Linux uses `flock`. Both hold
 the lock through an open OS handle. Keep the empty sidecar in place while the profile is in use.
-The adapter uses system libraries. The ignored resource directory keeps desktop code out of existing
-export presets. Godot 4.7.2 otherwise writes the extension manifest into unsupported export packs
-without the corresponding library. Before shipping desktop protection, include the adapter in the
-desktop export and verify startup with the installed package and contention across two copies.
+The adapter uses system libraries. The ignored resource directory prevents automatic registration on unsupported platforms.
+The [release workflow](../../release/RELEASE_SYSTEM.md#desktop-gameplay-gate) stages the descriptor
+separately for desktop builds. Keep the original descriptor and libraries here. Check installed
+startup and contention across two copies before shipping.
 
 To rebuild, use Godot 4.7.2 and Zig 0.15.2. From a scratch directory run
 `godot --headless --dump-gdextension-interface`, with isolated Godot settings if needed.
