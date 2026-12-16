@@ -82,7 +82,7 @@ static func uses_native_profile_lock() -> bool:
 
 static func web_profile_locked() -> bool:
 	return OS.has_feature("web") and OS.has_feature("dtm_alpha") \
-			and JavaScriptBridge.eval("window.dtmProfileLocked === true") == true
+			and JavaScriptBridge.eval("window.dtmProfileLocked === true ? 1 : 0", true) == 1
 
 func _acquire_profile() -> bool:
 	if OS.has_feature("web") and OS.has_feature("dtm_alpha"):

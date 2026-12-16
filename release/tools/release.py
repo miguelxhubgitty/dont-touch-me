@@ -376,7 +376,7 @@ def sync():
     c, _ = check_catalog()
     # Compatibility files are generated views, not additional editable sources.
     save(ROOT / 'release/listing.json', c['store_text'])
-    listing = '# Store listing — generated from release/catalog/game.json\n\n'
+    listing = '# Store listing â€” generated from release/catalog/game.json\n\n'
     listing += '\n\n'.join(f'## {k}\n\n{v}' for k, v in c['store_text'].items()) + '\n'
     (ROOT / 'release/STORE_LISTING.md').write_text(listing, encoding='utf-8')
     project = ROOT / 'project.godot'
@@ -572,7 +572,7 @@ class Release:
             old = self.receipts['artifacts'].get(key, {})
             if not availability[key]['export_possible']:
                 self.receipts['artifacts'][key] = {'status':'unavailable','missing':availability[key]['missing']}
-                print(key + ': unavailable — ' + '; '.join(availability[key]['missing']))
+                print(key + ': unavailable â€” ' + '; '.join(availability[key]['missing']))
                 continue
             folder = 'android' if key.startswith('android') else key
             raw = self.out / folder / ('raw-' + key)
@@ -606,7 +606,7 @@ class Release:
                 self.receipts['artifacts'][key].update(runtime_fingerprint=runtime, audio_pack=audio_audit)
             except (RuntimeError, subprocess.TimeoutExpired, OSError, zipfile.BadZipFile) as error:
                 self.receipts['artifacts'][key] = {'status':'failed','error':str(error),'formats':[]}
-                print(key + ': FAILED — see logs')
+                print(key + ': FAILED â€” see logs')
             self.write_manifest()
         self.write_manifest()
 
@@ -711,7 +711,7 @@ class Release:
                         info.compress_type=zipfile.ZIP_DEFLATED
                         z.writestr(info,file.read_bytes())
                 for file in self.catalog['licenses']: z.write(ROOT/file,'LICENSES/'+Path(file).name)
-                z.writestr('README.txt',f"Don't Touch Me — Public Alpha v{self.catalog['version']}\nFree: no payments, ads, accounts or in-app purchases.\nTap/click the blob. Leave it alone to relax and sleep.\nContact: {self.catalog['publisher']['email']}\n" + ('Serve this directory over HTTP(S); index.html is the entry point. WebGL2/Wasm required.\n' if key=='web' else 'Linux: run ./DontTouchMe.x86_64 (chmod +x if your extractor loses permissions).\n' if key=='linux' else 'macOS: sealed app signature required; default is ad-hoc, not Developer ID signed or notarized. Gatekeeper may report that Apple could not verify the app. Native gameplay testing is a separate gate.\n' if key=='macos' else 'Windows: unsigned executable; see release report for validation.\n'))
+                z.writestr('README.txt',f"Don't Touch Me â€” Public Alpha v{self.catalog['version']}\nFree: no payments, ads, accounts or in-app purchases.\nTap/click the blob. Leave it alone to relax and sleep.\nContact: {self.catalog['publisher']['email']}\n" + ('Serve this directory over HTTP(S); index.html is the entry point. WebGL2/Wasm required.\n' if key=='web' else 'Linux: run ./DontTouchMe.x86_64 (chmod +x if your extractor loses permissions).\n' if key=='linux' else 'macOS: sealed app signature required; default is ad-hoc, not Developer ID signed or notarized. Gatekeeper may report that Apple could not verify the app. Native gameplay testing is a separate gate.\n' if key=='macos' else 'Windows: unsigned executable; see release report for validation.\n'))
             with zipfile.ZipFile(dest) as z:
                 if z.testzip(): raise RuntimeError('Package CRC check failed')
                 if key=='web' and 'index.html' not in z.namelist(): raise RuntimeError('Web ZIP entry point is not at root')
@@ -728,6 +728,7 @@ class Release:
         record=self.receipts['artifacts'].get('web',{})
         if record.get('status')!='built': raise RuntimeError('Export Web first.')
         class Handler(http.server.SimpleHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
             def __init__(handler,*args,**kwargs):
                 super().__init__(*args,directory=str(self.out/'web/raw-web'),**kwargs)
             def log_message(handler,*args): pass
@@ -759,22 +760,22 @@ class Release:
         shutil.copytree(ROOT/'release/assets',self.out/'shared/release/assets',dirs_exist_ok=True)
         available={fmt:key for key,entry in self.receipts['artifacts'].items() if entry['status']=='built' and entry.get('package') for fmt in entry.get('formats',[])}
         for p in self.registry['platforms']:
-            body=f'# {p["name"]} — v{self.catalog["version"]}\n\nSubmission: {p["submission_url"]}\n\nPublication: {p["publication"]["status"]}; live URL: {p["publication"]["live_url"]}; last published: {p["publication"]["last_successfully_published_version"]}.\n\nShared canonical material: ../shared/release/catalog/game.json (all referenced descriptions, identity, assets, ratings, notices and notes).\n\n## Reusable local artifacts\n\n'
+            body=f'# {p["name"]} â€” v{self.catalog["version"]}\n\nSubmission: {p["submission_url"]}\n\nPublication: {p["publication"]["status"]}; live URL: {p["publication"]["live_url"]}; last published: {p["publication"]["last_successfully_published_version"]}.\n\nShared canonical material: ../shared/release/catalog/game.json (all referenced descriptions, identity, assets, ratings, notices and notes).\n\n## Reusable local artifacts\n\n'
             for fmt in p['accepted_formats']:
                 if fmt in available:
                     entry=self.receipts['artifacts'][available[fmt]]
                     key=available[fmt]
                     location=f'{key}/raw-{key}/' if fmt.endswith('-directory') else entry['package']
                     if fmt=='macos-app': location+=' (ZIP input; extract .app preserving permissions, then verify on Mac)'
-                    body+=f'- [ ] {fmt}: ../{location} — {entry["signing"]}; runtime: {entry["validation"]["runtime"]}\n'
+                    body+=f'- [ ] {fmt}: ../{location} â€” {entry["signing"]}; runtime: {entry["validation"]["runtime"]}\n'
                 else: body+=f'- [ ] {fmt}: MISSING / requires a platform adapter or authorized release signing.\n'
             body+='\n## Before any upload\n\n- [ ] Owner explicitly authorizes this destination; this tool never uploads.\n- [ ] Confirm free/no payments/no donations/no currency integration.\n'
             body+=''.join('- [ ] '+x+'\n' for x in p['prerequisites'])
             body+='\nOverrides: '+json.dumps(p['overrides'],ensure_ascii=False)+'\n\nRequirements source: '+p['requirements_source']+'\n'
             (self.out/'checklists'/f'{p["id"]}.md').write_text(body,encoding='utf-8')
-        report=f'# Public Alpha v{self.catalog["version"]} — local preparation\n\nNothing uploaded or published. Free, no payment/currency integration.\n\n| Format | Status | Signing/runtime | Package |\n|---|---|---|---|\n'
+        report=f'# Public Alpha v{self.catalog["version"]} â€” local preparation\n\nNothing uploaded or published. Free, no payment/currency integration.\n\n| Format | Status | Signing/runtime | Package |\n|---|---|---|---|\n'
         for key,entry in self.receipts['artifacts'].items():
-            report+=f'| {key} | {entry["status"]} | {entry.get("signing","")}; {entry.get("validation",{}).get("runtime", "; ".join(entry.get("missing",[])) or entry.get("error",""))} | {entry.get("package","—")} |\n'
+            report+=f'| {key} | {entry["status"]} | {entry.get("signing","")}; {entry.get("validation",{}).get("runtime", "; ".join(entry.get("missing",[])) or entry.get("error",""))} | {entry.get("package","â€”")} |\n'
             if entry['status']=='unavailable': save(self.out/key/'STATUS.json',entry)
         report+='\nSee manifest.json for source commits, validation and checksums; checklists/ for all planned destinations. Local artifact readiness does not certify account setup, platform compatibility or store approval.\n'
         (self.out/'REPORT.md').write_text(report,encoding='utf-8')

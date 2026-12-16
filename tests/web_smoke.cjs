@@ -69,14 +69,24 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
     const canvas = page.locator('#canvas');
     const first = await canvas.screenshot({ path: path.join(output, 'web-desktop.png') });
     assert(first.length > 5000, 'Game canvas must contain rendered graphics');
-    await canvas.click({ position: { x: 216, y: 398 } });
-    await page.waitForTimeout(350);
+    const alpha = process.env.DTM_PRIVATE_ALPHA === '1';
+    if (alpha) {
+      assert.equal(await page.evaluate(() => window.dtmProfileLocked), true);
+      const second = await context.newPage();
+      await second.goto(url);
+      await second.getByText(/open in another tab/).waitFor({timeout: 10000});
+      assert.equal(await second.evaluate(() => Boolean(window.dtmProfileLocked)), false);
+      await second.close();
+    }
+    // Skip the Blob Store on a fresh Alpha profile, or poke the classic room.
+    await canvas.click({ position: alpha ? {x: 271, y: 468} : {x: 216, y: 398} });
+    await page.waitForTimeout(1100);
     const after = await canvas.screenshot();
     assert(!first.equals(after), 'Rendered game responds/advances after input');
     // Audio: off by default, audible after Sound On, silent again when muted.
     // HUD Sound button: (619, 60) in the 720x1280 base layout, scaled to this viewport.
     const viewport = page.viewportSize();
-    const soundButton = { x: 619 * viewport.width / 720, y: 60 * viewport.height / 1280 };
+    const soundButton = alpha ? {x: 403, y: 29} : { x: 619 * viewport.width / 720, y: 60 * viewport.height / 1280 };
     const peakAfterPokes = async count => {
       await page.evaluate(() => { window.__smokePeak = 0; });
       for (let i = 0; i < count; i++) { await canvas.click({ position: { x: 216, y: 398 } }); await page.waitForTimeout(1200); }
@@ -99,6 +109,14 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * .52);
     await page.waitForTimeout(250);
     await canvas.screenshot({ path: path.join(output, 'web-mobile.png') });
+    if (alpha) {
+      await page.close();
+      const returning = await context.newPage();
+      await returning.goto(url);
+      await returning.waitForFunction(() => window.dtmProfileLocked && !document.getElementById('status'));
+      await returning.waitForTimeout(900);
+      await returning.screenshot({ path: path.join(output, 'web-returning.png') });
+    }
     assert.deepEqual(errors, [], 'No browser/runtime console errors');
     assert.deepEqual(failedRequests, [], 'No failed resource requests');
     fs.writeFileSync(path.join(output, 'web-smoke.json'), JSON.stringify({
