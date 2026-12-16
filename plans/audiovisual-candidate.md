@@ -32,3 +32,9 @@ The Humming milestone plays achievement at the bloom 0.27 seconds into the prese
 The original snack failed with the three counts all in the first bite. The regression now requires alternating phases and midpoint contacts during bites one, two and three. Both character renderers passed, including a separate interrupted snack and successful retry in the Windows mix probe.
 
 Passed locally on Windows with the verified packs installed. Fast ran 15 suites and 12 scenarios, audio ran 11 suites, and the discovery integration covered fresh and returning players. Before provisioning, the room sound, animation cue, continuity and first-tune fixtures also ran without the packs. The four mixer buses produced samples together and the muted master was silent in both rendered layouts. Tests used the Dummy output driver and isolated saves. No speaker, phone, macOS, export or owner enjoyment claim.
+
+## Alpha preparation, 16 December
+
+Integrate the three source changes with the reviewed candidate corrections. Keep the original release and aesthetic refs intact. Replay only the typography edits against the shared intro. Run the release workflow and the ordinary first visit before changing the mix.
+
+For private staging, require a verified import receipt matching the current manifest, exact bank membership, hashes and credits. Default exports must exclude the optional bank and purchased takes. In an explicitly opted-in native Alpha export, use the ordinary player route with the same asset and developer-profile checks. Require the lock on Windows and Linux. Keep Web gated pending multi-tab save work. This is preparation only. Device qualification, owner mix approval, signing and submission are separate.

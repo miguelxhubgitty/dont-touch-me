@@ -103,7 +103,7 @@ if (($Render -or $PSBoundParameters.ContainsKey('Repeat')) -and $scenarioIds.Cou
 if ($godotSuites.Count -gt 0 -or $scenarioIds.Count -gt 0) {
     # Get-Command lists every PATH match; use the first, as the shell would.
     $engine = (Get-Command $Godot -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-    $version = & $engine --version
+    $version = (& $engine --version | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $version -notmatch '^4\.7\.2\.stable(\.|$)') {
         throw "Godot 4.7.2 stable required. Found: $version"
     }

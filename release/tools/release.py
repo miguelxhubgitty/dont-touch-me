@@ -40,7 +40,7 @@ AUDIO_MANIFEST = 'release/audio-manifest.json'
 AUDIO_MAP = 'audio/blob_events.json'
 # Game data read at runtime with FileAccess. Godot 4.7.2 already exports .json under all_resources;
 # listing it keeps every preset explicit, like the audio map, and the pack check proves it shipped.
-RUNTIME_DATA = ['assets/customization/*.json']
+RUNTIME_DATA = ['assets/customization/*.json', 'assets/customization/player/MICROSOFT-LICENSE.txt']
 NOTICES = 'THIRD_PARTY_NOTICES.txt'
 AUDIO_SOURCE_EXTENSIONS = {'.wav', '.ogg', '.mp3', '.flac', '.aif', '.aiff', '.opus', '.m4a'}
 AUDIO_IMPORT_EXTENSIONS = {'.sample', '.oggvorbisstr', '.mp3str', '.wavstr'}
@@ -145,17 +145,63 @@ def approved_audio():
                 raise RuntimeError('Missing or repeated required audio notice: ' + path)
     return streams
 
+ROOM_BANK = 'audio/room_sounds.json'
+LICENSED_MANIFEST = 'tools/audio/licensed_audio.json'
+
+
+def private_alpha():
+    return os.environ.get('DTM_PRIVATE_ALPHA') == '1'
+
+
+def licensed_streams():
+    manifest = ROOT / LICENSED_MANIFEST
+    folder = ROOT / 'audio/licensed'
+    receipt = load(folder / 'IMPORTED.json')
+    if receipt['manifest_sha256'] != sha(manifest):
+        raise RuntimeError('Stale licensed audio import. Import the reviewed manifest again.')
+    entries = load(manifest)['files']
+    expected = {item['out'] for item in entries}
+    hashes = {item['out']: item['sha256'] for item in receipt['files']}
+    if len(expected) != len(entries) or len(hashes) != len(receipt['files']) or expected != hashes.keys():
+        raise RuntimeError('Licensed audio receipt does not match the allowlist.')
+    bank = load(ROOT / ROOM_BANK)
+    cues = [*bank['events'].values(), bank['ambience'], bank['music'], *load(ROOT / AUDIO_MAP)['events'].values()]
+    used = {take for cue in cues for take in cue.get('takes', [])}
+    if used != {'res://audio/licensed/' + name for name in expected}:
+        raise RuntimeError('Licensed bank and source selection differ.')
+    actual = {p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()}
+    if actual - expected - {s + '.import' for s in expected} - {'IMPORTED.json'}:
+        raise RuntimeError('Unexpected file in licensed audio directory.')
+    for name, digest in hashes.items():
+        path = folder / name
+        if (not path.resolve().is_relative_to(folder.resolve()) or path.suffix != '.ogg'
+                or not path.is_file() or sha(path) != digest):
+            raise RuntimeError('Missing or invalid licensed take: ' + name)
+    return {'audio/licensed/' + name: digest for name, digest in hashes.items()}
+
+
 def audio_export_filters(text):
     streams = approved_audio()
-    excludes = {'audio/candidate_pack/*', 'audio/prototypes/*', 'audio/licensed/*'}
+    excludes = {'audio/candidate_pack/*', 'audio/prototypes/*', LICENSED_MANIFEST}
+    if private_alpha():
+        streams.update(licensed_streams())
+        excludes.add('audio/licensed/IMPORTED.json')
+    else:
+        excludes.update(('audio/licensed/*', ROOM_BANK))
+    def features(match):
+        tags = [v for v in match[1].split(',') if v and v != 'dtm_alpha']
+        if private_alpha():
+            tags.append('dtm_alpha')
+        return f'custom_features="{",".join(tags)}"'
+    text = re.sub(r'(?m)^custom_features="([^"]*)"$', features, text)
     for path in (ROOT / 'audio').rglob('*'):
         relative = path.relative_to(ROOT).as_posix()
         if path.suffix.lower() in AUDIO_SOURCE_EXTENSIONS and relative not in streams:
             if not any(relative.startswith(folder[:-1]) for folder in excludes if folder.endswith('*')):
                 excludes.update((relative, relative + '.import'))
     def update(match):
-        existing = [path for path in match[2].split(',') if path and not path.startswith('audio/') and path not in RUNTIME_DATA]
-        added = RUNTIME_DATA + [AUDIO_MAP] if match[1] == 'include' else sorted(excludes)
+        existing = [path for path in match[2].split(',') if path and not path.startswith('audio/') and path not in RUNTIME_DATA and path != LICENSED_MANIFEST]
+        added = RUNTIME_DATA + [AUDIO_MAP] + ([ROOM_BANK] if private_alpha() else []) if match[1] == 'include' else sorted(excludes)
         return f'{match[1]}_filter="{",".join(existing + added)}"'
     return re.sub(r'(?m)^(include|exclude)_filter="([^"]*)"$', update, text)
 
@@ -164,14 +210,22 @@ def runtime_data_files():
 
 def inspect_audio_pack(path):
     streams = approved_audio()
+    if private_alpha():
+        streams.update(licensed_streams())
     with zipfile.ZipFile(path) as pack:
         names = set(pack.namelist())
+        if LICENSED_MANIFEST in names:
+            raise RuntimeError('Unexpected packaged audio manifest')
         if len(names) != len(pack.namelist()):
             raise RuntimeError('Duplicate entries in resource pack.')
         for name in (AUDIO_MAP, NOTICES, *runtime_data_files()):
             if name not in names or pack.read(name).replace(b'\r\n', b'\n') != (ROOT / name).read_bytes().replace(b'\r\n', b'\n'):
                 raise RuntimeError('Missing or stale packaged file: ' + name)
         expected = {AUDIO_MAP}
+        if private_alpha():
+            if ROOM_BANK not in names or pack.read(ROOM_BANK).replace(b'\r\n', b'\n') != (ROOT / ROOM_BANK).read_bytes().replace(b'\r\n', b'\n'):
+                raise RuntimeError('Missing or stale packaged room bank')
+            expected.add(ROOM_BANK)
         payloads = {}
         for stream in streams:
             sidecar = stream + '.import'
@@ -430,7 +484,10 @@ class Release:
         inputs = {'main.tscn', 'project.godot', 'export_presets.cfg', 'icon.svg', NOTICES, AUDIO_MANIFEST,
                   'release/tools/generate_notices.gd', 'release/tools/release.py'}
         paths = [p for p in git('ls-files').splitlines() if p in inputs or p.startswith(('assets/', 'scripts/', 'audio/', 'scenes/', 'release/licenses/'))]
-        return hashlib.sha256(json.dumps({p:sha(ROOT/p,True) for p in paths},sort_keys=True).encode()).hexdigest()
+        hashes = {p:sha(ROOT/p,True) for p in paths}
+        if private_alpha():
+            hashes.update(licensed_streams())
+        return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
 
     def current_validation(self):
         path = self.out / 'validation.json'
@@ -444,6 +501,8 @@ class Release:
 
     def export(self, keys):
         clean_tree()
+        if private_alpha() and set(keys) - {'windows', 'linux', 'android-aab', 'android-apk'}:
+            raise RuntimeError('Private Alpha target not qualified for licensed distribution.')
         if any(key.startswith('android-') for key in keys):
             frozen = load(ROOT / 'release/distribution/manifest-v0.1.0-alpha.json')['release_version']
             if self.catalog['version'] == frozen.removeprefix('v'):
