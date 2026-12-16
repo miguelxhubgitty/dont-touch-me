@@ -41,8 +41,8 @@ func _ready() -> void:
 		data = _store.register(SECTION, VERSION, Inventory.default_data(), Inventory.validate, migrate_layout)
 	var desktop := OS.has_feature("windows") or OS.has_feature("linux")
 	var mobile := OS.has_feature("android") or OS.has_feature("ios")
-	player_session = player_platform(OS.has_feature("editor"), OS.has_feature("windows"), \
-		OS.has_feature("dtm_alpha"), desktop, mobile, SAVE_STORE.uses_native_profile_lock()) \
+	player_session = (SAVE_STORE.web_profile_locked() or player_platform(OS.has_feature("editor"), OS.has_feature("windows"), \
+		OS.has_feature("dtm_alpha"), desktop, mobile, SAVE_STORE.uses_native_profile_lock())) \
 		and not developer_profile() and (STARTER_FURNITURE + [NIGHTCAP]).all(_player_asset_ready)
 	var combined := "--dtm-playtest=combined" in OS.get_cmdline_user_args()
 	if PLAYTEST_FLAG in OS.get_cmdline_user_args() or combined:

@@ -11,8 +11,9 @@ The core system prepares free Public Alpha artifacts locally; only the separatel
 Keep the private native setting enabled from sync through packaging in the dedicated release checkout.
 Sync generates `native/profile_lock.gdextension` from the source adapter without changing its ignored
 directory. Include the generated descriptor and UID in the local release commit before validation.
-Never push private staging files. Non-desktop packs exclude the adapter. Use a separate ordinary
-checkout for Web verification.
+Never push private staging files. Non-desktop packs exclude the adapter. For a private Web export, include web in the target list and run
+`web-test` before uploading. Require a secure browser context and Web Locks. A competing tab
+must wait for the owner tab to close and then reload.
 
 For Windows and Linux, export checks the player feature, extension registration and matching library.
 Keep the DLL or SO beside the executable. On a matching host, a 120-frame smoke run must report

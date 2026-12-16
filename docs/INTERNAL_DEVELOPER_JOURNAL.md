@@ -865,3 +865,9 @@ was missing, so the ordinary player path stayed off. The release check now requi
 startup signal with a writable fresh profile and initialized player systems. An isolated copy
 without the DLL failed. The complete executable passed, and both desktop packages retained their
 matching libraries. Android remained free of the desktop descriptor and binaries.
+
+## 2026-12-16 - Browser player startup
+
+Acquire an exclusive Web Lock before starting Godot so competing tabs never load the save.
+The JavaScript bridge needed a global numeric result to recognize the lock. Checked fresh
+Blob Store entry, second-tab refusal, room persistence on reopen and audio output.

@@ -37,7 +37,7 @@ Passed locally on Windows with the verified packs installed. Fast ran 15 suites 
 
 Integrate the three source changes with the reviewed candidate corrections. Keep the original release and aesthetic refs intact. Replay only the typography edits against the shared intro. Run the release workflow and the ordinary first visit before changing the mix.
 
-For private staging, require a verified import receipt matching the current manifest, exact bank membership, hashes and credits. Default exports must exclude the optional bank and purchased takes. In an explicitly opted-in native Alpha export, use the ordinary player route with the same asset and developer-profile checks. Require the lock on Windows and Linux. Keep Web gated pending multi-tab save work. This is preparation only. Device qualification, owner mix approval, signing and submission are separate.
+For private staging, require a verified import receipt matching the current manifest, exact bank membership, hashes and credits. Default exports must exclude the optional bank and purchased takes. In an explicitly opted-in native Alpha export, use the ordinary player route with the same asset and developer-profile checks. Require the lock on Windows and Linux. Acquire a Web Lock before starting the engine on Web. Block competing tabs before save recovery and verify lock release on return. This is preparation only. Device qualification, owner mix approval, signing and submission are separate.
 
 ### Expansion and verification
 

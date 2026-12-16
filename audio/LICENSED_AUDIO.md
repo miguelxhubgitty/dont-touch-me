@@ -64,8 +64,8 @@ tool into both the native player path and the runtime audio selection. Keep the 
 consistent across sync, validation and packaging. Never push generated private presets.
 The importer verifies both archives. The release tool then checks the import receipt,
 bank membership and each file hash. It rejects extra files and restricts the private target
-list to Windows, Linux and Android. The notice generator credits both Spaceyyy packs.
+list to Windows, Linux, Android and Web. The notice generator credits both Spaceyyy packs.
 
 The source checks do not qualify a store package. Follow the [private export gates](../plans/audiovisual-candidate.md#licensed-audio-export-plan).
 Inspect actual resources, check normal package exclusions, and listen on target hardware.
-Web and Apple distribution remain unqualified. No release signing or publication is implied.
+Require the browser lock and Web smoke test before releasing HTML5. Apple qualification is separate. No release signing or publication is implied.
