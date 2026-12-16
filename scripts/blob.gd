@@ -191,6 +191,12 @@ func _ready() -> void:
 	if discovery == null or not discovery.store_open():
 		audio_manager.play_event("user.game_start")
 
+	# Read-only release probe. A clean exit alone also succeeds in the limited room.
+	if "--verify-player" in args and player and not developer and customization.can_change() \
+			and spatial != null and customization_settings != null and discovery != null and discovery.m3 != null \
+			and discovery.store_open() and companion != null and relationship != null:
+		print("DTM_PLAYER_READY")
+
 func _enable_spatial_room(diagnostics: bool) -> void:
 	var room := get_node_or_null("RoomFurniture")
 	var hud := get_node_or_null("SoundHUD") as CanvasLayer

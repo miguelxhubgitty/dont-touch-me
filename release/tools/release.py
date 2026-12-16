@@ -180,6 +180,48 @@ def licensed_streams():
     return {'audio/licensed/' + name: digest for name, digest in hashes.items()}
 
 
+LOCK_DIR = 'native/save_lock'
+DESCRIPTOR = 'native/profile_lock.gdextension'
+DESKTOP_LIBS = {'windows': 'profile_lock.dll', 'linux': 'profile_lock.so'}
+
+
+def release_filters(text):
+    # Leave source runs and non-desktop packs independent of the release adapter.
+    sections = re.split(r'(?=^\[preset\.\d+\]$)', audio_export_filters(text), flags=re.M)
+    for i, section in enumerate(sections):
+        desktop = re.search(r'^platform="(Windows Desktop|Linux)"$', section, re.M)
+        prefix = '' if desktop and private_alpha() else 'native/*,'
+        sections[i] = re.sub(r'^exclude_filter="(?:native/\*,)?', 'exclude_filter="' + prefix, section, flags=re.M)
+    return ''.join(sections)
+
+
+def check_player_pack(pack, key):
+    desktop = key in DESKTOP_LIBS
+    cfg = '.godot/extension_list.cfg'
+    registered = pack.read(cfg).splitlines() if cfg in pack.namelist() else []
+    if desktop:
+        if b'dtm_alpha' not in pack.read('project.binary'):
+            raise RuntimeError('Missing full player feature: ' + key)
+        if ('res://' + DESCRIPTOR).encode() not in registered or DESCRIPTOR not in pack.namelist():
+            raise RuntimeError('Desktop save lock is not registered: ' + key)
+    else:
+        reject_desktop_lock(pack)
+
+
+def reject_desktop_lock(pack):
+    for name in pack.namelist():
+        if Path(name).name in (*DESKTOP_LIBS.values(), 'profile_lock.gdextension') or (
+                name.endswith('.godot/extension_list.cfg') and b'profile_lock' in pack.read(name)):
+            raise RuntimeError('Desktop save lock in non-desktop export')
+
+
+def check_library(folder, key):
+    library = DESKTOP_LIBS[key]
+    path = folder / library
+    if not path.is_file() or sha(path) != sha(ROOT / LOCK_DIR / library):
+        raise RuntimeError('Missing or incorrect desktop save lock: ' + library)
+
+
 def audio_export_filters(text):
     streams = approved_audio()
     excludes = {'audio/candidate_pack/*', 'audio/prototypes/*', LICENSED_MANIFEST}
@@ -208,11 +250,13 @@ def audio_export_filters(text):
 def runtime_data_files():
     return sorted(path.relative_to(ROOT).as_posix() for pattern in RUNTIME_DATA for path in ROOT.glob(pattern) if path.is_file())
 
-def inspect_audio_pack(path):
+def inspect_audio_pack(path, key=None):
     streams = approved_audio()
     if private_alpha():
         streams.update(licensed_streams())
     with zipfile.ZipFile(path) as pack:
+        if key:
+            check_player_pack(pack, key)
         names = set(pack.namelist())
         if LICENSED_MANIFEST in names:
             raise RuntimeError('Unexpected packaged audio manifest')
@@ -357,7 +401,11 @@ def sync():
     text = re.sub(r'(?m)^application/short_version="[^"]+"', f'application/short_version="{c["native_version"]}"', text)
     text = re.sub(r'(?m)^application/version="[^"]+"', f'application/version="{c["macos_build_version"]}"', text)
     check_android_presets(text, c)
-    presets.write_text(audio_export_filters(macos_signing_defaults(text)), encoding='utf-8')
+    if private_alpha():
+        # Godot scans this descriptor but keeps the original .gdignore and binaries
+        # out of the resource tree. Its res:// library paths remain canonical.
+        shutil.copyfile(ROOT / LOCK_DIR / 'profile_lock.gdextension', ROOT / DESCRIPTOR)
+    presets.write_text(release_filters(macos_signing_defaults(text)), encoding='utf-8')
     print('Synchronized alpha metadata and six native/Web export presets; no images generated.')
 
 def inventory_refresh():
@@ -410,10 +458,13 @@ class Release:
         for folder in ['shared','checklists','logs','windows','web','android','linux','macos','ios']:
             (self.out / folder).mkdir(parents=True, exist_ok=True)
 
-    def run(self, command, label, timeout=600, allow_failure=False, cwd=None):
+    def run(self, command, label, timeout=600, allow_failure=False, cwd=None, profile=None):
         log = self.out / 'logs' / (label + '.log')
         with log.open('w', encoding='utf-8') as stream:
             env=dict(os.environ)
+            if profile:
+                env.update(APPDATA=profile, LOCALAPPDATA=profile, XDG_DATA_HOME=profile,
+                           XDG_CONFIG_HOME=profile, XDG_CACHE_HOME=profile)
             # A persistent Gradle child can keep Godot's Windows console launcher
             # alive after a completed export. Use a single-use build process.
             env['GRADLE_OPTS']=(env.get('GRADLE_OPTS','')+' -Dorg.gradle.daemon=false').strip()
@@ -452,7 +503,7 @@ class Release:
         approved_audio()
         presets = (ROOT / 'export_presets.cfg').read_text(encoding='utf-8')
         check_android_presets(presets, self.catalog)
-        if audio_export_filters(presets) != presets:
+        if release_filters(presets) != presets:
             raise RuntimeError('Audio export filters are stale; run sync.')
         self.engine('--script', 'release/tools/generate_notices.gd', '--', '--check', label='test-notices')
         for suite in ['behavior','release','fingerprints','typography']:
@@ -483,6 +534,9 @@ class Release:
     def runtime_hash(self):
         inputs = {'main.tscn', 'project.godot', 'export_presets.cfg', 'icon.svg', NOTICES, AUDIO_MANIFEST,
                   'release/tools/generate_notices.gd', 'release/tools/release.py'}
+        if private_alpha():
+            inputs.add(DESCRIPTOR)
+            inputs.update(LOCK_DIR + '/' + name for name in DESKTOP_LIBS.values())
         paths = [p for p in git('ls-files').splitlines() if p in inputs or p.startswith(('assets/', 'scripts/', 'audio/', 'scenes/', 'release/licenses/'))]
         hashes = {p:sha(ROOT/p,True) for p in paths}
         if private_alpha():
@@ -508,6 +562,8 @@ class Release:
             if self.catalog['version'] == frozen.removeprefix('v'):
                 raise ValueError('Choose a new release version before exporting an Android update; the Alpha is frozen.')
             check_android_presets((ROOT / 'export_presets.cfg').read_text(encoding='utf-8'), self.catalog)
+        if not private_alpha() and set(keys).intersection(DESKTOP_LIBS):
+            raise RuntimeError('Desktop player exports require DTM_PRIVATE_ALPHA=1 and sync.')
         self.current_validation()
         runtime = self.runtime_hash()
         availability = self.doctor()
@@ -530,11 +586,13 @@ class Release:
                 with tempfile.TemporaryDirectory(prefix='audio-pack-', dir=self.out) as temporary:
                     audio_pack = Path(temporary) / 'resources.zip'
                     self.engine('--export-pack', target[0], str(audio_pack), label='audio-pack-' + key)
-                    audio_audit = inspect_audio_pack(audio_pack)
+                    audio_audit = inspect_audio_pack(audio_pack, key)
                 command = ['--export-debug' if target[3] else '--export-release', target[0], str(destination)]
                 if key == 'android-aab' and not (ROOT / 'android/build').is_dir():
                     command.insert(0, '--install-android-build-template')
                 self.engine(*command, label='export-' + key, timeout=1200)
+                if key in DESKTOP_LIBS:
+                    check_library(raw, key)
                 validation = self.inspect(key, destination)
                 self.receipts['artifacts'][key] = {'status':'built','source_commit':git('rev-parse','HEAD'),'built_at':stamp(),'export_fingerprint':fingerprint,'raw_files':{p.relative_to(self.out).as_posix():sha(p) for p in raw.rglob('*') if p.is_file()},'validation':validation,'signing': validation.get('signing','ad-hoc or stronger; verify on macOS') if key=='macos' else 'debug key only' if key=='android-apk' else 'unsigned' if key in ['windows','android-aab'] else 'not applicable','formats':FORMATS[key]}
                 print(key + ': exported and inspected')
@@ -545,18 +603,25 @@ class Release:
             self.write_manifest()
         self.write_manifest()
 
+    def player_smoke(self, path, key):
+        with tempfile.TemporaryDirectory(prefix='dtm-player-') as profile:
+            _, log = self.run([path, '--headless', '--quit-after', '120', '--', '--verify-player'],
+                              key + '-runtime-smoke', cwd=path.parent, profile=profile)
+            if 'DTM_PLAYER_READY' not in log.splitlines() or 'SCRIPT ERROR:' in log:
+                raise RuntimeError('Export did not start full player mode: ' + key)
+            return 'passed: full player startup, fresh profile, 120 headless frames'
+
     def inspect(self, key, path):
         if not path.is_file() or path.stat().st_size == 0:
             raise RuntimeError('Exporter produced no nonempty artifact')
         checks = {'structure':'passed','runtime':'unverified'}
         if key == 'windows':
             if path.read_bytes()[:2] != b'MZ': raise RuntimeError('Not a Windows PE executable')
-            self.run([path,'--headless','--quit-after','120'], 'windows-runtime-smoke', cwd=path.parent)
-            checks['runtime'] = 'passed: exported executable, 120 headless frames'
+            checks['runtime'] = self.player_smoke(path, key)
         elif key == 'linux':
             data = path.read_bytes()[:64]
             if data[:5] != b'\x7fELF\x02' or struct.unpack_from('<H',data,18)[0] != 62: raise RuntimeError('Not x86_64 ELF')
-            checks['runtime'] = 'not run: Linux host unavailable in this preparation'
+            checks['runtime'] = self.player_smoke(path, key) if platform.system() == 'Linux' else 'not run: Linux host unavailable in this preparation'
         elif key == 'web':
             for name in ['index.html','index.js','index.wasm','index.pck']:
                 if not (path.parent/name).is_file(): raise RuntimeError('Missing Web export file: '+name)
@@ -566,6 +631,7 @@ class Release:
             checks.update(inspect_macos_zip(path))
         else:
             with zipfile.ZipFile(path) as z:
+                reject_desktop_lock(z)
                 if z.testzip(): raise RuntimeError('Corrupt Android archive')
                 manifest = 'AndroidManifest.xml' if key=='android-apk' else 'base/manifest/AndroidManifest.xml'
                 if manifest not in z.namelist(): raise RuntimeError('Android manifest missing')
