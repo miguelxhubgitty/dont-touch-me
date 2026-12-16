@@ -151,6 +151,25 @@ func run() -> void:
 	button._place(HudSafeArea.to_viewport(Rect2(0, 0, 360, 800), Rect2(900, 900, 1, 1), Vector2.ZERO, Transform2D.IDENTITY))
 	check(button.get_global_rect().is_equal_approx(Rect2(136, 718, 200, 58)),
 		"an unavailable safe area falls back to the visible narrow viewport")
+	# In the player build the Settings layout owns the link, never the dock.
+	var hud := game.get_node("SoundHUD")
+	var settings := hud.get_node("VolumeButton")
+	button._join_settings()
+	check(not button.is_visible_in_tree(), "no privacy overlay in the room")
+	for dimensions in [Vector2i(720, 1280), Vector2i(1280, 720)]:
+		viewport.size = dimensions
+		settings.panel.show()
+		settings._show_menu(settings.settings_menu)
+		await process_frame
+		await process_frame
+		check(button.is_visible_in_tree(), "privacy reachable in Settings")
+		check(not button.get_global_rect().intersects(hud.dock.get_global_rect()), "privacy clears the dock")
+		var count := button.requests
+		var link := button.get_global_rect().get_center()
+		touch(viewport, link, true)
+		touch(viewport, link, false)
+		check(button.requests == count + 1, "one policy request per Settings tap")
+		settings.panel.hide()
 	viewport.free()
 	print("iOS privacy checks: %d; failures: %d" % [checks, failures])
 	quit(1 if failures else 0)

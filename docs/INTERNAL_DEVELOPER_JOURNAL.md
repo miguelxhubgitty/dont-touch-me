@@ -888,3 +888,10 @@ and arm64 device fixture compiled unsigned when targeted separately.
 
 Fast passed 15 suites and 12 scenarios. Python passed 66 with three existing package
 or Windows prerequisites skipped. Neither fixture is a full licensed game build.
+
+## 2026-12-16 - Mobile policy link
+
+The iPhone simulator showed Privacy Policy drawn across Settings and Help after entering the
+room and after restart. The full mobile player now places the existing button in Settings,
+where the container controls its position. Both mobile suites check portrait and landscape
+dock separation, visibility and one request per tap. Classic exports retain the standalone link.
