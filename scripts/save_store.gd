@@ -80,7 +80,13 @@ static func uses_native_profile_lock() -> bool:
 	return OS.has_feature("x86_64") and (OS.has_feature("windows") or OS.has_feature("linux")) \
 		and (OS.has_feature("editor") or ClassDB.class_exists(PROFILE_LOCK_CLASS))
 
+static func web_profile_locked() -> bool:
+	return OS.has_feature("web") and OS.has_feature("dtm_alpha") \
+			and JavaScriptBridge.eval("window.dtmProfileLocked === true") == true
+
 func _acquire_profile() -> bool:
+	if OS.has_feature("web") and OS.has_feature("dtm_alpha"):
+		return web_profile_locked()
 	if not uses_native_profile_lock():
 		return true
 	var path := ProjectSettings.globalize_path(save_path) + ".lock"

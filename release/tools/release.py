@@ -533,7 +533,7 @@ class Release:
 
     def runtime_hash(self):
         inputs = {'main.tscn', 'project.godot', 'export_presets.cfg', 'icon.svg', NOTICES, AUDIO_MANIFEST,
-                  'release/tools/generate_notices.gd', 'release/tools/release.py'}
+                  'release/tools/generate_notices.gd', 'release/tools/release.py', 'release/tools/web_profile.js'}
         if private_alpha():
             inputs.add(DESCRIPTOR)
             inputs.update(LOCK_DIR + '/' + name for name in DESKTOP_LIBS.values())
@@ -555,7 +555,7 @@ class Release:
 
     def export(self, keys):
         clean_tree()
-        if private_alpha() and set(keys) - {'windows', 'linux', 'android-aab', 'android-apk'}:
+        if private_alpha() and set(keys) - {'windows', 'linux', 'android-aab', 'android-apk', 'web'}:
             raise RuntimeError('Private Alpha target not qualified for licensed distribution.')
         if any(key.startswith('android-') for key in keys):
             frozen = load(ROOT / 'release/distribution/manifest-v0.1.0-alpha.json')['release_version']
@@ -593,6 +593,13 @@ class Release:
                 self.engine(*command, label='export-' + key, timeout=1200)
                 if key in DESKTOP_LIBS:
                     check_library(raw, key)
+                if key == 'web' and private_alpha():
+                    html = destination.read_text(encoding='utf-8')
+                    start = 'engine.startGame({'
+                    if html.count(start) != 1:
+                        raise RuntimeError('Unexpected Godot boot sequence. Check the profile lock before shipping.')
+                    guard = (ROOT / 'release/tools/web_profile.js').read_text(encoding='utf-8')
+                    destination.write_text(html.replace(start, guard + '\nstartWithProfile({'), encoding='utf-8')
                 validation = self.inspect(key, destination)
                 self.receipts['artifacts'][key] = {'status':'built','source_commit':git('rev-parse','HEAD'),'built_at':stamp(),'export_fingerprint':fingerprint,'raw_files':{p.relative_to(self.out).as_posix():sha(p) for p in raw.rglob('*') if p.is_file()},'validation':validation,'signing': validation.get('signing','ad-hoc or stronger; verify on macOS') if key=='macos' else 'debug key only' if key=='android-apk' else 'unsigned' if key in ['windows','android-aab'] else 'not applicable','formats':FORMATS[key]}
                 print(key + ': exported and inspected')
