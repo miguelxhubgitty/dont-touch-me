@@ -190,3 +190,34 @@ The owner approved the three revisions above and asked to verify that temporary-
   - `_covers()` now checks `save.json.tmp` against both `save.json` and `save.json.previous` (setting aside a stale `.tmp` as `.tmp.unused`).
   - `_write()` backs up from `_loaded_from` when `save.json` was absent/damaged and `.previous` supplied the migrated save, and removes `.tmp` if backup copying or `save.json -> .previous` rename fails.
   - `parse_file()` validates `is_finite(schema)` and requires finite positive integer section `version` values; `load_save()` resets `notice` and `_notice_timer`.
+
+### macOS player support for Alpha 0.1.2 (approved, implemented in 5893c67)
+
+The full macOS player should keep its progress across launches. Two copies must
+never write the same save concurrently. The schema and existing notices stay unchanged.
+At 45d53e3, scripts/save_store.gd:79 and scripts/customization/customization.gd:42
+exclude macOS. The native descriptor lists Windows and Linux only. The private
+release allowlist in release/tools/release.py:558 excludes both Apple targets.
+
+Approved logic:
+
+    Build the existing profile_lock.c for Intel and Apple silicon using the Godot 4.7.2 interface.
+    Stage the universal library and descriptor privately for macOS only.
+    For an exported macOS Alpha, require the registered native lock before player startup.
+    Acquire the save sidecar before reading or recovering data.
+    If busy or unavailable, preserve all files and surface the existing save warning.
+    Otherwise hold through the session, releasing on close or process exit.
+    Reject packages missing the player flag, registration, correct library or licensed audio.
+    Keep iOS on its mobile path, with no desktop adapter in the pack.
+
+Acceptance requires native package inspection, working signature seal, DTM_PLAYER_READY
+on a clean isolated launch, a persisted change after restart, second-process exclusion,
+and reacquisition after normal and interrupted exits. Reject a missing library or
+incomplete licensed payload. Check iOS separately and retain Windows/Linux coverage.
+Intel execution and Apple silicon execution must be reported separately.
+
+Intel macOS verification used an exported test app with the actual SaveStore.
+The second writer was denied, the saved value survived restart and termination,
+and a new process reacquired the lock. The source worker also recovered a pending
+write and migrated it. Both library slices passed structural checks. Full-game
+acceptance with licensed audio and Apple silicon execution remain open.

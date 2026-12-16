@@ -7,6 +7,13 @@ Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked 
 An isolated WebGL2 run verified fresh entry, tab exclusion and reopening the saved room. Tested
 mouse, touch, resize and mute in desktop Edge. Physical browser testing remains separate.
 
+## Apple packaging · 16 December 2026
+
+The [Apple preparation workflow](release/RELEASE_SYSTEM.md#apple-preparation-for-the-full-alpha)
+in 3fc1ff8 supports macOS locking and unsigned iOS project export. Intel Mac and
+Xcode fixture checks passed. Full 0.1.2 builds still require the final release
+source and licensed audio. No Apple store or publication status changed.
+
 ## Desktop packaging · 16 December 2026
 
 The [desktop startup gate](release/RELEASE_SYSTEM.md#desktop-gameplay-gate) passed in a local

@@ -77,6 +77,10 @@ func load_save() -> void:
 	_disk_snapshot = _save_snapshot()
 
 static func uses_native_profile_lock() -> bool:
+	if OS.has_feature("macos"):
+		if OS.has_feature("editor"):
+			return FileAccess.file_exists("res://native/save_lock/profile_lock.dylib")
+		return OS.has_feature("dtm_alpha") and ClassDB.class_exists(PROFILE_LOCK_CLASS)
 	return OS.has_feature("x86_64") and (OS.has_feature("windows") or OS.has_feature("linux")) \
 		and (OS.has_feature("editor") or ClassDB.class_exists(PROFILE_LOCK_CLASS))
 
@@ -88,6 +92,10 @@ func _acquire_profile() -> bool:
 	if OS.has_feature("web") and OS.has_feature("dtm_alpha"):
 		return web_profile_locked()
 	if not uses_native_profile_lock():
+		# Never read or recover an exported Mac Alpha profile without its adapter.
+		if OS.has_feature("macos") and OS.has_feature("dtm_alpha") and not OS.has_feature("editor"):
+			_show(PROFILE_LOCK_NOTICE)
+			return false
 		return true
 	var path := ProjectSettings.globalize_path(save_path) + ".lock"
 	if _lock_handle >= 0 and _locked_path == path:

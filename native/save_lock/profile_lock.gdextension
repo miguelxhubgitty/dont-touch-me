@@ -5,3 +5,4 @@ compatibility_minimum = "4.7.2"
 [libraries]
 windows.x86_64 = "res://native/save_lock/profile_lock.dll"
 linux.x86_64 = "res://native/save_lock/profile_lock.so"
+macos = "res://native/save_lock/profile_lock.dylib"

@@ -871,3 +871,20 @@ matching libraries. Android remained free of the desktop descriptor and binaries
 Acquire an exclusive Web Lock before starting Godot so competing tabs never load the save.
 The JavaScript bridge needed a global numeric result to recognize the lock. Checked fresh
 Blob Store entry, second-tab refusal, room persistence on reopen and audio output.
+
+## 16 December 2026 · Apple packaging (5893c67)
+
+The Mac now uses the same open-file lock as Linux. SaveStore checks for the registered
+adapter before reading a Mac Alpha save. The player check includes macOS only through
+the desktop path. A missing adapter cannot silently enable unlocked progression.
+
+Godot signs the embedded library again, changing its file hash. The package check
+therefore compares both linker IDs and executable sections to the staged build,
+verifies the bundle seal and requires full player startup. The Intel fixture
+kept its saved value after restart and forced termination and refused a second writer.
+The iOS project excludes desktop files. A generic simulator link failed because the
+simulator library contained x86_64 only despite its directory name. The Intel simulator
+and arm64 device fixture compiled unsigned when targeted separately.
+
+Fast passed 15 suites and 12 scenarios. Python passed 66 with three existing package
+or Windows prerequisites skipped. Neither fixture is a full licensed game build.
