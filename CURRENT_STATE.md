@@ -2,6 +2,10 @@
 
 Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked November 28, 2026:** `main` at `bf877d0178f5` (last committed November 24). The four-animation milestone remains integrated through [PR #33](https://github.com/miguelxhubgitty/dont-touch-me/pull/33), with later mobile, audio and release-process work listed below. This file describes source control; deployed packages and App Store review status require separate verification. Use [the workflow](BRANCH_WORKFLOW.md) and [local checks](TESTING.md#development-test-runner) for new work.
 
+## In review · Our First Tune
+
+The [Windows player candidate](plans/our-first-tune.md) connects Humming and a shared duet to immediate use of the earned Side Table. The local room pause covers major discoveries, with quieter feedback for other notes. An interrupted sole activity may return after waking. Existing inventory and discovery receipts remain authoritative. The Windows player route uses companion rest timing. The older 18-second rule below describes the original baseline.
+
 ## Implemented on main
 
 - Mouse and native touch share the blob's hit rules. Accepted pokes roll +1.8–3.6 annoyance points before the gameplay streak multiplier. Blocked cardboard subtracts 1.8–3.6 and a background tap subtracts 0.9–1.8. Annoyance stays between 0 and 100. A streak expires 1.8 seconds after its first accepted poke or after 1.8 seconds without one. Four reaction pools avoid immediate repeats when selecting a new reaction. After three seconds, annoyance decays at 0.9 points per second for each second past the grace period, integrated over elapsed gameplay time.

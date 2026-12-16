@@ -828,3 +828,10 @@ Three things failed first. Connecting every button's `pressed` signal broke the 
 
 Levels were set by measurement, not by ear. The purchased takes average about −16 dB against main's −24 dB candidates, so the two groups used inside existing cues are imported 8 dB down, and bank levels sit the activity foley below the touch click. Music measured about 6 dB above the effects as a continuous bed, so it was lowered to −30 dB. The owner's listening review decides the final levels.
 
+## 11 December 2026 · Our First Tune review candidate
+
+The first Handbook link could focus a note outside its scroll window. The regression now opens the guide result before any other menu and checks the visible rectangle. [ExpandedHandbook.open_section](../scripts/expanded_handbook.gd) waits for wrapping and final viewport size. [RoomActivities](../scripts/room_activities.gd) respects whether a welcome can appear and distinguishes an interrupted routine from a completed one. Only an interrupted sole option can retry after waking, following the quiet interval.
+
+[Discovery.record](../scripts/discovery.gd) includes the result type in the existing save operation. [RewardReveal](../scripts/reward_reveal.gd) takes focus at a safe point and the actor holds its local clock. Dismissal acknowledges the result separately from the optional wardrobe or room action. The distinction mattered on restart. An unread Zoomies note should leave a quiet reminder while an unseen earned item deserves the foreground.
+
+The first capture had text inside the medallion because wrapped labels were measured before width settled. The landscape log also exposed an invalid star polygon at a subpixel radius. The corrected version sizes text after layout, draws the star around the origin and omits subpixel glints. [Player checks and walkthrough](../plans/our-first-tune.md) cover the [implementation](https://github.com/miguelxhubgitty/dont-touch-me/commit/e6457076819a51147f609c1eebbe5c31291ff589).
