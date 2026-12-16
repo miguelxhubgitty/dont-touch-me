@@ -1,0 +1,1008 @@
+{
+ "description": "Purchased audio used by the game. The audio itself is never committed: tools/audio/import_licensed_audio.py extracts these files from the owner's verified archives into the gitignored audio/licensed/ folder. See audio/LICENSED_AUDIO.md.",
+ "sources": {
+  "cozy-sfx": {
+   "title": "Cozy SFX Complete",
+   "author": "Spaceyyy",
+   "archive": "cozy-sfx-complete-wav.zip",
+   "bytes": 1293017497,
+   "sha256": "9650764e39d4fcb23fc47fde964eaefd89340cdb23797e2f0629101e955729f5",
+   "license": "Commercial and personal games, apps and videos; editing allowed; no royalties; no resale or redistribution of the sounds as assets; no authorship claims. Credit appreciated: \"Cozy SFX Complete by Spaceyyy\"."
+  },
+  "cozy-music": {
+   "title": "Cozy Music Complete",
+   "author": "Spaceyyy",
+   "archive": "cozy-music-complete-complete-all.zip",
+   "bytes": 465054293,
+   "sha256": "5e4d875f141fe2829a3d16e137a53835ee6024395e81b2d1c9b0061770cbf437",
+   "license": "Commercial and personal games, apps and videos; editing allowed; no royalties; no resale or redistribution of the assets as assets; no authorship claims. Credit appreciated: \"Cozy Music Complete by Spaceyyy\"."
+  }
+ },
+ "processing": "SFX: WAV decoded and encoded to Ogg Vorbis (quality 5) with ffmpeg, channels and sample rate kept, optional gain_db applied; music: the pack's own OGG copied byte for byte.",
+ "files": [
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-soft-1.wav",
+   "out": "ui/click-soft/click-soft-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-soft-2.wav",
+   "out": "ui/click-soft/click-soft-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-soft-3.wav",
+   "out": "ui/click-soft/click-soft-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-soft-4.wav",
+   "out": "ui/click-soft/click-soft-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-soft-5.wav",
+   "out": "ui/click-soft/click-soft-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-soft-6.wav",
+   "out": "ui/click-soft/click-soft-6.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-bubble-1.wav",
+   "out": "ui/click-bubble/click-bubble-1.ogg",
+   "gain_db": -8
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-bubble-2.wav",
+   "out": "ui/click-bubble/click-bubble-2.ogg",
+   "gain_db": -8
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-bubble-3.wav",
+   "out": "ui/click-bubble/click-bubble-3.ogg",
+   "gain_db": -8
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-bubble-4.wav",
+   "out": "ui/click-bubble/click-bubble-4.ogg",
+   "gain_db": -8
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-bubble-5.wav",
+   "out": "ui/click-bubble/click-bubble-5.ogg",
+   "gain_db": -8
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-bubble-6.wav",
+   "out": "ui/click-bubble/click-bubble-6.ogg",
+   "gain_db": -8
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/hover-bubble-1.wav",
+   "out": "ui/hover-bubble/hover-bubble-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/hover-bubble-2.wav",
+   "out": "ui/hover-bubble/hover-bubble-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/hover-bubble-3.wav",
+   "out": "ui/hover-bubble/hover-bubble-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/hover-bubble-4.wav",
+   "out": "ui/hover-bubble/hover-bubble-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/hover-bubble-5.wav",
+   "out": "ui/hover-bubble/hover-bubble-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/toggle-on-1.wav",
+   "out": "ui/toggle-on/toggle-on-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/toggle-on-2.wav",
+   "out": "ui/toggle-on/toggle-on-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/toggle-on-3.wav",
+   "out": "ui/toggle-on/toggle-on-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/toggle-on-4.wav",
+   "out": "ui/toggle-on/toggle-on-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/toggle-on-5.wav",
+   "out": "ui/toggle-on/toggle-on-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/toggle-off-1.wav",
+   "out": "ui/toggle-off/toggle-off-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/toggle-off-2.wav",
+   "out": "ui/toggle-off/toggle-off-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/toggle-off-3.wav",
+   "out": "ui/toggle-off/toggle-off-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/toggle-off-4.wav",
+   "out": "ui/toggle-off/toggle-off-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/toggle-off-5.wav",
+   "out": "ui/toggle-off/toggle-off-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/slider-tick-1.wav",
+   "out": "ui/slider-tick/slider-tick-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/slider-tick-2.wav",
+   "out": "ui/slider-tick/slider-tick-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/slider-tick-3.wav",
+   "out": "ui/slider-tick/slider-tick-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/slider-tick-4.wav",
+   "out": "ui/slider-tick/slider-tick-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/slider-tick-5.wav",
+   "out": "ui/slider-tick/slider-tick-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/slider-tick-6.wav",
+   "out": "ui/slider-tick/slider-tick-6.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-wood-1.wav",
+   "out": "ui/click-wood/click-wood-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-wood-2.wav",
+   "out": "ui/click-wood/click-wood-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-wood-3.wav",
+   "out": "ui/click-wood/click-wood-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-wood-4.wav",
+   "out": "ui/click-wood/click-wood-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-wood-5.wav",
+   "out": "ui/click-wood/click-wood-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-wood-6.wav",
+   "out": "ui/click-wood/click-wood-6.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-wood-7.wav",
+   "out": "ui/click-wood/click-wood-7.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/buttons-toggles/click-wood-8.wav",
+   "out": "ui/click-wood/click-wood-8.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/menu-open-1.wav",
+   "out": "ui/menu-open/menu-open-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/menu-open-2.wav",
+   "out": "ui/menu-open/menu-open-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/menu-open-3.wav",
+   "out": "ui/menu-open/menu-open-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/menu-open-4.wav",
+   "out": "ui/menu-open/menu-open-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/menu-open-5.wav",
+   "out": "ui/menu-open/menu-open-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/menu-close-1.wav",
+   "out": "ui/menu-close/menu-close-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/menu-close-2.wav",
+   "out": "ui/menu-close/menu-close-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/menu-close-3.wav",
+   "out": "ui/menu-close/menu-close-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/menu-close-4.wav",
+   "out": "ui/menu-close/menu-close-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/menu-close-5.wav",
+   "out": "ui/menu-close/menu-close-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/page-turn-1.wav",
+   "out": "ui/page-turn/page-turn-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/page-turn-2.wav",
+   "out": "ui/page-turn/page-turn-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/page-turn-3.wav",
+   "out": "ui/page-turn/page-turn-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/page-turn-4.wav",
+   "out": "ui/page-turn/page-turn-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/menus-tabs/page-turn-5.wav",
+   "out": "ui/page-turn/page-turn-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/notifications-alerts/notify-chime-1.wav",
+   "out": "ui/notify-chime/notify-chime-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/notifications-alerts/notify-chime-2.wav",
+   "out": "ui/notify-chime/notify-chime-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/notifications-alerts/notify-chime-3.wav",
+   "out": "ui/notify-chime/notify-chime-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/notifications-alerts/notify-chime-4.wav",
+   "out": "ui/notify-chime/notify-chime-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/notifications-alerts/notify-chime-5.wav",
+   "out": "ui/notify-chime/notify-chime-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/equip-1.wav",
+   "out": "ui/equip/equip-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/equip-2.wav",
+   "out": "ui/equip/equip-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/equip-3.wav",
+   "out": "ui/equip/equip-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/equip-4.wav",
+   "out": "ui/equip/equip-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/equip-5.wav",
+   "out": "ui/equip/equip-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/unequip-1.wav",
+   "out": "ui/unequip/unequip-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/unequip-2.wav",
+   "out": "ui/unequip/unequip-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/unequip-3.wav",
+   "out": "ui/unequip/unequip-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/unequip-4.wav",
+   "out": "ui/unequip/unequip-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/unequip-5.wav",
+   "out": "ui/unequip/unequip-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/item-pick-1.wav",
+   "out": "ui/item-pick/item-pick-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/item-pick-2.wav",
+   "out": "ui/item-pick/item-pick-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/item-pick-3.wav",
+   "out": "ui/item-pick/item-pick-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/item-pick-4.wav",
+   "out": "ui/item-pick/item-pick-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/item-pick-5.wav",
+   "out": "ui/item-pick/item-pick-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/item-drop-1.wav",
+   "out": "ui/item-drop/item-drop-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/item-drop-2.wav",
+   "out": "ui/item-drop/item-drop-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/item-drop-3.wav",
+   "out": "ui/item-drop/item-drop-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/item-drop-4.wav",
+   "out": "ui/item-drop/item-drop-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/inventory-items/item-drop-5.wav",
+   "out": "ui/item-drop/item-drop-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/coins-rewards/heart-1.wav",
+   "out": "ui/heart/heart-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/coins-rewards/heart-2.wav",
+   "out": "ui/heart/heart-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/coins-rewards/heart-3.wav",
+   "out": "ui/heart/heart-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/coins-rewards/heart-4.wav",
+   "out": "ui/heart/heart-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/coins-rewards/heart-5.wav",
+   "out": "ui/heart/heart-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/coins-rewards/reward-fanfare-1.wav",
+   "out": "ui/reward-fanfare/reward-fanfare-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/coins-rewards/reward-fanfare-2.wav",
+   "out": "ui/reward-fanfare/reward-fanfare-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/coins-rewards/reward-fanfare-3.wav",
+   "out": "ui/reward-fanfare/reward-fanfare-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/coins-rewards/reward-fanfare-4.wav",
+   "out": "ui/reward-fanfare/reward-fanfare-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/01 UI Sounds/coins-rewards/reward-fanfare-5.wav",
+   "out": "ui/reward-fanfare/reward-fanfare-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/11 Jingles/secret-found-warm.wav",
+   "out": "jingles/secret-found-warm-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/11 Jingles/item-get-warm.wav",
+   "out": "jingles/item-get-warm-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/11 Jingles/achievement-warm.wav",
+   "out": "jingles/achievement-warm-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/step-carpet-1.wav",
+   "out": "foley/step-carpet/step-carpet-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/step-carpet-2.wav",
+   "out": "foley/step-carpet/step-carpet-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/step-carpet-3.wav",
+   "out": "foley/step-carpet/step-carpet-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/step-carpet-4.wav",
+   "out": "foley/step-carpet/step-carpet-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/step-carpet-5.wav",
+   "out": "foley/step-carpet/step-carpet-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/step-carpet-6.wav",
+   "out": "foley/step-carpet/step-carpet-6.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/step-carpet-7.wav",
+   "out": "foley/step-carpet/step-carpet-7.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/step-carpet-8.wav",
+   "out": "foley/step-carpet/step-carpet-8.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/step-carpet-9.wav",
+   "out": "foley/step-carpet/step-carpet-9.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/land-carpet.wav",
+   "out": "foley/land-carpet/land-carpet-1.ogg",
+   "gain_db": -8
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/land-carpet-2.wav",
+   "out": "foley/land-carpet/land-carpet-2.ogg",
+   "gain_db": -8
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/land-carpet-3.wav",
+   "out": "foley/land-carpet/land-carpet-3.ogg",
+   "gain_db": -8
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/land-carpet-4.wav",
+   "out": "foley/land-carpet/land-carpet-4.ogg",
+   "gain_db": -8
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/10 Footsteps/land-carpet-5.wav",
+   "out": "foley/land-carpet/land-carpet-5.ogg",
+   "gain_db": -8
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/20 Combat & Impacts SFX/whooshes-swings/dash-whoosh-1.wav",
+   "out": "foley/dash-whoosh/dash-whoosh-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/20 Combat & Impacts SFX/whooshes-swings/dash-whoosh-2.wav",
+   "out": "foley/dash-whoosh/dash-whoosh-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/20 Combat & Impacts SFX/whooshes-swings/dash-whoosh-3.wav",
+   "out": "foley/dash-whoosh/dash-whoosh-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/20 Combat & Impacts SFX/whooshes-swings/dash-whoosh-4.wav",
+   "out": "foley/dash-whoosh/dash-whoosh-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/20 Combat & Impacts SFX/whooshes-swings/dash-whoosh-5.wav",
+   "out": "foley/dash-whoosh/dash-whoosh-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/07 Story SFX/whoosh-soft.wav",
+   "out": "foley/whoosh-soft/whoosh-soft-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/19 Magic & Fantasy SFX/relics-wands/spellbook-page-1.wav",
+   "out": "foley/spellbook-page/spellbook-page-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/19 Magic & Fantasy SFX/relics-wands/spellbook-page-2.wav",
+   "out": "foley/spellbook-page/spellbook-page-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/19 Magic & Fantasy SFX/relics-wands/spellbook-page-3.wav",
+   "out": "foley/spellbook-page/spellbook-page-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/19 Magic & Fantasy SFX/relics-wands/spellbook-page-4.wav",
+   "out": "foley/spellbook-page/spellbook-page-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/19 Magic & Fantasy SFX/relics-wands/spellbook-page-5.wav",
+   "out": "foley/spellbook-page/spellbook-page-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/07 Story SFX/page-turn-1.wav",
+   "out": "foley/story-page/page-turn-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/07 Story SFX/page-turn-2.wav",
+   "out": "foley/story-page/page-turn-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/07 Story SFX/book-close.wav",
+   "out": "foley/book-close/book-close-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/03 Cafe & Kitchen SFX/cups-dishes/cup-place-1.wav",
+   "out": "foley/cup-place/cup-place-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/03 Cafe & Kitchen SFX/cups-dishes/cup-place-2.wav",
+   "out": "foley/cup-place/cup-place-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/03 Cafe & Kitchen SFX/cups-dishes/cup-place-3.wav",
+   "out": "foley/cup-place/cup-place-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/03 Cafe & Kitchen SFX/cups-dishes/cup-place-4.wav",
+   "out": "foley/cup-place/cup-place-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/03 Cafe & Kitchen SFX/cups-dishes/cup-place-5.wav",
+   "out": "foley/cup-place/cup-place-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/03 Cafe & Kitchen SFX/cups-dishes/cup-place-6.wav",
+   "out": "foley/cup-place/cup-place-6.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/02 Farm SFX/crops-harvest/drink-1.wav",
+   "out": "foley/drink/drink-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/02 Farm SFX/crops-harvest/drink-2.wav",
+   "out": "foley/drink/drink-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/02 Farm SFX/crops-harvest/drink-3.wav",
+   "out": "foley/drink/drink-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/02 Farm SFX/crops-harvest/drink-4.wav",
+   "out": "foley/drink/drink-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/02 Farm SFX/crops-harvest/drink-5.wav",
+   "out": "foley/drink/drink-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/02 Farm SFX/crops-harvest/drink-6.wav",
+   "out": "foley/drink/drink-6.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/13 Holiday SFX/toys-treats/treat-crunch-1.wav",
+   "out": "foley/treat-crunch/treat-crunch-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/13 Holiday SFX/toys-treats/treat-crunch-2.wav",
+   "out": "foley/treat-crunch/treat-crunch-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/13 Holiday SFX/toys-treats/treat-crunch-3.wav",
+   "out": "foley/treat-crunch/treat-crunch-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/13 Holiday SFX/toys-treats/treat-crunch-4.wav",
+   "out": "foley/treat-crunch/treat-crunch-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/13 Holiday SFX/toys-treats/treat-crunch-5.wav",
+   "out": "foley/treat-crunch/treat-crunch-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/13 Holiday SFX/toys-treats/treat-crunch-6.wav",
+   "out": "foley/treat-crunch/treat-crunch-6.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/02 Farm SFX/crops-harvest/eat-1.wav",
+   "out": "foley/eat/eat-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/02 Farm SFX/crops-harvest/eat-2.wav",
+   "out": "foley/eat/eat-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/02 Farm SFX/crops-harvest/eat-3.wav",
+   "out": "foley/eat/eat-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/02 Farm SFX/crops-harvest/eat-4.wav",
+   "out": "foley/eat/eat-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/02 Farm SFX/crops-harvest/eat-5.wav",
+   "out": "foley/eat/eat-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/02 Farm SFX/crops-harvest/eat-6.wav",
+   "out": "foley/eat/eat-6.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/13 Holiday SFX/gifts-wrapping/ribbon-slide-1.wav",
+   "out": "foley/ribbon-slide/ribbon-slide-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/13 Holiday SFX/gifts-wrapping/ribbon-slide-2.wav",
+   "out": "foley/ribbon-slide/ribbon-slide-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/13 Holiday SFX/gifts-wrapping/ribbon-slide-3.wav",
+   "out": "foley/ribbon-slide/ribbon-slide-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/13 Holiday SFX/gifts-wrapping/ribbon-slide-4.wav",
+   "out": "foley/ribbon-slide/ribbon-slide-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/13 Holiday SFX/gifts-wrapping/ribbon-slide-5.wav",
+   "out": "foley/ribbon-slide/ribbon-slide-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/13 Holiday SFX/gifts-wrapping/ribbon-slide-6.wav",
+   "out": "foley/ribbon-slide/ribbon-slide-6.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/12 Nature SFX & Ambience/ambience/fireplace-room-1.wav",
+   "out": "ambience/fireplace-room-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/12 Nature SFX & Ambience/ambience/fireplace-room-2.wav",
+   "out": "ambience/fireplace-room-2.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/12 Nature SFX & Ambience/ambience/fireplace-room-3.wav",
+   "out": "ambience/fireplace-room-3.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/12 Nature SFX & Ambience/ambience/fireplace-room-4.wav",
+   "out": "ambience/fireplace-room-4.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/12 Nature SFX & Ambience/ambience/fireplace-room-5.wav",
+   "out": "ambience/fireplace-room-5.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-music",
+   "pack": "cozy-lofi-beats-ogg-calm.zip",
+   "path": "bedroom-desk-calm.ogg",
+   "out": "music/bedroom-desk-calm.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-music",
+   "pack": "cozy-lofi-beats-ogg-calm.zip",
+   "path": "cat-nap-calm.ogg",
+   "out": "music/cat-nap-calm.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-music",
+   "pack": "cozy-lofi-beats-ogg-calm.zip",
+   "path": "window-seat-calm.ogg",
+   "out": "music/window-seat-calm.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-music",
+   "pack": "cozy-lofi-beats-ogg-calm.zip",
+   "path": "sunday-morning-calm.ogg",
+   "out": "music/sunday-morning-calm.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-music",
+   "pack": "cozy-cafe-music-ogg-calm.zip",
+   "path": "rainy-window-calm.ogg",
+   "out": "music/rainy-window-calm.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-music",
+   "pack": "cozy-cafe-music-ogg-calm.zip",
+   "path": "tea-garden-calm.ogg",
+   "out": "music/tea-garden-calm.ogg",
+   "gain_db": 0
+  }
+ ]
+}

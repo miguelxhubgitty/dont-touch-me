@@ -35,3 +35,6 @@ Thumbs.db
 .idea/
 .vscode/
 *~
+
+# Purchased audio: extracted locally by tools/audio/import_licensed_audio.py, never committed.
+audio/licensed/

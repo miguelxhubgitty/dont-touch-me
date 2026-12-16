@@ -1,6 +1,7 @@
 extends Node2D
 ## One clock owns every pose. No asynchronous reactions or overlapping tweens.
 const AudioManager = preload("res://scripts/audio_manager.gd")
+const RoomSound = preload("res://scripts/room_sound.gd")
 const WardrobeMenu = preload("res://scripts/customization/wardrobe_menu.gd")
 const RoomFloor = preload("res://scripts/room_floor.gd")
 const DeveloperAnnoyanceMeter = preload("res://scripts/developer_annoyance_meter.gd")
@@ -126,6 +127,8 @@ var customization_settings: Button
 var last_size := Vector2.ZERO
 var font: Font
 var audio_manager: Node
+## Purchased foley, UI, ambience and music around the blob (plans/audio-pass.md).
+var room_sound: Node
 ## Cosmetic attachments (plans/customization.md); null until something is equipped.
 var attachments = null
 
@@ -177,6 +180,10 @@ func _ready() -> void:
 		if player and not discovery.store_open():
 			customization.grant_move_in_items()
 			companion.recover_duet_reward()
+	room_sound = RoomSound.new()
+	room_sound.name = "RoomSound"
+	add_child(room_sound)
+	room_sound.setup(self, audio_manager)
 	# On the initial launch only; respected by the saved mute preference.
 	if discovery == null or not discovery.store_open():
 		audio_manager.play_event("user.game_start")
