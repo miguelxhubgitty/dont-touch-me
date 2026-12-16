@@ -857,3 +857,11 @@ the stock art notice in the generator and required its licence in the pack. Adde
 private staging and a desktop lock requirement. The default export excludes licensed audio.
 The [review record](../plans/audiovisual-candidate.md#expansion-and-verification) covers
 the Windows playtest and subsequent checks. Original vocals and M4 remain deferred.
+
+## 2026-12-16 · Desktop release startup
+
+A clean process exit hid a limited room with only Settings and Help. The desktop save lock
+was missing, so the ordinary player path stayed off. The release check now requires a positive
+startup signal with a writable fresh profile and initialized player systems. An isolated copy
+without the DLL failed. The complete executable passed, and both desktop packages retained their
+matching libraries. Android remained free of the desktop descriptor and binaries.

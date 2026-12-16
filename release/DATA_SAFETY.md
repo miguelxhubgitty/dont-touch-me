@@ -1,13 +1,12 @@
 # Google Play Data safety — owner review draft
 
-Audit date: 2026-10-29. Scope: the version 1.0 game in `scripts/blob.gd`, `main.tscn`, `project.godot`, Android export presets, and the generated Android APK manifest. Release tools, tests, GitHub, and store services are not app runtime features.
+Alpha 0.1.2 draft updated December 16, 2026. Scope includes the local save system, external privacy link and unsigned Android bundle manifest. Confirm the final signed build separately.
 
 ## Code findings
 
-- The shipped scene contains one Node2D with one GDScript. The script processes pointer coordinates, timers, a random generator, annoyance, expressions, and drawing geometry in memory.
-- No gameplay FileAccess/DirAccess writes, databases, player profiles, account identifiers, analytics SDKs, advertisements, billing, chat, user-content uploads, or authentication.
-- No HTTPRequest, HTTPClient, WebSocket, multiplayer peer, network URL, shell execution, or external service calls in shipped gameplay code.
-- Android export disables INTERNET. The test APK manifest has no `uses-permission` declarations. Manifest checks are repeated on the final APK in `BUILD_REPORT.md`.
+- SaveStore writes progress locally, including relationship history, discoveries and room layout. No server account is required.
+- The privacy button opens the public policy in a browser. Do not treat that website visit as offline play.
+- The unsigned 0.1.2 AAB manifest declares no uses-permission entries and disables Android backup. Recheck the signed artifact.
 - Godot may write local technical logs/cache. The game has no code to upload them. Local engine diagnostics are not a claim that no filesystem activity occurs.
 - This is code/manifest inspection, not packet-capture testing or a source-level audit of every line of the compiled Godot engine. The iOS binary remains unbuilt and unaudited.
 
@@ -18,7 +17,7 @@ Audit date: 2026-10-29. Scope: the version 1.0 game in `scripts/blob.gd`, `main.
 | Does the app collect or share required user data types? | **No** | No off-device data transmission by the game or embedded collection SDKs identified. |
 | Data shared with third parties | **None** | No sharing path in game code. |
 | Account creation methods | **App does not allow users to create an account** | No sign-in or account system. |
-| Account deletion | Not applicable to in-app accounts | There are no in-app accounts or stored profiles. Do not create a fictitious deletion website. |
+| Account deletion | Not applicable to in-app accounts | Local saves are independent of accounts. Do not create a fictitious deletion website. |
 | Advertising ID | **Not used** | No ad SDK/ID access; no AD_ID permission. |
 | Ads declaration | **No ads** | No advertisements or ad SDK. |
 | In-app purchases | **None** | No billing implementation. Store purchase of the app itself, if chosen later, is separate. |
