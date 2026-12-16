@@ -38,3 +38,6 @@ Thumbs.db
 
 # Purchased audio: extracted locally by tools/audio/import_licensed_audio.py, never committed.
 audio/licensed/
+
+# Local universal Godot save adapter
+native/save_lock/profile_lock.dylib
