@@ -144,7 +144,7 @@ func advance(actor: Node2D, movement, delta: float, was_walking: bool) -> bool:
 		elapsed = minf(ENTRY_TIME, elapsed + delta)
 		var blend := smoothstep(0.0, ENTRY_TIME, elapsed)
 		offset = (target.mattress - target.point) * blend
-		support = target.height * blend + ENTRY_HOP * sin(PI * elapsed / ENTRY_TIME)
+		support = target.height * blend + ENTRY_HOP * pow(sin(PI * elapsed / ENTRY_TIME), 2.0)
 		if elapsed >= ENTRY_TIME:
 			phase = Phase.SLEEP
 			movement.status = "Sleeping in bed"
