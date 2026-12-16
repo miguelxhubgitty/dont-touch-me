@@ -3,6 +3,7 @@ extends SceneTree
 func _initialize() -> void:
 	var text := "Don't Touch Me — Engine and Third-Party Notices\n\n"
 	text += "The game uses Godot Engine and its bundled components, including the engine's fallback font. These notices do not grant a license to the game's original code or artwork.\n\n"
+	text += "STOCK PLAYTEST ART\n==================\nBed, Day Cap and Soft Scarf: Microsoft Fluent Emoji, copyright Microsoft Corporation, MIT License. The full notice is in assets/customization/player/MICROSOFT-LICENSE.txt.\nStool: \"Stool\" by gramzon, Openclipart, CC0.\nNightcap: \"Nightcap\" by Speedster, based on \"Elf hat\" by secretlondon, Openclipart, CC0.\nSide Table: \"Table from Glitch\", simplified by anarres, Openclipart, CC0.\nWoven Mat: \"Carpet Pattern\" by rfc1394a, Openclipart, CC0.\nSource links and the adapted files' hashes are in assets/customization/asset_map.json.\n\n"
 	text += "GODOT ENGINE\n=============\n" + Engine.get_license_text() + "\n\n"
 	text += "BUNDLED COMPONENT COPYRIGHTS\n===========================\n"
 	for component in Engine.get_copyright_info():
@@ -38,6 +39,7 @@ func _initialize() -> void:
 			quit(1)
 			return
 		text += "\n" + notice + "\n"
+	text += "\nCozy SFX Complete by Spaceyyy\nCozy Music Complete by Spaceyyy\n"
 	text = text.strip_edges().replace("\r\n", "\n") + "\n"
 	const OUTPUT := "res://THIRD_PARTY_NOTICES.txt"
 	if "--check" in OS.get_cmdline_user_args():

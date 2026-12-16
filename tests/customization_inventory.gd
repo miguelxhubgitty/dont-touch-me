@@ -32,6 +32,12 @@ func check(ok: bool, message: String) -> void:
 		printerr("FAIL: " + message)
 
 func run() -> void:
+	check(Customization.player_platform(true, true, false, true, false, true), "Windows source route")
+	check(Customization.player_platform(false, true, true, true, false, true), "Opted-in Windows export")
+	check(not Customization.player_platform(false, true, true, true, false, false), "Desktop needs lock")
+	check(not Customization.player_platform(false, true, false, true, false, true), "Ordinary export stays unchanged")
+	check(Customization.player_platform(false, false, true, false, true, false), "Opted-in mobile route")
+	check(not Customization.player_platform(false, false, true, false, false, false), "No unqualified Web route")
 	catalog_rules()
 	game_catalog()
 	inventory_rules()

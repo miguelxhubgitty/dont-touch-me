@@ -62,6 +62,7 @@ try {
         [IO.File]::WriteAllText($presets, ([regex]::Replace([IO.File]::ReadAllText($presets), '(?m)^version/code=\d+', 'version/code=987654')))
         Invoke-Git -Arguments @('add', 'scripts/blob.gd', 'project.godot', 'export_presets.cfg')
         Invoke-Git -Arguments @('commit', '--quiet', '-m', 'Fixture: simulate future gameplay and version changes')
+        $nativeHash = (Get-FileHash -LiteralPath 'scripts/blob_animationplayer.gd').Hash
         $projectHash = (Get-FileHash -LiteralPath $project).Hash
         $audioExclusions = @([IO.File]::ReadAllLines($presets) | Where-Object { $_ -match '^exclude_filter=' })
         $beforeIndex = Invoke-Git -Arguments @('write-tree')
@@ -71,6 +72,9 @@ try {
         & ./release/tools/apply_aesthetics.ps1 -AestheticRef $aesthetic
         $blob = [IO.File]::ReadAllText((Join-Path $fixture 'scripts/blob.gd'))
         Assert-Workflow ($blob.Contains('WORKFLOW_FUTURE_GAMEPLAY := 42')) 'New gameplay survives integration'
+        Assert-Workflow ($blob.Contains('Color(INK, intro_alpha), canvas, true)')) 'Shared intro keeps the current canvas and title face'
+        Assert-Workflow ($blob.Contains('Typography.width(bubble, size)')) 'Reaction bubbles use release typography metrics'
+        Assert-Workflow ((Get-FileHash -LiteralPath 'scripts/blob_animationplayer.gd').Hash -eq $nativeHash) 'Native renderer still delegates to shared intro'
         Assert-Workflow ($blob.Contains('Typography.BODY_FONT')) 'Runtime typography is applied'
         Assert-Workflow ((Get-FileHash -LiteralPath $project).Hash -eq $projectHash) 'Project metadata is not overwritten'
         Assert-Workflow ([IO.File]::ReadAllText($presets).Contains('version/code=987654')) 'New export version survives'

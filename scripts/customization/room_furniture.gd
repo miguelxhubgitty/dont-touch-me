@@ -728,8 +728,8 @@ func _commit_preview() -> bool:
 		return false
 	if candidate_relocation.is_finite():
 		movement.relocate_from_placement(get_parent(), candidate_relocation)
+	arrange_note.text = "A little spot for tea. Let’s see what happens." if pending_item == "side-table" else "Placement saved"
 	pending_item = ""
-	arrange_note.text = "Placement saved"
 	return true
 
 # Start drags only after HUD controls have had first use of input.

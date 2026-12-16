@@ -108,6 +108,9 @@ func visit() -> void:
 	var saved: Dictionary = relation.facts.duplicate()
 	tick(110)
 	check(is_equal_approx(view.canvas_transform.x.length(), 1.18), "one Farther press steps back to the middle view")
+	await layout()
+	if book.celebrating():
+		await dismiss_result(book.STRETCH)
 	await tap(relation.farther, true)
 	tick(110)
 	check(view.canvas_transform.is_equal_approx(Transform2D.IDENTITY), "giving space restores the base camera")
@@ -150,8 +153,16 @@ func returning() -> void:
 	check(relation.facts == before, "poking changes no lasting relationship fact")
 	actor.next_idle_at = 1000.0
 	actor.advance(18.0)
-	check(book.receipts.has(book.SPACE) and book.toast.visible and relation.prompt.visible,
-		"passive discovery feedback keeps the approach available")
+	if items.player_session:
+		await layout()
+		if book.celebrating():
+			await dismiss_result(book.SPACE)
+		else:
+			check(book.toast.visible and book.receipts.has(book.SPACE), "subsequent discovery uses a passive card")
+		check(relation.prompt.visible, "approach remains available after discovery")
+	else:
+		check(book.receipts.has(book.SPACE) and book.toast.visible and relation.prompt.visible,
+			"passive discovery feedback keeps the approach available")
 	tick(1)
 	await layout()
 	await reach_near("after poke recovery")

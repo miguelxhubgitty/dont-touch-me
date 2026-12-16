@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 
 $root = Split-Path -Parent $PSScriptRoot
-$fast = @('behavior', 'annoyance_stage_1', 'idle_stage_2', 'animation_polish', 'android_privacy_policy', 'ios_privacy_policy', 'audio_shutdown', 'movement_continuity', 'save_store', 'customization_inventory', 'wardrobe_menu', 'spatial_movement', 'bed_sleep', 'room_arrangement')
+$fast = @('behavior', 'annoyance_stage_1', 'idle_stage_2', 'animation_polish', 'android_privacy_policy', 'ios_privacy_policy', 'audio_shutdown', 'movement_continuity', 'save_store', 'customization_inventory', 'wardrobe_menu', 'spatial_movement', 'bed_sleep', 'room_arrangement', 'room_sound')
 $audio = @('audio', 'audio_mute', 'audio_click_attenuation', 'audio_interruption_fades',
     'audio_volume_balance', 'audio_preview_menu_test', 'audio_voice_timing',
     'audio_variation', 'audio_volume_controls', 'animation_audio_cues', 'manual_landscape')
@@ -103,7 +103,7 @@ if (($Render -or $PSBoundParameters.ContainsKey('Repeat')) -and $scenarioIds.Cou
 if ($godotSuites.Count -gt 0 -or $scenarioIds.Count -gt 0) {
     # Get-Command lists every PATH match; use the first, as the shell would.
     $engine = (Get-Command $Godot -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-    $version = & $engine --version
+    $version = (& $engine --version | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $version -notmatch '^4\.7\.2\.stable(\.|$)') {
         throw "Godot 4.7.2 stable required. Found: $version"
     }

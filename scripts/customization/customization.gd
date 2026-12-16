@@ -39,7 +39,10 @@ func _ready() -> void:
 	_store = get_node_or_null("/root/SaveStore")
 	if _store != null:
 		data = _store.register(SECTION, VERSION, Inventory.default_data(), Inventory.validate, migrate_layout)
-	player_session = OS.has_feature("windows") and OS.has_feature("editor") and SAVE_STORE.uses_native_profile_lock() \
+	var desktop := OS.has_feature("windows") or OS.has_feature("linux")
+	var mobile := OS.has_feature("android") or OS.has_feature("ios")
+	player_session = player_platform(OS.has_feature("editor"), OS.has_feature("windows"), \
+		OS.has_feature("dtm_alpha"), desktop, mobile, SAVE_STORE.uses_native_profile_lock()) \
 		and not developer_profile() and (STARTER_FURNITURE + [NIGHTCAP]).all(_player_asset_ready)
 	var combined := "--dtm-playtest=combined" in OS.get_cmdline_user_args()
 	if PLAYTEST_FLAG in OS.get_cmdline_user_args() or combined:
@@ -51,6 +54,12 @@ func _ready() -> void:
 			print("Wardrobe playtest: placeholder items granted in the isolated profile ", OS.get_user_data_dir())
 		elif not player_session:
 			push_warning("Ignoring %s: it needs a debug build and an isolated profile (tests/playtest.ps1)" % PLAYTEST_FLAG)
+
+## Keep production entry separate from the debug grant path. No implicit Web opt-in.
+static func player_platform(editor: bool, windows: bool, alpha: bool, desktop: bool, mobile: bool, native_lock: bool) -> bool:
+	if editor:
+		return windows and native_lock
+	return alpha and (mobile or (desktop and native_lock))
 
 static func playtest_allowed(debug_build: bool, profile: String, user_dir: String) -> bool:
 	profile = profile.replace("\\", "/").trim_suffix("/")

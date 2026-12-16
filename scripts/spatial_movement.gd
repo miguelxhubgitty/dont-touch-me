@@ -481,7 +481,10 @@ func apply_ground_travel(actor: Node2D, ground: Vector2, next: Vector2, was_walk
 	if not travel.is_zero_approx():
 		walking = true
 		walk_direction = travel.normalized()
-		walk_fraction = fposmod((walk_fraction if was_walking else 0.0) + travel.length() / STRIDE_LENGTH, 1.0)
+		if not was_walking:
+			# Pick up a half-landed stride on its way down instead of snapping to the floor.
+			walk_fraction = 1.0 - asin(sqrt(walk_hop / HOP_HEIGHT)) / PI if walk_hop > 0.0 else 0.0
+		walk_fraction = fposmod(walk_fraction + travel.length() / STRIDE_LENGTH, 1.0)
 		var rise := sin(PI * walk_fraction)
 		walk_hop = HOP_HEIGHT * rise * rise
 	depth = next.y

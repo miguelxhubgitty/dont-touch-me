@@ -88,6 +88,12 @@ func first_discovery() -> void:
 	var partner: Node = actor.companion
 	partner.next_offer = partner.room_time
 	check(not partner.try_offer(), "pending discovery prevents a simultaneous invitation")
+	await tap(onboarding.reveal, true)
+	check(book.book_scroll.get_global_rect().encloses(book.entries[book.HUMMING].get_global_rect()),
+		"first Handbook link displays the focused discovery")
+	await press(KEY_ESCAPE)
+	onboarding._show_entry(book.HUMMING)
+	await layout()
 	await check_furniture_from_discovery()
 	await tap(onboarding.reveal, true)
 	check(book.book.is_visible_in_tree() and book.entries[book.HUMMING].has_focus(), "discovery link focuses the actual note")

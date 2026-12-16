@@ -65,8 +65,27 @@ class AudioApprovalTests(unittest.TestCase):
         self.assertIn('assets/customization/*.json', filters)
         self.assertEqual(release.audio_export_filters(filters), filters)
         self.assertIn('audio/prototypes/*', filters)
+        self.assertIn('audio/licensed/*', filters)
         self.assertIn('audio/voice/puppy_real_3.ogg.import', filters)
         self.assertNotIn('audio/voice/puppy_real_1.ogg', filters)
+
+
+    def test_private_alpha_requires_explicit_opt_in_and_round_trips(self):
+        ordinary = (ROOT / 'export_presets.cfg').read_text()
+        with patch.object(release, 'private_alpha', return_value=True), patch.object(
+                release, 'licensed_streams', return_value={}):
+            private = release.audio_export_filters(ordinary)
+            self.assertIn('manual_ios_orientation,dtm_alpha', private)
+            self.assertIn('audio/licensed/IMPORTED.json', private)
+            self.assertNotIn('audio/licensed/*', private)
+            self.assertIn('audio/room_sounds.json', private)
+            self.assertEqual(private, release.audio_export_filters(private))
+        self.assertEqual(ordinary, release.audio_export_filters(private))
+
+    def test_stale_receipt_is_refused(self):
+        with patch.object(release, 'load', return_value={'manifest_sha256': 'stale'}):
+            with self.assertRaisesRegex(RuntimeError, 'Stale licensed'):
+                release.licensed_streams()
 
 
 class AudioPackTests(unittest.TestCase):
@@ -92,7 +111,8 @@ class AudioPackTests(unittest.TestCase):
         self.assertEqual(result['pack_sha256'], release.sha(self.path))
 
     def test_leaked_candidate_raw_or_compiled_media_is_rejected(self):
-        for leak in ('audio/candidate_pack/event_assignments.json',
+        for leak in ('audio/candidate_pack/event_assignments.json', 'audio/room_sounds.json',
+                     'audio/licensed/IMPORTED.json', 'tools/audio/licensed_audio.json',
                      'audio/prototypes/noncommercial.wav.import',
                      '.godot/imported/noncommercial.wav.sample', 'outside-audio/unreviewed.mp3'):
             with self.subTest(leak=leak):
@@ -121,6 +141,7 @@ class AudioPackTests(unittest.TestCase):
         self.assertEqual(names, [
             'assets/customization/asset_map.json',
             'assets/customization/items.json',
+            'assets/customization/player/MICROSOFT-LICENSE.txt',
             'assets/customization/room_layout.json',
             'assets/customization/slots.json',
         ])

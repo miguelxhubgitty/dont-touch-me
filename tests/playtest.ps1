@@ -17,8 +17,8 @@ Add -Relationship to try slow approach, trust, and petting with the isolated Han
 Player mode uses the ordinary Windows source entry with no developer flags or grants.
 -TimeScale runs game time faster (Godot's --time-scale) to shorten waits; sound keeps normal speed,
 so use it for waiting, not for timed duets or judging feel.
--Godot must name Godot's console build on Windows (the default `godot` shim does); the windowed
-build returns no exit code, so the import check would fail.
+Use -Godot to select a specific Godot executable. Pipe output so PowerShell waits
+for the Windows GUI executable and reports its exit code too.
 
 .EXAMPLE
 pwsh -File tests/playtest.ps1 -Feature wardrobe
@@ -93,11 +93,11 @@ foreach ($name in @('APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME
 $env:DTM_TEST_PROFILE = if ($Feature -eq 'player') { $null } else { $profileDir }
 if ($IsMacOS) { $env:HOME = $profileDir }
 # The cache directory can survive a branch change or import-sidecar cleanup.
-Write-Host 'Checking Godot resource imports…'
-$importLog = & $Godot --headless --path $root --editor --import --quit 2>&1
+Write-Host 'Checking Godot resource importsâ€¦'
+$importLog = & $Godot --headless --path $root --editor --import --quit 2>&1 | Out-String -Stream
 if ($LASTEXITCODE -ne 0 -or $importLog -match '^\s*(SCRIPT ERROR|ERROR):') {
     $importLog | ForEach-Object { Write-Host $_ }
     throw 'Godot resource import failed. The playtest did not start.'
 }
-& $Godot @arguments
+& $Godot @arguments | Out-Host
 exit $LASTEXITCODE
