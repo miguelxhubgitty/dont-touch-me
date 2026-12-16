@@ -65,6 +65,7 @@ class AudioApprovalTests(unittest.TestCase):
         self.assertIn('assets/customization/*.json', filters)
         self.assertEqual(release.audio_export_filters(filters), filters)
         self.assertIn('audio/prototypes/*', filters)
+        self.assertIn('audio/licensed/*', filters)
         self.assertIn('audio/voice/puppy_real_3.ogg.import', filters)
         self.assertNotIn('audio/voice/puppy_real_1.ogg', filters)
 

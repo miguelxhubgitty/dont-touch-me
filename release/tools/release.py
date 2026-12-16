@@ -147,7 +147,7 @@ def approved_audio():
 
 def audio_export_filters(text):
     streams = approved_audio()
-    excludes = {'audio/candidate_pack/*', 'audio/prototypes/*'}
+    excludes = {'audio/candidate_pack/*', 'audio/prototypes/*', 'audio/licensed/*'}
     for path in (ROOT / 'audio').rglob('*'):
         relative = path.relative_to(ROOT).as_posix()
         if path.suffix.lower() in AUDIO_SOURCE_EXTENSIONS and relative not in streams:
