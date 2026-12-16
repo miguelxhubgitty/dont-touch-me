@@ -39,7 +39,7 @@ func _ready() -> void:
 	_store = get_node_or_null("/root/SaveStore")
 	if _store != null:
 		data = _store.register(SECTION, VERSION, Inventory.default_data(), Inventory.validate, migrate_layout)
-	var desktop := OS.has_feature("windows") or OS.has_feature("linux")
+	var desktop := OS.has_feature("windows") or OS.has_feature("linux") or OS.has_feature("macos")
 	var mobile := OS.has_feature("android") or OS.has_feature("ios")
 	player_session = player_platform(OS.has_feature("editor"), OS.has_feature("windows"), \
 		OS.has_feature("dtm_alpha"), desktop, mobile, SAVE_STORE.uses_native_profile_lock()) \

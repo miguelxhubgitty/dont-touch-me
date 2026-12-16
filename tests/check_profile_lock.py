@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from queue import Empty, Queue
 import subprocess
+import sys
 import tempfile
 from threading import Thread
 import time
@@ -22,6 +23,8 @@ def check_profile_lock(godot, profile):
         **dict.fromkeys(("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME",
                          "DTM_TEST_PROFILE"), str(profile)),
     }
+    if sys.platform == "darwin":
+        env["HOME"] = str(profile)
     args = [godot, "--headless", "--max-fps", "30", "--audio-driver", "Dummy", "--path", str(ROOT),
             "--script", "res://tests/profile_lock_worker.gd", "--"]
 

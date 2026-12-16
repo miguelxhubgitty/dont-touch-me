@@ -31,7 +31,7 @@ TARGETS = {
     'android-aab': ('Android AAB Unsigned', 'android_source.zip', 'dont-touch-me-unsigned.aab', False),
     'linux': ('Linux', 'linux_release.x86_64', 'DontTouchMe.x86_64', False),
     'macos': ('macOS', 'macos.zip', 'DontTouchMe.zip', False),
-    'ios': (None, 'ios.zip', None, False),
+    'ios': ('iOS', 'ios.zip', 'DontTouchMe.pck', False),
 }
 FORMATS = {'windows': ['windows-zip','windows-directory'], 'web': ['web-zip','web-directory'],
            'android-apk': ['android-debug-apk'], 'android-aab': [], 'linux': ['linux-zip','linux-directory'], 'macos': ['macos-zip','macos-app'], 'ios': []}
@@ -69,7 +69,7 @@ def macos_signing_defaults(text):
             text += f'\n[preset.{index}.options]\ncodesign/codesign=1\n'
     return text
 
-def inspect_macos_zip(path):
+def inspect_macos_zip(path, player_smoke=None):
     """Check bundle structure everywhere, and verify native signatures on macOS."""
     with zipfile.ZipFile(path) as archive:
         if archive.testzip():
@@ -98,6 +98,10 @@ def inspect_macos_zip(path):
             checked = subprocess.run(['/usr/bin/codesign','--verify','--all-architectures','--deep','--strict',str(Path(folder)/bundle)], capture_output=True, text=True)
             if checked.returncode:
                 raise RuntimeError('macOS app signature verification failed: '+checked.stderr.strip())
+            if player_smoke:
+                app = Path(folder) / bundle
+                check_mac_lock(app / 'Contents/Frameworks/profile_lock.dylib')
+                result['runtime'] = player_smoke(Path(folder) / executable, 'macos')
         result['signing'] = 'codesign strict verification passed for all architectures; notarization not checked'
     return result
 
@@ -182,14 +186,55 @@ def licensed_streams():
 
 LOCK_DIR = 'native/save_lock'
 DESCRIPTOR = 'native/profile_lock.gdextension'
-DESKTOP_LIBS = {'windows': 'profile_lock.dll', 'linux': 'profile_lock.so'}
+DESKTOP_LIBS = {'windows': 'profile_lock.dll', 'linux': 'profile_lock.so', 'macos': 'profile_lock.dylib'}
+
+
+def ios_presets(text, catalog, team):
+    """Only for a disposable local copy. Never write team data into the checkout."""
+    build = catalog.get('ios_build_version')
+    version = catalog['native_version']
+    if type(build) is not int or build <= 2 or version != catalog['version'].split('-')[0] or tuple(map(int, version.split('.'))) <= (0, 1, 1):
+        raise RuntimeError('Set a new iOS release version and ios_build_version above build 2')
+    if not re.fullmatch('[A-Z0-9]{10}', team):
+        raise RuntimeError('Set DTM_IOS_TEAM_ID locally')
+    sections = re.split(r'(?=^\[preset\.\d+\]$)', text, flags=re.M)
+    selected = [s for s in sections if 'name="iOS"' in s.splitlines()]
+    if len(selected) != 1:
+        raise RuntimeError('Expected one production iOS preset')
+    section = selected[0]
+    required = {'platform="iOS"', 'application/export_project_only=true',
+                'application/bundle_identifier="com.littlebutterflyproductions.donttouchme"',
+                'application/targeted_device_family=0', 'application/min_ios_version="15.0"'}
+    if not required.issubset(section.splitlines()):
+        raise RuntimeError('Unexpected production iOS identity, family or export mode')
+    options = re.sub(r'(?m)^application/(app_store_team_id|version|short_version)=.*\n?', '', section)
+    sections[sections.index(section)] = (options.rstrip() + f'\napplication/app_store_team_id="{team}"\n'
+        f'application/short_version="{version}"\napplication/version="{build}"\n\n')
+    return ''.join(sections)
+
+
+def check_mac_lock(library):
+    # Godot signs the embedded copy, so compare linker identities for both slices.
+    def identities(path):
+        if not path.is_file():
+            raise RuntimeError('Missing macOS save lock')
+        output = subprocess.check_output(['xcrun', 'dwarfdump', '--uuid', path], text=True)
+        return dict(re.findall(r'UUID: ([0-9A-Fa-f-]+) \(([^)]+)\)', output))
+    def code(path):
+        return subprocess.check_output(['xcrun', 'otool', '-arch', 'all', '-X', '-t', path])
+
+    local = ROOT / LOCK_DIR / DESKTOP_LIBS['macos']
+    shipped = identities(library)
+    if (set(shipped.values()) != {'arm64', 'x86_64'} or shipped != identities(local)
+            or code(library) != code(local)):
+        raise RuntimeError('Wrong macOS save lock or missing architecture')
 
 
 def release_filters(text):
     # Leave source runs and non-desktop packs independent of the release adapter.
     sections = re.split(r'(?=^\[preset\.\d+\]$)', audio_export_filters(text), flags=re.M)
     for i, section in enumerate(sections):
-        desktop = re.search(r'^platform="(Windows Desktop|Linux)"$', section, re.M)
+        desktop = re.search(r'^platform="(Windows Desktop|Linux|macOS)"$', section, re.M)
         prefix = '' if desktop and private_alpha() else 'native/*,'
         sections[i] = re.sub(r'^exclude_filter="(?:native/\*,)?', 'exclude_filter="' + prefix, section, flags=re.M)
     return ''.join(sections)
@@ -199,9 +244,9 @@ def check_player_pack(pack, key):
     desktop = key in DESKTOP_LIBS
     cfg = '.godot/extension_list.cfg'
     registered = pack.read(cfg).splitlines() if cfg in pack.namelist() else []
+    if (desktop or key == 'ios') and b'dtm_alpha' not in pack.read('project.binary'):
+        raise RuntimeError('Missing full player feature: ' + key)
     if desktop:
-        if b'dtm_alpha' not in pack.read('project.binary'):
-            raise RuntimeError('Missing full player feature: ' + key)
         if ('res://' + DESCRIPTOR).encode() not in registered or DESCRIPTOR not in pack.namelist():
             raise RuntimeError('Desktop save lock is not registered: ' + key)
     else:
@@ -463,6 +508,8 @@ class Release:
         with log.open('w', encoding='utf-8') as stream:
             env=dict(os.environ)
             if profile:
+                if sys.platform == 'darwin':
+                    env['HOME'] = str(profile)
                 env.update(APPDATA=profile, LOCALAPPDATA=profile, XDG_DATA_HOME=profile,
                            XDG_CONFIG_HOME=profile, XDG_CACHE_HOME=profile)
             # A persistent Gradle child can keep Godot's Windows console launcher
@@ -490,7 +537,16 @@ class Release:
                 if not (self.jdk / 'bin' / ('java.exe' if os.name == 'nt' else 'java')).is_file(): missing.append('JDK 17')
                 if key == 'android-apk' and not Path(self.settings.get('debug_keystore','__missing__')).is_file(): missing.append('existing debug keystore')
                 if key == 'android-aab' and not self.bundletool.is_file(): missing.append('Bundletool JAR (set BUNDLETOOL)')
-            if key == 'ios': missing += ['macOS/Xcode export host, Apple Team ID, provisioning and authorized signing; no iOS preset fabricated']
+            if key == 'ios':
+                if sys.platform != 'darwin' or not shutil.which('xcodebuild'):
+                    missing.append('Mac with Xcode')
+                if not os.environ.get('DTM_IOS_TEAM_ID') or not self.catalog.get('ios_build_version'):
+                    missing.append('local DTM_IOS_TEAM_ID and catalog ios_build_version')
+            if key == 'macos':
+                if sys.platform != 'darwin':
+                    missing.append('Mac required for universal player verification')
+                elif not (ROOT / LOCK_DIR / DESKTOP_LIBS[key]).is_file():
+                    missing.append('run sh native/save_lock/build_macos.sh before private sync')
             result[key] = {'export_possible': not missing, 'missing':missing, 'preset':preset}
         save(self.out / 'prerequisites.json', result)
         return result
@@ -541,6 +597,9 @@ class Release:
         hashes = {p:sha(ROOT/p,True) for p in paths}
         if private_alpha():
             hashes.update(licensed_streams())
+            mac_library = LOCK_DIR + '/' + DESKTOP_LIBS['macos']
+            if (ROOT / mac_library).is_file():
+                hashes[mac_library] = sha(ROOT / mac_library)
         return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
 
     def current_validation(self):
@@ -553,17 +612,56 @@ class Release:
         paths += ['release/'+entry['file'] for entry in load(ROOT/'release/assets-inventory.json')['files']]
         return {p:sha(ROOT/p,True) for p in sorted(set(paths))}
 
+    def ios_project(self, raw):
+        # Keep both the local team identifier and generated Xcode files out of Git.
+        with tempfile.TemporaryDirectory(prefix='ios-', dir=self.out) as temporary:
+            stage = Path(temporary)
+            files = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')
+            for name in [*files, *licensed_streams()]:
+                if not name or name.startswith('native/'):
+                    continue
+                path = stage / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / name, path)
+            presets = stage / 'export_presets.cfg'
+            presets.write_text(ios_presets(presets.read_text(), self.catalog, os.environ['DTM_IOS_TEAM_ID']))
+            engine = [self.godot, '--headless', '--path', stage]
+            self.run([*engine, '--import'], 'ios-import')
+            pack = stage.parent / (stage.name + '.zip')
+            try:
+                self.run([*engine, '--export-pack', 'iOS', pack], 'audio-pack-ios')
+                audit = inspect_audio_pack(pack, 'ios')
+            finally:
+                pack.unlink(missing_ok=True)
+            self.run([*engine, '--export-release', 'iOS', raw / 'DontTouchMe.ipa'], 'export-ios', timeout=1200)
+        plist = raw / 'DontTouchMe/DontTouchMe-Info.plist'
+        self.run([sys.executable, ROOT / 'release/tools/configure_ios_orientation_preview.py', plist], 'ios-orientation')
+        project = (raw / 'DontTouchMe.xcodeproj/project.pbxproj').read_text()
+        expected = {'PRODUCT_BUNDLE_IDENTIFIER': self.catalog['application_id'],
+                    'MARKETING_VERSION': self.catalog['native_version'],
+                    'CURRENT_PROJECT_VERSION': str(self.catalog['ios_build_version']),
+                    'TARGETED_DEVICE_FAMILY': '1', 'IPHONEOS_DEPLOYMENT_TARGET': '15.0'}
+        for key, value in expected.items():
+            found = re.findall(r'(?m)^\s*' + key + r' = "?([^";]+)"?;', project)
+            if set(found) != {value}:
+                raise RuntimeError('Unexpected Xcode setting: ' + key)
+        if (not (raw / 'DontTouchMe.pck').is_file()
+                or not (raw / 'DontTouchMe.pck').stat().st_size or any(raw.rglob('profile_lock*'))
+                or any(raw.glob('*.ipa'))):
+            raise RuntimeError('Expected an iOS project only, without a desktop adapter or IPA')
+        return audit
+
     def export(self, keys):
         clean_tree()
-        if private_alpha() and set(keys) - {'windows', 'linux', 'android-aab', 'android-apk'}:
+        if private_alpha() and set(keys) - {'windows', 'linux', 'macos', 'ios', 'android-aab', 'android-apk'}:
             raise RuntimeError('Private Alpha target not qualified for licensed distribution.')
         if any(key.startswith('android-') for key in keys):
             frozen = load(ROOT / 'release/distribution/manifest-v0.1.0-alpha.json')['release_version']
             if self.catalog['version'] == frozen.removeprefix('v'):
                 raise ValueError('Choose a new release version before exporting an Android update; the Alpha is frozen.')
             check_android_presets((ROOT / 'export_presets.cfg').read_text(encoding='utf-8'), self.catalog)
-        if not private_alpha() and set(keys).intersection(DESKTOP_LIBS):
-            raise RuntimeError('Desktop player exports require DTM_PRIVATE_ALPHA=1 and sync.')
+        if not private_alpha() and set(keys).intersection({*DESKTOP_LIBS, 'ios'}):
+            raise RuntimeError('Desktop and iOS player exports require DTM_PRIVATE_ALPHA=1 and sync.')
         self.current_validation()
         runtime = self.runtime_hash()
         availability = self.doctor()
@@ -579,25 +677,35 @@ class Release:
             raw.mkdir(parents=True, exist_ok=True)
             destination = raw / target[2]
             fingerprint = hashlib.sha256((runtime+key+sha(self.godot)+sha(self.templates/target[1])+(MACOS_RECIPE if key=='macos' else '')).encode()).hexdigest()
+            if key == 'ios':
+                fingerprint = hashlib.sha256((fingerprint + str(self.catalog['ios_build_version']) +
+                    self.catalog['native_version'] + os.environ['DTM_IOS_TEAM_ID'] +
+                    sha(ROOT / 'release/tools/configure_ios_orientation_preview.py')).encode()).hexdigest()
             if old.get('export_fingerprint') == fingerprint and old.get('runtime_fingerprint') == runtime and old.get('audio_pack') and old.get('raw_files') and all((self.out/p).is_file() and sha(self.out/p)==h for p,h in old['raw_files'].items()):
                 print(key + ': reusing validated existing export')
                 continue
             try:
-                with tempfile.TemporaryDirectory(prefix='audio-pack-', dir=self.out) as temporary:
-                    audio_pack = Path(temporary) / 'resources.zip'
-                    self.engine('--export-pack', target[0], str(audio_pack), label='audio-pack-' + key)
-                    audio_audit = inspect_audio_pack(audio_pack, key)
-                command = ['--export-debug' if target[3] else '--export-release', target[0], str(destination)]
-                if key == 'android-aab' and not (ROOT / 'android/build').is_dir():
-                    command.insert(0, '--install-android-build-template')
-                self.engine(*command, label='export-' + key, timeout=1200)
-                if key in DESKTOP_LIBS:
-                    check_library(raw, key)
-                validation = self.inspect(key, destination)
-                self.receipts['artifacts'][key] = {'status':'built','source_commit':git('rev-parse','HEAD'),'built_at':stamp(),'export_fingerprint':fingerprint,'raw_files':{p.relative_to(self.out).as_posix():sha(p) for p in raw.rglob('*') if p.is_file()},'validation':validation,'signing': validation.get('signing','ad-hoc or stronger; verify on macOS') if key=='macos' else 'debug key only' if key=='android-apk' else 'unsigned' if key in ['windows','android-aab'] else 'not applicable','formats':FORMATS[key]}
+                if key == 'ios':
+                    if any(raw.iterdir()):
+                        raise RuntimeError('Preserve the previous iOS project outside raw-ios before a fresh export')
+                    audio_audit = self.ios_project(raw)
+                    validation = {'structure':'unsigned Xcode project only', 'runtime':'pending native verification'}
+                else:
+                    with tempfile.TemporaryDirectory(prefix='audio-pack-', dir=self.out) as temporary:
+                        audio_pack = Path(temporary) / 'resources.zip'
+                        self.engine('--export-pack', target[0], str(audio_pack), label='audio-pack-' + key)
+                        audio_audit = inspect_audio_pack(audio_pack, key)
+                    command = ['--export-debug' if target[3] else '--export-release', target[0], str(destination)]
+                    if key == 'android-aab' and not (ROOT / 'android/build').is_dir():
+                        command.insert(0, '--install-android-build-template')
+                    self.engine(*command, label='export-' + key, timeout=1200)
+                    if key in DESKTOP_LIBS and key != 'macos':
+                        check_library(raw, key)
+                    validation = self.inspect(key, destination)
+                self.receipts['artifacts'][key] = {'status':'built','source_commit':git('rev-parse','HEAD'),'built_at':stamp(),'export_fingerprint':fingerprint,'raw_files':{p.relative_to(self.out).as_posix():sha(p) for p in raw.rglob('*') if p.is_file()},'validation':validation,'signing': validation.get('signing','ad-hoc or stronger; verify on macOS') if key=='macos' else 'debug key only' if key=='android-apk' else 'unsigned' if key in ['windows','android-aab','ios'] else 'not applicable','formats':FORMATS[key]}
                 print(key + ': exported and inspected')
                 self.receipts['artifacts'][key].update(runtime_fingerprint=runtime, audio_pack=audio_audit)
-            except (RuntimeError, subprocess.TimeoutExpired, OSError, zipfile.BadZipFile) as error:
+            except (RuntimeError, subprocess.SubprocessError, OSError, zipfile.BadZipFile) as error:
                 self.receipts['artifacts'][key] = {'status':'failed','error':str(error),'formats':[]}
                 print(key + ': FAILED — see logs')
             self.write_manifest()
@@ -628,7 +736,7 @@ class Release:
             if (path.parent/'index.wasm').read_bytes()[:4] != b'\0asm': raise RuntimeError('Invalid Wasm header')
             checks['threading'] = 'single-thread export; no cross-origin-isolation requirement'
         elif key == 'macos':
-            checks.update(inspect_macos_zip(path))
+            checks.update(inspect_macos_zip(path, self.player_smoke))
         else:
             with zipfile.ZipFile(path) as z:
                 reject_desktop_lock(z)
@@ -677,6 +785,8 @@ class Release:
             raw = self.out / ('android' if key.startswith('android') else key) / ('raw-' + key)
             if any(not (self.out/p).exists() or sha(self.out/p)!=h for p,h in record['raw_files'].items()):
                 raise RuntimeError('Raw export changed: ' + key)
+            if key == 'ios':
+                continue  # Never package an Xcode project for distribution.
             if key.startswith('android'):
                 file = next(raw.glob('*.apk' if key=='android-apk' else '*.aab'))
                 record['package'] = file.relative_to(self.out).as_posix()
