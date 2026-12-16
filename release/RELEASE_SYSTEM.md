@@ -85,10 +85,35 @@ Each format directory has `raw-<target>/` and, where needed, one portable ZIP. T
 - Android APK: debug-signed testing build only. The default/debug key is not a production identity.
 - Android AAB: release-mode **unsigned** preparation bundle; not Play-upload ready. Requires owner-controlled upload signing and platform verification. No production key is generated or read.
 - Linux: cross-exported x86_64 ELF; native execution remains unverified on this Windows host.
-- macOS: cross-exported universal ZIP, unsigned/not notarized; needs Mac execution/signing/notarization before normal trusted distribution. No DMG fabrication.
-- iOS: unavailable here. Requires macOS/Xcode, Team ID, provisioning, signing and native validation; follow `IOS_EXPORT.md`. A template ZIP alone is not a working iOS build.
+- macOS: universal ZIP with an ad hoc seal. See Apple preparation below. Developer ID signing and notarization are separate.
+- iOS: local Xcode project only. Follow `IOS_EXPORT.md` for native validation and separate signing gates.
 - Store SDKs, GDK/MSIXVC, SteamPipe, portal integrations, native Apple screenshots, ratings/account checks and store approvals remain platform prerequisites, not invented completed work. F-Droid is blocked by the current absence of an original-code/art FOSS license. Amazon's generic Android-phone store closed; its record covers Fire devices.
 
 All registry entries stay `not_published`, with null live URL and published-version fields. Only after separately authorized actual publication should the owner update those fields using verified URLs/version/date. A source push or local package never changes publication state automatically. Keep this release free: no payments, donations, purchases, advertising SDKs or currency integration.
 
 Tag only the finished, verified release commit. Do not move an existing tag or force-push. Committing/pushing this branch or an annotated source tag does not authorize a GitHub Release, binary upload, website deployment or store submission.
+
+## Apple preparation for the full Alpha
+
+Use a private release checkout with the reviewed presentation layer, the released
+bundle identifier, a new catalog version and verified licensed inputs. Keep
+`DTM_PRIVATE_ALPHA=1` from sync through packaging. Before sync on the Mac run
+`sh native/save_lock/build_macos.sh`. Keep the dylib ignored. Rebuild after a C
+or engine change. The release fingerprint includes the local dylib.
+
+Set catalog `native_version` to the numeric release, `macos_build_version` to the
+new Mac build and `ios_build_version` to a fresh positive integer above the last
+uploaded build (2). Supply the organization identifier locally as `DTM_IOS_TEAM_ID`.
+After normal sync and validation run
+`python3 release/tools/release.py export --targets macos ios`.
+Check both target statuses before packaging. Never distribute the raw output tree.
+
+- macOS checks the resource pack, signature, both lock architectures, linker IDs,
+  executable code and full-player startup using a temporary HOME. Also exercise two
+  installed copies, restart and crash recovery before shipping.
+- iOS uses a temporary copy without the desktop adapter, checks the pack, applies
+  the existing orientation fix and checks Xcode settings. Preserve any prior raw-ios
+  project outside the output tree before regenerating it. Open the generated
+  DontTouchMe.xcodeproj privately. Compile unsigned with CODE_SIGNING_ALLOWED=NO.
+  Match simulator ARCHS to the actual simulator libgodot.a slices. Keep devices arm64.
+  No IPA, signing, upload or store action is performed by this export.

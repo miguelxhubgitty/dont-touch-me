@@ -19,3 +19,12 @@ zig cc -target x86_64-linux-gnu.2.17 -shared -fPIC -Os -s -Wall -Wextra -Werror 
 
 After importing the project, `python -B tests/check_profile_lock.py <Godot executable>` uses a
 disposable profile to verify contention, termination, startup recovery and migration.
+
+### macOS
+
+Run `sh native/save_lock/build_macos.sh` on a Mac with Xcode and Godot 4.7.2.
+This uses the existing flock implementation and produces a local, ignored universal
+dylib. With it present, run `python3 tests/check_profile_lock.py "$(command -v godot)"`.
+Source runs without the library keep their previous behavior. A macOS Alpha export
+without the registered adapter cannot open or recover the profile. Never include the
+built library in a source push. See the release workflow for package validation.

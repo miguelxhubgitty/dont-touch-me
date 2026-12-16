@@ -2,6 +2,13 @@
 
 Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked November 28, 2026:** `main` at `bf877d0178f5` (last committed November 24). The four-animation milestone remains integrated through [PR #33](https://github.com/miguelxhubgitty/dont-touch-me/pull/33), with later mobile, audio and release-process work listed below. This file describes source control; deployed packages and App Store review status require separate verification. Use [the workflow](BRANCH_WORKFLOW.md) and [local checks](TESTING.md#development-test-runner) for new work.
 
+## Apple packaging · 16 December 2026
+
+The [Apple preparation workflow](release/RELEASE_SYSTEM.md#apple-preparation-for-the-full-alpha)
+in 5893c67 supports macOS locking and unsigned iOS project export. Intel Mac and
+Xcode fixture checks passed. Full 0.1.2 builds still require the final release
+source and licensed audio. No Apple store or publication status changed.
+
 ## Desktop packaging · 16 December 2026
 
 The [desktop startup gate](release/RELEASE_SYSTEM.md#desktop-gameplay-gate) passed in a local
