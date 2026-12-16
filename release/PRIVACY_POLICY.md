@@ -1,6 +1,6 @@
 # Privacy Policy — Don't Touch Me
 
-Last updated: November 12, 2026. Applies to version 1.0.
+Updated December 16, 2026 for Alpha 0.1.2.
 
 ## The game
 
@@ -8,7 +8,7 @@ Don't Touch Me is an offline game. It does not ask you to create an account, ent
 
 ## Information used during play
 
-The game processes taps and clicks, elapsed time, and the character's current mood and animation state on your device. These values are used to respond to your input. The game does not save a player profile or persistent gameplay history.
+The game processes taps and clicks, elapsed time, and the character's current mood and animation state on your device. These values are used to respond to your input. The game saves progress locally on your device, including discoveries, rewards, room layout, clothing and what the blob remembers about your interactions. The game does not send these saves to us. Opening the privacy link launches a separate website in your browser.
 
 ## Collection and sharing
 

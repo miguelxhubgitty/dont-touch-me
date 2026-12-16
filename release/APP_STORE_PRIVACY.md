@@ -1,6 +1,6 @@
 # Apple App Privacy — owner review draft
 
-Based on the same version 1.0 source audit as `DATA_SAFETY.md`. No iOS binary has been built on this Windows PC.
+Based on the same Alpha 0.1.2 local storage review as `DATA_SAFETY.md`. No iOS binary has been built on this Windows PC.
 
 ## Proposed declarations
 
@@ -8,7 +8,7 @@ Based on the same version 1.0 source audit as `DATA_SAFETY.md`. No iOS binary ha
 - **Tracking:** No. The game has no cross-app tracking, advertising identifiers, advertising SDKs, or tracking domains.
 - **Account creation / deletion:** No accounts exist in the game.
 - **Permissions:** The gameplay needs no camera, microphone, location, photos, contacts, notifications, or tracking permission. Inspect the generated Info.plist and remove any unnecessary capability or usage-description entries before archiving.
-- **Privacy-policy URL:** Use https://miguelxhubgitty.github.io/dont-touch-me/privacy.html, published and publicly verified. Confirm the declarations as the owner before submission.
+- **Privacy-policy URL:** Use https://miguelxhubgitty.github.io/dont-touch-me/privacy.html, after the local save disclosure has been approved, published and verified. Confirm the declarations as the owner before submission.
 
 ## Required Mac-side verification
 
