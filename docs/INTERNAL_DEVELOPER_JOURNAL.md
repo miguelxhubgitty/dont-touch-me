@@ -847,3 +847,13 @@ The first capture had text inside the medallion because wrapped labels were meas
 The isolated snapshot preserves the three drafts. [The integration](https://github.com/miguelxhubgitty/dont-touch-me/commit/9047eb3) gives each animated contact one owner. Polling alongside the pose signal would double footsteps. Playing the earned cue on save would make a deferred reveal sound before the player saw it. The visible bloom now determines its timing.
 
 An end count of three hid a snack bug. The test recorded the bite phase for each increment and got 1, 1, 1. The fix allows one midpoint per phase and requires a chew before the next contact. A separate rendered mixer probe checked that the first chew could be interrupted and a later snack completed. The [review record and export plan](../plans/audiovisual-candidate.md) distinguish measured output from speaker listening and explain why a missing JSON bank alone cannot establish package contents.
+
+## 2026-12-16 · Alpha integration and sound selection
+
+Combined #115, #113 and #114 with the focused #116 corrections. Verified tree parity before
+release fixes. The old typography patch targeted two intro implementations that now share
+one function. Refreshed only the release patch and retained conflict rejection. Restored
+the stock art notice in the generator and required its licence in the pack. Added explicit
+private staging and a desktop lock requirement. The default export excludes licensed audio.
+The [review record](../plans/audiovisual-candidate.md#expansion-and-verification) covers
+the Windows playtest and subsequent checks. Original vocals and M4 remain deferred.

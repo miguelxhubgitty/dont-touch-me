@@ -40,13 +40,15 @@ because the game already has its own manager, buses and mute rules.
 
 Space (Vol. 1 and 2), lo-fi beats, café, farm, fantasy, battle, dungeon, island, ocean, puzzle,
 chiptune, holiday, spooky, story, town and zen. Each comes in OGG and MP3, and almost every track
-has a melody-free `-calm` version of the same length. **Used:** six calm loops from Lo-fi Beats
-(`bedroom-desk`, `cat-nap`, `window-seat`, `sunday-morning`) and Café (`rainy-window`,
-`tea-garden`). Close alternatives: Zen (`tea-house`, `koi-pond`), Story (`everyday-life`,
-`heartwarming`), Farm (`winter-cottage`, `firefly-night`), Town (`corner-cafe`).
+has a melody-free `-calm` version of the same length. **Used:** twelve calm loops from Lo-fi Beats
+(`bedroom-desk`, `cat-nap`, `window-seat`, `sunday-morning`, `autumn-walk`, `late-night-study`),
+Café (`rainy-window`, `tea-garden`), Story (`heartwarming`), Farm (`winter-cottage`, `firefly-night`)
+and Town (`corner-cafe`).
 
-**Total in use:** 152 effect takes in 32 groups and 5 ambience takes (157 from the SFX pack), and 6 music loops. Nothing was
-bought or generated for this pass.
+**Total in use** is 155 effect takes, 5 ambience takes and 12 music loops.
+The original selection contained five unreferenced fanfares and two unreferenced page turns.
+The Alpha routes these through achievement and reading respectively. New variants share the
+existing cooldowns, priority, mute, music gap and volume controls.
 
 ## 2. Coverage by interaction
 
@@ -72,7 +74,7 @@ bought or generated for this pass.
 | Yawning | Yawn idle | — | **Gap** | | Needs a creature vocalisation |
 | Bed | Settles into a bed | — | `bed.enter`: 5 `land-carpet` | −21 | |
 | Reading | Lift book | — | `read.lift`: 5 `item-pick` (UI) | −30 | |
-| Reading | Two page turns | — | `read.page`: 5 `spellbook-page` (Magic) | −27 | At 1.8 s and 3.6 s |
+| Reading | Two page turns | — | `read.page`: 5 spellbook and 2 story pages | −27 | At 1.8 s and 3.6 s |
 | Reading | Put book back | — | `read.close`: `book-close` (Story) | −27 | |
 | Tea | Preparation | — | Not applicable | | The game has no preparation step; kettle and pour sounds are available if one is added |
 | Tea | Lift and set down cup | — | `tea.cup`: 6 `cup-place` (Café) | −27 | |
@@ -95,14 +97,14 @@ bought or generated for this pass.
 | Menus | Handbook opens | — | `ui.book`: 5 `page-turn` (UI) | −27 | |
 | Menus | Missed tap on the room | Generated click | Unchanged | | |
 | Notices | A notice appears | — | `ui.notice`: 5 `notify-chime` (UI) | −27 | Not with a discovery |
-| Discoveries | Discovery presented | — | `discovery.found`: `secret-found-warm` (Jingles) | −24 | |
-| Rewards | Reward reveal | — | `reward.reveal`: `item-get-warm` (Jingles) | −24 | Side Table, Nightcap or Soft Scarf reveal |
-| Achievements | Achievement | — | `achievement`: `achievement-warm` (Jingles) | −24 | Humming unlocks Activities |
+| Discoveries | Discovery presented | — | `discovery.found`: warm and bright discovery jingles | −24 | |
+| Rewards | Reward reveal | — | `reward.reveal`: warm and bright item jingles | −24 | Side Table, Nightcap or Soft Scarf reveal |
+| Achievements | Achievement | — | `achievement`: warm and bright achievement jingles and 5 fanfares | −24 | Humming unlocks Activities |
 | Duet | Companion duet tones | Synthesized | Unchanged; music fades out during the duet | | |
 | Humming | Humming idle | Original melody | Unchanged; music fades out while humming | | |
 | Start | Game start | Generated chime | Unchanged | | |
 | Ambience | Room tone | — | Fireplace room loop, 5 takes (one per session) | −27 | Environment bus |
-| Music | Background music | — | Six calm loops, once each, 36–72 s gaps | −30 | Music bus |
+| Music | Background music | — | Twelve calm loops, once each, 36–72 s gaps | −30 | Music bus |
 
 ## 3. Remaining gaps and what they need
 

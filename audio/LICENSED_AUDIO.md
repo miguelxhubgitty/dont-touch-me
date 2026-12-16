@@ -37,8 +37,8 @@ imported, edited or shipped; nothing in this game uses them.
 
 ## What is used and how it is made
 
-[`tools/audio/licensed_audio.json`](../tools/audio/licensed_audio.json) lists every file used (163:
-157 SFX takes, 6 music loops), its path inside the archive, its output path and any gain.
+[`tools/audio/licensed_audio.json`](../tools/audio/licensed_audio.json) lists every file used (172:
+160 SFX and ambience takes, 12 music loops), its path inside the archive, its output path and any gain.
 [`tools/audio/import_licensed_audio.py`](../tools/audio/import_licensed_audio.py):
 
 1. checks each archive's SHA-256 and refuses on a mismatch;
@@ -58,6 +58,14 @@ start or `godot --headless --import`.
 
 ## Release status
 
-Playtest only. The presets omit the room bank JSON but collect all resources. They do not explicitly exclude the licensed directory. A provisioned workstation could therefore package optional audio even if the room soundscape is silent. The public checkout contains no purchased files. Do not export from this playtest tree.
+The normal release filters exclude the purchased folder, bank and manifest. On a dedicated
+private release checkout only, the process setting DTM_PRIVATE_ALPHA=1 opts the release
+tool into both the native player path and the runtime audio selection. Keep the setting
+consistent across sync, validation and packaging. Never push generated private presets.
+The importer verifies both archives. The release tool then checks the import receipt,
+bank membership and each file hash. It rejects extra files and restricts the private target
+list to Windows, Linux and Android. The notice generator credits both Spaceyyy packs.
 
-Follow the [private export gates](../plans/audiovisual-candidate.md#licensed-audio-export-plan) and [existing audio audit](../plans/stage-4-audio-export-hygiene.md). After separate owner approval, review each source and both licences, update the release allowlist and `release/audio-manifest.json`, add credits and audit the target resource package. The release audit must cover optional event takes as well as the room bank.
+The source checks do not qualify a store package. Follow the [private export gates](../plans/audiovisual-candidate.md#licensed-audio-export-plan).
+Inspect actual resources, check normal package exclusions, and listen on target hardware.
+Web and Apple distribution remain unqualified. No release signing or publication is implied.

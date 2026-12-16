@@ -147,7 +147,9 @@
     "res://audio/licensed/foley/spellbook-page/spellbook-page-2.ogg",
     "res://audio/licensed/foley/spellbook-page/spellbook-page-3.ogg",
     "res://audio/licensed/foley/spellbook-page/spellbook-page-4.ogg",
-    "res://audio/licensed/foley/spellbook-page/spellbook-page-5.ogg"
+    "res://audio/licensed/foley/spellbook-page/spellbook-page-5.ogg",
+    "res://audio/licensed/foley/story-page/page-turn-1.ogg",
+    "res://audio/licensed/foley/story-page/page-turn-2.ogg"
    ],
    "bus": "CharacterSFX",
    "volume_db": -27,
@@ -453,7 +455,8 @@
   },
   "discovery.found": {
    "takes": [
-    "res://audio/licensed/jingles/secret-found-warm-1.ogg"
+    "res://audio/licensed/jingles/secret-found-warm-1.ogg",
+    "res://audio/licensed/jingles/secret-found-bright-1.ogg"
    ],
    "bus": "UserSFX",
    "volume_db": -24,
@@ -463,7 +466,8 @@
   },
   "reward.reveal": {
    "takes": [
-    "res://audio/licensed/jingles/item-get-warm-1.ogg"
+    "res://audio/licensed/jingles/item-get-warm-1.ogg",
+    "res://audio/licensed/jingles/item-get-bright-1.ogg"
    ],
    "bus": "UserSFX",
    "volume_db": -24,
@@ -473,7 +477,13 @@
   },
   "achievement": {
    "takes": [
-    "res://audio/licensed/jingles/achievement-warm-1.ogg"
+    "res://audio/licensed/jingles/achievement-warm-1.ogg",
+    "res://audio/licensed/ui/reward-fanfare/reward-fanfare-1.ogg",
+    "res://audio/licensed/ui/reward-fanfare/reward-fanfare-2.ogg",
+    "res://audio/licensed/ui/reward-fanfare/reward-fanfare-3.ogg",
+    "res://audio/licensed/ui/reward-fanfare/reward-fanfare-4.ogg",
+    "res://audio/licensed/ui/reward-fanfare/reward-fanfare-5.ogg",
+    "res://audio/licensed/jingles/achievement-bright-1.ogg"
    ],
    "bus": "UserSFX",
    "volume_db": -24,
@@ -503,7 +513,13 @@
    "res://audio/licensed/music/window-seat-calm.ogg",
    "res://audio/licensed/music/sunday-morning-calm.ogg",
    "res://audio/licensed/music/rainy-window-calm.ogg",
-   "res://audio/licensed/music/tea-garden-calm.ogg"
+   "res://audio/licensed/music/tea-garden-calm.ogg",
+   "res://audio/licensed/music/autumn-walk-calm.ogg",
+   "res://audio/licensed/music/late-night-study-calm.ogg",
+   "res://audio/licensed/music/winter-cottage-calm.ogg",
+   "res://audio/licensed/music/firefly-night-calm.ogg",
+   "res://audio/licensed/music/corner-cafe-calm.ogg",
+   "res://audio/licensed/music/heartwarming-calm.ogg"
   ],
   "bus": "Music",
   "volume_db": -30,

@@ -38,3 +38,17 @@ Passed locally on Windows with the verified packs installed. Fast ran 15 suites 
 Integrate the three source changes with the reviewed candidate corrections. Keep the original release and aesthetic refs intact. Replay only the typography edits against the shared intro. Run the release workflow and the ordinary first visit before changing the mix.
 
 For private staging, require a verified import receipt matching the current manifest, exact bank membership, hashes and credits. Default exports must exclude the optional bank and purchased takes. In an explicitly opted-in native Alpha export, use the ordinary player route with the same asset and developer-profile checks. Require the lock on Windows and Linux. Keep Web gated pending multi-tab save work. This is preparation only. Device qualification, owner mix approval, signing and submission are separate.
+
+### Expansion and verification
+
+For each room cue, select from its own takes using the current no-repeat rule. Route the two
+story page turns to reading and the five unused fanfares to achievement. Add three bright
+jingles and six calm tracks. Check every take in both directions against the manifest before
+private staging. Preserve timing, saved settings, progression and developer isolation.
+
+The source integration passed 51 Godot suites, 12 scenarios, Python and workflow. The short
+Windows desktop visit earned Humming and reached duet round two. A landscape restart retained
+the discovery, equipped the earned scarf and placed the bed. After expansion the sound,
+inventory, discovery, relationship, room activity and lock checks passed. Both archive hashes,
+172 imported hashes and the ordinary/private preset round trip passed. No device, speaker,
+packaged game or enjoyment signoff. The final merged release requires its own full run.

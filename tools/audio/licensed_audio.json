@@ -963,6 +963,24 @@
    "gain_db": 0
   },
   {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/11 Jingles/secret-found-bright.wav",
+   "out": "jingles/secret-found-bright-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/11 Jingles/item-get-bright.wav",
+   "out": "jingles/item-get-bright-1.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-sfx",
+   "path": "Cozy SFX Complete/11 Jingles/achievement-bright.wav",
+   "out": "jingles/achievement-bright-1.ogg",
+   "gain_db": 0
+  },
+  {
    "source": "cozy-music",
    "pack": "cozy-lofi-beats-ogg-calm.zip",
    "path": "bedroom-desk-calm.ogg",
@@ -1002,6 +1020,48 @@
    "pack": "cozy-cafe-music-ogg-calm.zip",
    "path": "tea-garden-calm.ogg",
    "out": "music/tea-garden-calm.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-music",
+   "pack": "cozy-lofi-beats-ogg-calm.zip",
+   "path": "autumn-walk-calm.ogg",
+   "out": "music/autumn-walk-calm.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-music",
+   "pack": "cozy-lofi-beats-ogg-calm.zip",
+   "path": "late-night-study-calm.ogg",
+   "out": "music/late-night-study-calm.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-music",
+   "pack": "cozy-farm-music-ogg-calm.zip",
+   "path": "winter-cottage-calm.ogg",
+   "out": "music/winter-cottage-calm.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-music",
+   "pack": "cozy-farm-music-ogg-calm.zip",
+   "path": "firefly-night-calm.ogg",
+   "out": "music/firefly-night-calm.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-music",
+   "pack": "cozy-town-music-ogg-calm.zip",
+   "path": "corner-cafe-calm.ogg",
+   "out": "music/corner-cafe-calm.ogg",
+   "gain_db": 0
+  },
+  {
+   "source": "cozy-music",
+   "pack": "cozy-story-music-ogg-calm.zip",
+   "path": "heartwarming-calm.ogg",
+   "out": "music/heartwarming-calm.ogg",
    "gain_db": 0
   }
  ]

@@ -39,6 +39,9 @@ func run() -> void:
 	referenced.append_array(bank.music.takes)
 	for cue in events_map.events.values():
 		referenced.append_array(cue.get("takes", []))
+	check(listed.size() == manifest.files.size(), "licensed filenames are unique")
+	for path in listed:
+		check(path in referenced, "every imported take is reachable: " + path)
 	for path in referenced:
 		check(listed.has(path), "take is in the licensed manifest: " + path)
 	check(bank.ambience.bus == "Environment" and bank.music.bus == "Music", "loops use the Environment and Music buses")
@@ -52,8 +55,7 @@ func run() -> void:
 	var present := 0
 	for path in referenced:
 		if ResourceLoader.exists(path): present += 1
-	var unique := {}
-	for path in referenced: unique[path] = true
+	check(present == 0 or present == referenced.size(), "licensed bank is absent or complete")
 	print("Licensed takes on disk: ", present, " of ", referenced.size())
 	# Fallback: with no purchased files nothing plays and nothing errors.
 	audio.muted = false

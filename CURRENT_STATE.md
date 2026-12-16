@@ -2,6 +2,13 @@
 
 Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked November 28, 2026:** `main` at `bf877d0178f5` (last committed November 24). The four-animation milestone remains integrated through [PR #33](https://github.com/miguelxhubgitty/dont-touch-me/pull/33), with later mobile, audio and release-process work listed below. This file describes source control; deployed packages and App Store review status require separate verification. Use [the workflow](BRANCH_WORKFLOW.md) and [local checks](TESTING.md#development-test-runner) for new work.
 
+## Alpha preparation · 16 December 2026
+
+[Integrated review](plans/audiovisual-candidate.md#alpha-preparation-16-december) combines
+the first tune, continuity and room audio with synchronized markers, three snack bites and
+a wider audio selection. The release typography workflow passes using the shared intro.
+No package has been signed or submitted. M4 stays paused.
+
 ## In review · Our First Tune
 
 The [Windows player candidate](plans/our-first-tune.md) connects Humming and a shared duet to immediate use of the earned Side Table. The local room pause covers major discoveries, with quieter feedback for other notes. An interrupted sole activity may return after waking. Existing inventory and discovery receipts remain authoritative. The Windows player route uses companion rest timing. The older 18-second rule below describes the original baseline.
