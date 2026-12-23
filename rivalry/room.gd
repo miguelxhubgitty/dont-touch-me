@@ -34,7 +34,16 @@ var save_prefix := "user://rival"
 var scale_ui := 1.0
 var center := Vector2.ZERO
 
+var rival = preload("res://rivalry/rival.gd").new()
+var wall := Node2D.new()
+
 func _ready():
+	wall.z_index = -2
+	add_child(wall)
+	wall.draw.connect(draw_wall)
+	add_child(rival)
+	layout()
+	get_viewport().size_changed.connect(layout)
 	if "--guest" in OS.get_cmdline_user_args():
 		save_prefix = "res://guest-"
 	add_child(voice)
@@ -44,6 +53,9 @@ func _ready():
 	if checking:
 		save_prefix = "res://test-round-"
 		verify.call_deferred()
+	elif "--fresh" in OS.get_cmdline_user_args():
+		save_prefix = ""
+		reset_room()
 	else:
 		restore()
 
@@ -64,6 +76,8 @@ func restore():
 	reset_room()
 
 func save():
+	if save_prefix.is_empty():
+		return
 	generation += 1
 	memory.away = Time.get_unix_time_from_system()
 	var f = FileAccess.open(save_prefix+"%d.json" % (generation%2),FileAccess.WRITE)
@@ -101,6 +115,7 @@ func reset_room():
 		pos.x += 72 if memory.mod=="right" else -72
 	if memory.stage==4:
 		pos.x = SLOTS[memory.real]
+	rival.perform(self,0,0)
 	drag = -1
 	offset = Vector2.ZERO
 	if (memory.stage==3 and 2 in memory.removed) or (memory.stage==2 and 3 in memory.removed):
@@ -122,6 +137,7 @@ func cue(key,pitch=1.0):
 
 func state(next):
 	mode = next
+	rival.on_state(self)
 	phase = 0
 
 func win(tactic):
@@ -157,6 +173,7 @@ func _process(dt):
 	queue_redraw()
 
 func step(dt):
+	var previous_x = pos.x
 	clock += dt
 	distracted = maxf(0,distracted-dt)
 	if memory.stage==3 and mode=="idle":
@@ -209,6 +226,9 @@ func step(dt):
 			cue("box_lower")
 			save()
 
+	var walk = pos.x-previous_x if memory.stage==3 and mode=="idle" else 0
+	rival.perform(self,dt,walk)
+
 func _input(event):
 	if event is InputEventMouseButton and event.button_index==1:
 		if event.pressed and event.position.distance_to(Vector2(get_viewport_rect().size.x-32,32))<27:
@@ -238,7 +258,7 @@ func press(p):
 		return
 	impact = p
 	flash = 0.27
-	var hit = ((p-pos)/Vector2(58,51)).length()<=1
+	var hit = rival.contains_touch(center+p*scale_ui)
 	match memory.stage:
 		0,1:
 			if mode=="coil" and memory.stage==1:
@@ -288,6 +308,8 @@ func press(p):
 			for i in 3:
 				if i not in memory.removed and (p-Vector2(SLOTS[i],260)).length()<58:
 					if i==memory.real:
+						if not hit:
+							return
 						win("observe" if memory.removed.is_empty() else "rush")
 					else:
 						memory.removed.append(i)
@@ -341,75 +363,15 @@ func box(p,s,c,r=12):
 func label(p,s):
 	draw_string(ThemeDB.fallback_font,p-Vector2(120,0),s,HORIZONTAL_ALIGNMENT_CENTER,240,18,INK)
 
-func blob(at,fake=-1):
-	var real = fake<0
-	var bounce = sin(clock*3)*2 if real else 0.0
-	var eyes = 1.0
-	var lean = 0.0
-	var look = Vector2.ZERO
-	var smug = false
-	var angry = false
-	if real:
-		if fmod(clock,3.6)<0.14:
-			eyes = 0.09
-		match mode:
-			"poke","caught":
-				bounce = -21*cos(phase*20)*maxf(0,1-phase*2.8)
-				eyes = 1.45 if memory.pokes<2 else 0.36
-			"coil":
-				bounce = -15
-				look.x = sign(goal.x-at.x)*11
-				if memory.mod=="feint" and misses==1:
-					look.x *= -1
-			"hop":
-				bounce = 7
-			"open":
-				bounce = -12*maxf(0,1-phase*6)
-				smug = phase>0.33
-			"taunt":
-				smug = true
-				lean = sin(phase*12)*8
-				bounce = abs(sin(phase*9))*8
-			"sulk","notebook":
-				bounce = -17*minf(1,phase*4)
-				angry = true
-				lean = sin(phase*36)*2
-			"idle":
-				angry = memory.stage==0 and memory.pokes>=2
-				if memory.stage==0 and memory.pokes==4:
-					bounce = -10
-				if memory.stage==4:
-					look.x = sin(clock*2)*6
-					if fmod(clock,4)>3:
-						lean = sin(clock*26)*3
-		if drag==3:
-			bounce += clampf(-offset.y*0.36,0,24)
-	elif fake==0 or memory.mod=="blink":
-		eyes = 0.09 if fmod(clock,1.8)<0.12 else 1
-	if not real and memory.mod=="swap":
-		lean = sin(clock*2)*3
-	var head = at+Vector2(lean,-bounce)
-	oval(Vector2(at.x,310),Vector2(62,9),Color(0.22,0.12,0.07,0.12))
-	var points = PackedVector2Array()
-	for i in 64:
-		var a = TAU*i/64
-		var y = sin(a)
-		points.append(at+Vector2(lean+cos(a)*(53-bounce*0.37)*(1+y*0.23),y*(44+bounce/2)-bounce/2+3))
-	draw_colored_polygon(points,INK if real else Color("393438"))
+func decoy(at,i):
+	var lean = sin(clock*2)*3 if memory.mod=="swap" else 0
+	var blink = (i==0 or memory.mod=="blink") and fmod(clock,1.8)<0.12
+	oval(at+Vector2(0,47),Vector2(47,6),Color(0,0,0,0.1))
+	draw_texture_rect(preload("res://assets/blob/body.png"),Rect2(at+Vector2(-60+lean,-43),Vector2(120,87)),false)
 	for side in [-1,1]:
-		var eye = head+Vector2(side*17,-6)+look
-		if smug:
-			draw_arc(eye,6,PI,TAU,12,PAPER,4,true)
-		else:
-			oval(eye,Vector2(5.6,10*eyes),PAPER)
-			if angry:
-				draw_line(eye+Vector2(-side*8,-4),eye+Vector2(side*8,-12),INK,5)
-	if fake==2 or fake==1:
+		oval(at+Vector2(lean+side*15,-3),Vector2(6,1 if blink else 9),PAPER)
+	if i!=0:
 		draw_line(at+Vector2(25,28),at+Vector2(34,17),WOOD,2)
-	if mode=="slap" and real:
-		var hand = at.lerp(impact,sin(phase*8.7))
-		draw_line(at,hand,INK,15,true)
-		oval(hand,Vector2(17,12),INK)
 
 func pot(p):
 	box(p+Vector2(82,-9),Vector2(54,16),WOOD,7)
@@ -418,19 +380,34 @@ func pot(p):
 	draw_line(p+Vector2(-51,-31),p+Vector2(-51,26),PAPER,6,true)
 	draw_line(p+Vector2(-37,-34),p+Vector2(-37,-12),PAPER,3,true)
 
-func _draw():
+func layout():
 	var screen = get_viewport_rect().size
 	scale_ui = minf(screen.x/450,(screen.y-54)/360)
 	center = screen/2-Vector2(225,194)*scale_ui
-	draw_rect(Rect2(Vector2.ZERO,screen),PAPER)
+	wall.queue_redraw()
+	rival.perform(self,0,0)
+
+func draw_wall():
+	var screen = get_viewport_rect().size
+	wall.draw_rect(Rect2(Vector2.ZERO,screen),PAPER)
 	var boundary = center.y+scale_ui*229
-	draw_rect(Rect2(0,boundary,screen.x,screen.y),Color("edddcc"))
-	draw_line(Vector2(0,boundary),Vector2(screen.x,boundary),Color("dac5b1"),3)
+	wall.draw_rect(Rect2(0,boundary,screen.x,screen.y),Color("edddcc"))
+	wall.draw_line(Vector2(0,boundary),Vector2(screen.x,boundary),Color("dac5b1"),3)
+
+func _draw():
+	var screen = get_viewport_rect().size
+	if mode=="slap":
+		# Sweep past the finger even on a dead-centre tap.
+		var side = 1 if impact.x>=pos.x else -1
+		var u = phase/0.36
+		var palm = pos+Vector2(side*73*sin(TAU*u),-54*sin(PI*u))
+		var hand = center+palm*scale_ui
+		draw_line(center+(pos+Vector2(0,12))*scale_ui,hand,Color("202124"),15*scale_ui,true)
+		oval(hand,Vector2(17,12)*scale_ui,Color("202124"))
 	for i in [-1,0,1]:
 		draw_circle(Vector2(screen.x-32+i*8,32),2.5,INK)
 	draw_set_transform(center,0,Vector2.ONE*scale_ui)
 	if mode in ["caught","sulk","notebook"]:
-		blob(pos)
 		if mode=="caught":
 			for i in 7:
 				var ray = Vector2.UP.rotated((i-3)*0.45)
@@ -452,10 +429,9 @@ func _draw():
 			var at = Vector2(SLOTS[i],260)
 			if i in memory.removed:
 				oval(at+Vector2(0,45),Vector2(54,7),INK)
-			else:
-				blob(at,-1 if i==memory.real else i)
+			elif i!=memory.real:
+				decoy(at,i)
 	else:
-		blob(pos)
 		if memory.stage==2:
 			var hat = Vector2(225,244)
 			if mode=="exposed":
@@ -471,10 +447,6 @@ func _draw():
 						draw_line(hat+Vector2(side*60,0),hat+Vector2(side*102,72),RED,5)
 			pot(hat)
 		if memory.stage==3:
-			if mode=="idle" and pos.x==225 and 0 not in memory.removed:
-				for side in [-1,1]:
-					oval(Vector2(225+side*16,178+sin(clock*3)*3),Vector2(11,16),INK)
-					oval(Vector2(225+side*16,174+sin(clock*3)*3),Vector2(5,8),PAPER)
 			box(Vector2(72,308),Vector2(54,9),WOOD)
 			box(Vector2(46,316),Vector2(65,36),STEEL)
 			box(Vector2(46,300),Vector2(72,9),PAPER)
@@ -501,24 +473,39 @@ func _draw():
 		label(Vector2(225,90),status)
 
 func verify():
+	get_tree().create_timer(15).timeout.connect(func(): get_tree().quit(1))
 	reset_room()
+	assert(get_node_or_null("/root/SaveStore")==null)
+	assert(get_node_or_null("/root/Customization")==null)
+	assert(rival.idle_outline.size()==80)
 	for round_id in 2:
+		rival.use_adobe_idle = round_id==0
+		rival.use_adobe_reactions = round_id==0
 		for stage in 5:
 			assert(memory.stage==stage)
+			step(0.36)
+			assert(rival.uses_authored_visual()==(round_id==0))
+			assert(not rival.contains_touch(center+Vector2(10,10)*scale_ui))
 			await get_tree().process_frame
 			if DisplayServer.get_name()!="headless":
 				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().save_png("res://view%d.png"%stage)
+				get_viewport().get_texture().get_image().save_png("res://view%d-%d.png"%[round_id,stage])
 			match stage:
 				0,1:
 					if stage==0:
 						for i in 4:
 							press(pos)
+							assert(rival.reaction==rival.POKES[i])
+							if round_id==0:
+								assert(rival.player.current_animation==rival.AUTHORED_REACTIONS[rival.reaction])
 							step(0.4)
 					press(pos)
 					assert(mode=="coil")
 					step(0.4)
-					step(0.8)
+					step(0.21)
+					assert(mode=="hop")
+					assert(rival.contains_touch(center+pos*scale_ui))
+					step(0.59)
 					assert(mode=="open")
 					press(pos)
 				2:
@@ -530,6 +517,9 @@ func verify():
 					assert(mode=="exposed")
 					press(pos)
 				3:
+					press(HOME)
+					assert(mode=="idle" and drag==1)
+					release_prop(HOME)
 					press(PROPS[2])
 					release_prop(PROPS[2]+Vector2(90,0))
 					assert(mode=="collapse")
@@ -542,6 +532,7 @@ func verify():
 					assert(memory.removed.size()==1)
 					press(pos)
 			assert(mode=="caught")
+			assert(rival.reaction==rival.CAUGHT[stage])
 			step(0.54)
 			step(3)
 	assert(memory.laps==2)
@@ -566,8 +557,15 @@ func verify():
 	step(0.54)
 	press(pos)
 	assert(mode=="caught")
+	step(0.54)
+	step(3)
+	memory.stage = 0
+	reset_room()
+	for frame in 600:
+		step(1.0/30)
+	assert(not rival.asleep)
 	voice.stop()
 	voice.stream = null
 	await get_tree().create_timer(0.3).timeout
-	print("Rivalry PASS: two complete cycles")
+	print("Rivalry PASS: all five encounters, authored and procedural")
 	get_tree().quit()
