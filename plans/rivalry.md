@@ -31,3 +31,13 @@ Carry the same score and actor across ten defences and rematches. Count real tou
 Run pwsh -NoProfile -File rivalry/play.ps1 for a persistent match or add -Fresh for a disposable run. Use one window. In room.gd, contact counts touches and block counts deflections. Legacy scores infer nine contacts per completed five-stage lap. Earlier blocks were never recorded. Skills pauses play. Buy the toy, then either upgrade. Cast after the opening pokes, then tap the real target before the arc expires. A recent toy win halves its base window. Rebound grants a second opening after expiry. The score continues after the notebook.
 
 Windows scripted portrait and landscape runs passed both actor paths, including two ten-defence laps per layout, score assertions, reload, skill spending, cooldown, learned resistance and rebound. Fast passed 15 suites and 12 scenarios. Render review moved the hint below the field and hid the heading behind Skills. Physical input, balance and owner enjoyment pending.
+
+## Fight back • approved duel direction
+The current notebook rolls over indefinitely. Replace it with a saved verdict. Ten clears win, seven blocks lose. On rematch reset the board, keep earned skills, remembered tactics, match record and best win streak. When unoccupied, bait a tap with a raised hand. Strike early and get swatted with a short toy jam, wait and punish the follow-through. Vary the tell with learned rushing. Preserve original poses and slow play. Verify results, interruption, rematch and save recovery.
+
+### Match rules and verification
+The HUD counts cleared defences against blocks. Individual touches still earn skill progress. The first ten encounters form one match. A saved result waits for Rematch. Older profiles keep their current encounter and start with no match blocks. Lifetime touch totals are retained.
+
+In room.gd, step starts a raised-hand feint on Quick feet and later unshielded openings in encounters 6, 8, 9 and 10. A premature tap triggers swat and jams the toy for 2.7 seconds. Repeated rushing shortens the lead-in. Waiting out the sweep gives 1.08 seconds to counter. Slower play extends the tell and recovery. The actor adapter uses original side-eye, shake, squish and puffer poses with a temporary arm overlay. The verdict depends on finish and persists before the result screen.
+
+Windows rendered scripted checks passed portrait and landscape, ten clears with six blocks on both renderer paths, seven-block defeat, loss reload, streak retention, jam and rematch. Reviewed result and warning captures. Owner tuning and physical input pending.

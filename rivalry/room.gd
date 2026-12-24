@@ -9,7 +9,9 @@ const HOME = Vector2(225,260)
 const SLOTS = [85,225,365]
 const PROPS = [Vector2(225,209),Vector2(225,264),Vector2(225,299)]
 var checking = OS.get_cmdline_user_args().has("--verify")
-var memory = {"touches":0,"blocks":0,"skills":[],"side":-1,"stage":0,"wins":[],"laps":0,"real":1,"removed":[],"pokes":0,"muted":false,"slow":false,"away":0,"mod":""}
+const LIMIT = 7
+var jam = 0.0
+var memory = {"round_blocks":0,"result":"","victories":0,"losses":0,"streak":0,"best":0,"rushes":0,"touches":0,"blocks":0,"skills":[],"side":-1,"stage":0,"wins":[],"laps":0,"real":1,"removed":[],"pokes":0,"muted":false,"slow":false,"away":0,"mod":""}
 const NAMES = ["First contact","Quick feet","Under cover","Barricade","Double take",
 	"Shield","Force field","Parry","Sliding guard","Last stand"]
 const HINTS = ["Tap him. Catch him when he lands.","Catch the landing or wait for a taunt.",
@@ -87,7 +89,7 @@ func restore():
 				memory.merge(data.memory,true)
 	if generation and not memory.has("duel"):
 		memory.touches = memory.laps*9+memory.stage+memory.pokes+(4 if memory.stage>0 else 0)
-	for key in ["touches","blocks","side","stage","real","laps","pokes"]:
+	for key in ["round_blocks","victories","losses","streak","best","rushes","touches","blocks","side","stage","real","laps","pokes"]:
 		memory[key] = int(memory[key])
 	memory.removed = memory.removed.map(func(v): return int(v))
 	var away = Time.get_unix_time_from_system()-memory.away
@@ -130,7 +132,35 @@ func adapt(away):
 	elif away>=300:
 		memory.mod = choices[0]
 
+func finish(result):
+	memory.result = result
+	if result=="won":
+		memory.victories += 1
+		memory.streak += 1
+		memory.best = maxi(memory.best,memory.streak)
+	else:
+		memory.losses += 1
+		memory.streak = 0
+	rebound = 0
+
+func rematch():
+	memory.result = ""
+	memory.round_blocks = 0
+	memory.stage = 0
+	memory.pokes = 0
+	memory.removed = []
+	memory.mod = ""
+	jam = 0
+	cooldown = 0
+	adapt(0)
+	reset_room()
+
 func reset_room():
+	if memory.result!="":
+		pos = HOME
+		state("result")
+		rival.perform(self,0,0)
+		return
 	guard = memory.side if memory.mod=="counter" else -1
 	relay = 1 if memory.wins.has("relay") else 0
 	wave = 0
@@ -180,6 +210,7 @@ func win(tactic):
 	memory.stage = (memory.stage+1)%NAMES.size()
 	if memory.stage==0:
 		memory.laps += 1
+		finish("won")
 	memory.pokes = 0
 	memory.removed = []
 	memory.real = randi_range(0,2)
@@ -206,6 +237,7 @@ func _process(dt):
 func step(dt):
 	var previous_x = pos.x
 	clock += dt
+	jam = maxf(0,jam-dt)
 	cooldown = maxf(0,cooldown-dt)
 	if mode in ["idle","blocked"]:
 		wave += dt/(1.6 if memory.slow else 1.0)
@@ -219,7 +251,22 @@ func step(dt):
 	phase += dt
 	flash -= dt
 	var pace = 1.6 if memory.slow else 1.0
+	if memory.result!="" and mode!="result" and mode!="caught" and phase>=0.45:
+		state("result")
+		cue("sign_settle",1.2 if memory.result=="won" else 0.81)
 	match mode:
+		"result":
+			pass
+		"windup":
+			if phase>=0.81*pace:
+				state("sweep")
+				cue("slide")
+		"sweep":
+			if phase>=0.36*pace:
+				state("off_balance")
+		"off_balance":
+			if phase>=1.08*pace:
+				state("idle")
 		"caught":
 			if phase>0.36:
 				state("notebook" if memory.stage==0 else "sulk")
@@ -233,7 +280,7 @@ func step(dt):
 				if "Rebound" in memory.skills and not bouncing:
 					rebound = 0.54
 		"poke","slap","blocked":
-			if phase>0.36:
+			if phase>0.36 and memory.result=="":
 				state("idle")
 		"coil":
 			if phase>0.24*pace:
@@ -250,13 +297,16 @@ func step(dt):
 			if memory.stage!=0 and phase>(0.54+0.18*misses)*pace:
 				state("idle")
 		"idle":
-			if memory.stage==1 and phase>2.7 and memory.mod!="guard":
+			if memory.stage in [1,5,7,8,9] and not field_up() and phase>(1.8 if memory.rushes>=2 else 3.6) and rebound<=0:
+				state("windup")
+				cue("box_raise")
+			elif memory.stage==1 and phase>2.7 and memory.mod!="guard" and memory.rushes<2:
 				state("taunt")
 			if memory.stage==2 and phase>(6.3 if memory.mod=="peek" else 4.5):
 				state("peek")
 		"taunt","peek":
 			if phase>1.35*pace:
-				state("idle")
+				state("windup" if mode=="taunt" and memory.stage==1 else "idle")
 		"collapse":
 			if phase>0.72:
 				state("exposed")
@@ -289,6 +339,10 @@ func _input(event):
 					memory.slow = not memory.slow
 				save()
 			return
+		if memory.result!="":
+			if event.pressed:
+				press(p)
+			return
 		if tree_open:
 			if event.pressed:
 				buy(p)
@@ -308,11 +362,24 @@ func _input(event):
 		offset = (event.position-center)/scale_ui-origin
 
 func press(p):
+	if memory.result!="":
+		if mode=="result" and phase>=0.36 and abs(p.x-225)<96 and abs(p.y-345)<24:
+			rematch()
+		return
 	if mode in ["caught","sulk","notebook","collapse","blocked"] or drag>=0:
 		return
 	impact = p
 	flash = 0.27
 	var hit = rival.contains_touch(center+p*scale_ui)
+	if mode in ["windup","sweep"]:
+		if hit:
+			swat()
+		return
+	if mode=="off_balance":
+		if hit:
+			memory.rushes = maxi(0,memory.rushes-1)
+			win("counter")
+		return
 	if mode=="toy":
 		if hit:
 			win("toy")
@@ -320,10 +387,7 @@ func press(p):
 	match memory.stage:
 		0,1:
 			if mode=="coil" and memory.stage==1:
-				memory.blocks += 1
-				save()
-				state("slap")
-				cue("squish")
+				swat()
 			elif mode in ["coil","hop","slap"]:
 				cue("tap_miss")
 			elif hit and memory.stage==0 and memory.pokes<4:
@@ -373,7 +437,7 @@ func press(p):
 							return
 						win("observe" if memory.removed.is_empty() else "rush")
 					else:
-						memory.blocks += 1
+						score_block()
 						memory.removed.append(i)
 						state("taunt")
 						cue("squish")
@@ -406,8 +470,11 @@ func buy(p):
 func skill_at(i):
 	return [Vector2(225,132),Vector2(126,224),Vector2(324,224)][i]
 
+func toy_ready():
+	return jam<=0 and memory.result=="" and (memory.stage!=0 or memory.pokes>=4) and not memory.skills.is_empty() and cooldown<=0 and drag<0 and mode in ["idle","taunt","open","peek","exposed"]
+
 func cast():
-	if (memory.stage==0 and memory.pokes<4) or memory.skills.is_empty() or cooldown>0 or drag>=0 or mode not in ["idle","taunt","open","peek","exposed"]:
+	if not toy_ready():
 		return
 	cooldown = 8.1
 	lure((1.08 if memory.wins.slice(-3).has("toy") else 2.16)+(0.9 if "Longer lure" in memory.skills else 0.0))
@@ -430,8 +497,23 @@ func parrying():
 func gap():
 	return 225+sin(wave*(2.7 if memory.wins.has("gap") else 1.8))*81
 
-func block():
+func score_block():
 	memory.blocks += 1
+	memory.round_blocks += 1
+	if memory.round_blocks==LIMIT:
+		finish("lost")
+
+func swat():
+	memory.rushes = mini(3,memory.rushes+1)
+	jam = 2.7
+	rebound = 0
+	score_block()
+	state("slap")
+	cue("squish")
+	save()
+
+func block():
+	score_block()
 	state("blocked")
 	cue("squish")
 	save()
@@ -487,7 +569,7 @@ func release_prop(p):
 		else:
 			block()
 			knocks += 1
-			if knocks>=3:
+			if knocks>=3 and memory.result=="":
 				state("peek")
 	elif d.length()>45:
 		memory.removed.append(drag)
@@ -550,18 +632,30 @@ func draw_wall():
 
 func _draw():
 	var screen = get_viewport_rect().size
-	if mode=="slap":
+	if mode in ["slap","sweep","windup"]:
 		# Sweep past the finger even on a dead-centre tap.
 		var side = 1 if impact.x>=pos.x else -1
-		var u = phase/0.36
+		var u = minf(1,phase/(0.576 if mode=="sweep" and memory.slow else 0.36))
 		var palm = pos+Vector2(side*73*sin(TAU*u),-54*sin(PI*u))
+		if mode=="sweep":
+			palm = pos+Vector2(side*68*cos(PI*u),-48+33*sin(PI*u))
+		if mode=="windup":
+			palm = pos+Vector2(side*68,-48+sin(phase*18)*3)
 		var hand = center+palm*scale_ui
 		draw_line(center+(pos+Vector2(0,12))*scale_ui,hand,Color("202124"),15*scale_ui,true)
 		oval(hand,Vector2(17,12)*scale_ui,Color("202124"))
 	for i in [-1,0,1]:
 		draw_circle(Vector2(screen.x-32+i*8,32),2.5,INK)
 	draw_set_transform(center,0,Vector2.ONE*scale_ui)
-	if mode in ["caught","sulk","notebook"]:
+	if mode in ["windup","sweep","off_balance","result","slap"]:
+		if mode=="result":
+			draw_result()
+		elif mode=="off_balance":
+			for i in 3:
+				draw_circle(pos+Vector2(sin(clock*6+i*TAU/3)*36,-65+i*4),5,GOLD)
+		elif mode=="windup":
+			words(pos+Vector2(0,-70),"!",36,RED)
+	elif mode in ["caught","sulk","notebook"]:
 		if mode=="caught":
 			for i in 7:
 				var ray = Vector2.UP.rotated((i-3)*0.45)
@@ -627,7 +721,8 @@ func _draw():
 						draw_line(board+Vector2(0,7),board+Vector2(j*9,-4),PAPER,3)
 	if flash>0:
 		draw_arc(impact,27-flash*54,0,TAU,36,Color(0.78,0.33,0.21,flash*3),3,true)
-	draw_score()
+	if mode!="result":
+		draw_score()
 	if settings:
 		box(Vector2(225,180),Vector2(270,144),PAPER,24)
 		label(Vector2(225,153),"Sound off" if memory.muted else "Sound on")
@@ -642,6 +737,12 @@ func clear_field():
 	press(RELAYS[next_relay()])
 	press(RELAYS[next_relay()])
 	assert(not field_up())
+
+func snapshot(tag):
+	if DisplayServer.get_name()!="headless":
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://duel-"+tag+".png")
 
 func verify():
 	get_tree().create_timer(12).timeout.connect(func(): get_tree().quit(1))
@@ -727,6 +828,11 @@ func verify():
 			assert(rival.reaction==rival.CAUGHT[stage])
 			step(0.54)
 			step(3)
+		assert(mode=="result" and memory.result=="won" and memory.streak==round_id+1)
+		step(0.54)
+		await snapshot("won")
+		press(Vector2(225,345))
+		assert(memory.round_blocks==0 and mode=="idle")
 	assert(memory.laps==2)
 	memory.laps = -1
 	generation = 0
@@ -792,10 +898,45 @@ func verify():
 	for frame in 600:
 		step(1.0/30)
 	assert(not rival.asleep)
+	memory.stage = 5
+	reset_room()
+	step(4)
+	assert(mode=="windup" and not toy_ready())
+	await snapshot("bait")
+	press(pos)
+	assert(mode=="slap" and jam>0)
+	await snapshot("swat")
+	step(0.54)
+	cast()
+	assert(mode=="idle")
+	step(4)
+	step(0.9)
+	assert(mode=="sweep")
+	step(0.45)
+	assert(mode=="off_balance")
+	press(pos)
+	assert(mode=="caught" and memory.stage==6)
+	step(0.54)
+	step(1)
+	for remaining in range(LIMIT-memory.round_blocks):
+		press(pos)
+		assert(mode=="blocked")
+		step(0.54)
+	assert(mode=="result" and memory.losses==1 and memory.best==2 and memory.streak==0)
+	step(0.45)
+	await snapshot("lost")
+	press(pos)
+	assert(memory.round_blocks==LIMIT)
+	generation = 0
+	restore()
+	assert(mode=="result" and memory.losses==1)
+	step(0.45)
+	press(Vector2(225,345))
+	assert(memory.stage==0 and memory.skills.size()==3 and memory.round_blocks==0)
 	voice.stop()
 	voice.stream = null
 	await get_tree().create_timer(0.3).timeout
-	print("Rivalry PASS: all ten encounters, authored and procedural")
+	print("Rivalry PASS: ten encounters, both poses, swat, jam, win, loss, reload and rematch")
 	get_tree().quit()
 
 func draw_defence():
@@ -846,22 +987,42 @@ func draw_defence():
 func words(at,value,size,color):
 	draw_string(ThemeDB.fallback_font,at-Vector2(215,0),value,HORIZONTAL_ALIGNMENT_CENTER,430,size,color)
 
+func draw_result():
+	var won = memory.result=="won"
+	words(Vector2(225,44),"You win!" if won else "Blob wins!",32,MINT if won else RED)
+	words(Vector2(225,77),"%d cleared    /    %d blocked" % [10 if won else memory.stage,memory.round_blocks],19,INK)
+	words(Vector2(225,107),"Wins %d    Losses %d    Streak %d    Best %d" % [memory.victories,memory.losses,memory.streak,memory.best],16,INK)
+	box(Vector2(225,156),Vector2(234,46),PAPER)
+	var boast = ["Didn't even flinch.","Try the other side.","Saw that coming."][memory.losses%3]
+	if memory.rushes>=2:
+		boast = "Always in a hurry."
+	if won:
+		boast = "I let you win." if memory.streak==1 else "Again?!"
+		if memory.round_blocks==LIMIT-1:
+			boast = "One more block..."
+	words(Vector2(225,162),boast,18,INK)
+	box(Vector2(225,345),Vector2(192,46),MINT)
+	words(Vector2(225,352),"Rematch",20,PAPER)
+
 func draw_score():
 	if tree_open:
 		draw_skills()
 		return
 	var stage = memory.stage
 	words(Vector2(225,35),"%02d / 10    %s" % [stage+1,NAMES[stage]],17,MINT)
-	words(Vector2(225,69),"You   %d    :    %d   Blob" % [memory.touches,memory.blocks],25,INK)
+	var cleared = 10 if memory.result=="won" else memory.stage
+	words(Vector2(225,69),"You  %d/10     Blob  %d/%d" % [cleared,memory.round_blocks,LIMIT],23,INK)
 	box(Vector2(146,101),Vector2(140,40),GOLD if points()>0 else PAPER)
 	words(Vector2(146,107),"Skills  ·  %d" % points(),17,INK)
-	var ready = not memory.skills.is_empty() and cooldown<=0 and (stage!=0 or memory.pokes>=4)
+	var ready = toy_ready()
 	box(Vector2(304,101),Vector2(140,40),MINT if ready else PAPER)
 	var action = "Throw toy" if ready else "Toy  %ds" % ceili(cooldown)
 	if memory.skills.is_empty():
 		action = "%d / 10 taps" % (memory.touches%10)
-	elif stage==0 and memory.pokes<4:
+	elif not ready and cooldown<=0:
 		action = "Toy resting"
+	if jam>0 and not memory.skills.is_empty():
+		action = "Jammed %ds" % ceili(jam)
 	words(Vector2(304,107),action,16,PAPER if ready else INK)
 	var hint = HINTS[stage]
 	if stage==0 and memory.pokes>=4:
@@ -872,13 +1033,20 @@ func draw_score():
 		hint = "Now!"
 	if mode in ["caught","sulk","notebook","poke"]:
 		hint = "+1   •   Skill point earned!" if memory.touches%10==0 else "+1   •   Got him!"
-		if mode=="notebook":
-			hint = "Draw!" if memory.touches==memory.blocks else ("You're ahead!" if memory.touches>memory.blocks else "Blob leads!")
-			hint += "   /   Rematch"
 	elif mode in ["blocked","slap"] or (stage==4 and mode=="taunt"):
 		hint = "Blocked!   +1 for Blob"
 	elif mode=="toy":
 		hint = "He knows this trick. Quick!" if memory.wins.slice(-3).has("toy") else "He's distracted. Tap him!"
+	if mode in ["windup","sweep","off_balance","slap"]:
+		hint = {"windup":"Wait for the swat!","sweep":"Duck!","off_balance":"Now! Tap him!","slap":"Too slow!"}[mode]
+	elif mode=="blocked":
+		hint = ["Nice try.","Again?","Predictable.","My point!"][memory.round_blocks%4]
+	elif mode=="sulk":
+		hint = ["Lucky shot.","How did you...","Oh, come on!"][memory.stage%3]
+	elif mode=="notebook":
+		hint = "Ten down!"
+	elif mode=="idle" and memory.stage==0 and memory.pokes==0:
+		hint = "Clear 10 before he blocks 7."
 	words(Vector2(225,371),hint,18,INK)
 
 func draw_skills():

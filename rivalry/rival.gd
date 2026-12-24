@@ -48,6 +48,10 @@ func on_state(room):
 	match room.mode:
 		"poke": react(POKES[room.memory.pokes-1], side)
 		"caught": react(CAUGHT[room.memory.stage], side)
+		"windup": react(Reaction.SIDE_EYE, side)
+		"sweep": react(Reaction.SHAKE, side)
+		"off_balance": react(Reaction.SQUISH, side)
+		"result": react(Reaction.SERIOUSLY if room.memory.result=="won" else Reaction.PUFFER_HUFF, side)
 		"blocked": react(Reaction.SIDE_EYE, side)
 		"toy": react(Reaction.TURN, side)
 		"slap": react(Reaction.SHAKE, side)
@@ -66,6 +70,13 @@ func perform(room,dt,travel):
 	var angle := 0.0
 	var hop := 0.0
 	match room.mode:
+		"result":
+			if room.memory.result=="lost":
+				hop = abs(sin(room.phase*8))*18*maxf(0,1-room.phase/2) if not room.memory.slow else 0
+			else:
+				shape = Vector2(1.09,0.81)
+		"windup": angle = -0.18 if room.impact.x>=room.pos.x else 0.18
+		"off_balance": shape = Vector2(1.12,0.78)
 		"coil": shape = Vector2(1.12,0.77)
 		"hop":
 			shape = Vector2(0.9,1.14)
