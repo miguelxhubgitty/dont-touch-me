@@ -1,25 +1,23 @@
 extends "res://scripts/blob_animationplayer.gd"
 ## Room owns input, travel and time. Alpha owns the rendered pose and outline.
-const POKES = [Reaction.BLINK, Reaction.SIDE_EYE, Reaction.SQUISH, Reaction.IRRITATED]
-const CAUGHT = [Reaction.PUFFER_HUFF, Reaction.SHAKE, Reaction.FLATTEN, Reaction.TURN, Reaction.SERIOUSLY,
-	Reaction.TURN, Reaction.PUFFER_HUFF, Reaction.SHAKE, Reaction.FLATTEN, Reaction.SERIOUSLY]
 const SIZE := 0.42
 var stride := SpatialMovement.new()
 var defence := Vector2.ONE
 var tilt := 0.0
-var peek_height := 0.0
+var pastime := 0
 
 func _ready():
 	super._ready()
 	intro_alpha = 0
+	stride.activities.setup(self)
 	audio_manager.muted = true
 	room_sound.process_mode = Node.PROCESS_MODE_DISABLED
 	process_mode = Node.PROCESS_MODE_DISABLED
 	z_index = -1
 
 func _exit_tree():
-	# Only walk_shape is used. SpatialMovement.setup normally parents these.
-	for node in [stride.title,stride.shadow,stride.overlay,stride.help,stride.activities.prop]:
+	# The activity prop is parented here. The other spatial decorations are unused.
+	for node in [stride.title,stride.shadow,stride.overlay,stride.help]:
 		node.free()
 
 func _process(_delta):
@@ -32,7 +30,7 @@ func _unhandled_input(_event):
 	pass
 
 func _stage_for(time: float) -> IdleStage:
-	return IdleStage.SETTLING if time < 3 else IdleStage.AWAKE
+	return IdleStage.ASLEEP if asleep else IdleStage.SETTLING
 
 func _pointer_to_actor(point: Vector2) -> Vector2:
 	return get_global_transform_with_canvas().affine_inverse()*point
@@ -43,65 +41,82 @@ func react(which, side):
 	touch_flash = 1
 	begin_reaction(which,get_global_transform_with_canvas()*(anchor+Vector2(side,0)))
 
+func relax(choice):
+	var activities = stride.activities
+	activities.interrupt()
+	pastime = choice
+	asleep = false
+	idle_time = 0
+	_reset_special_idle()
+	next_idle_at = INF
+	match choice:
+		0,1,2:
+			activities.kind = [activities.Kind.READ,activities.Kind.TEA,activities.Kind.KNIT][choice]
+			# Already seated with the prop. No companion furniture or save required.
+			activities._arrive({"furniture":{"pieces":{}}},{})
+		3:
+			active_idle = SpecialIdle.HUMMING
+			special_idle_started = 0
+		4:
+			asleep = true
+			idle_stage = IdleStage.ASLEEP
+
 func on_state(room):
 	var side = room.impact.x-room.pos.x
 	match room.mode:
-		"poke": react(POKES[room.memory.pokes-1], side)
-		"caught": react(CAUGHT[room.memory.stage], side)
-		"windup": react(Reaction.SIDE_EYE, side)
-		"sweep": react(Reaction.SHAKE, side)
-		"off_balance": react(Reaction.SQUISH, side)
-		"result": react(Reaction.SERIOUSLY if room.memory.result=="won" else Reaction.PUFFER_HUFF, side)
-		"blocked": react(Reaction.SIDE_EYE, side)
-		"toy": react(Reaction.TURN, side)
-		"slap": react(Reaction.SHAKE, side)
-		"coil": react(Reaction.SQUISH, side)
-		"taunt": react(Reaction.PUFFER_HUFF, side)
-		"peek": react(Reaction.SIDE_EYE, side)
-		"collapse": react(Reaction.WAKE, side)
-		"notebook": react(Reaction.SERIOUSLY, side)
+		"provoked":
+			stride.activities.interrupt()
+			react(Reaction.WAKE if asleep else [Reaction.SIDE_EYE,Reaction.SHAKE,Reaction.SERIOUSLY,Reaction.IRRITATED,Reaction.WAKE,Reaction.BLINK][pastime],side)
+		"glare": react(Reaction.IRRITATED,side)
+		"windup": react(Reaction.SIDE_EYE,side)
+		"attack": react([Reaction.SHAKE,Reaction.PUFFER_HUFF,Reaction.SQUISH][room.attack],side)
+		"counter": react(Reaction.SIDE_EYE,side)
+		"hit": react([Reaction.BLINK,Reaction.SQUISH,Reaction.TURN,Reaction.IRRITATED,Reaction.SERIOUSLY][mini(4,int(room.you/2.0))],side)
+		"boast": react(Reaction.PUFFER_HUFF,side)
+		"result": react(Reaction.SERIOUSLY if room.you==10 else Reaction.PUFFER_HUFF,side)
+		"toy": react(Reaction.TURN,side)
+
+func _update_pose():
+	super._update_pose()
+	if stride!=null and stride.activities.active():
+		stride.activities.apply_pose()
 
 func perform(room,dt,travel):
-	# Do not let companion sleep or a stretch expose a protected target.
-	if room.memory.stage>=2 or room.mode!="idle":
+	var activities = stride.activities
+	if room.mode!="quiet":
 		idle_time = 0
+	elif activities.active():
+		activities.advance_effects(dt)
+		activities.step(null,Vector2.ZERO,dt)
 	advance(dt)
 	var shape := Vector2.ONE
 	var angle := 0.0
 	var hop := 0.0
 	match room.mode:
 		"result":
-			if room.memory.result=="lost":
-				hop = abs(sin(room.phase*8))*18*maxf(0,1-room.phase/2) if not room.memory.slow else 0
-			else:
+			if room.blob==10 and not room.memory.slow:
+				hop = abs(sin(room.phase*8))*18*maxf(0,1-room.phase/2)
+			elif room.you==10:
 				shape = Vector2(1.09,0.81)
-		"windup": angle = -0.18 if room.impact.x>=room.pos.x else 0.18
-		"off_balance": shape = Vector2(1.12,0.78)
-		"coil": shape = Vector2(1.12,0.77)
-		"hop":
-			shape = Vector2(0.9,1.14)
-			angle = signf(room.goal.x-room.start.x)*0.15
-		"open": shape = Vector2(1.1,0.87).lerp(Vector2.ONE,minf(1,room.phase*6))
-		"taunt": angle = sin(room.phase*12)*0.12
-		"sulk","notebook": shape = Vector2(1.04,0.88)
-		"slap": angle = signf(room.impact.x-room.pos.x)*0.24
-	if room.drag==3:
-		shape.y += clampf(-room.offset.y/270,0,0.25)
+		"windup": angle = -room.side*0.18
+		"counter": shape = Vector2(1.05,0.94)
+		"attack":
+			if room.attack==2:
+				shape *= 1+room.progress()*0.54
+		"toy": angle = -0.15
 	if travel!=0:
 		stride.walk_fraction = fposmod(stride.walk_fraction+absf(travel)/SIZE/stride.STRIDE_LENGTH,1)
 		stride.walk_hop = stride.HOP_HEIGHT*pow(sin(PI*stride.walk_fraction),2)
 		shape *= stride.walk_shape()
 		hop = stride.walk_hop*SIZE
 	var blend := 1-exp(-18*dt)
-	var watching = room.memory.stage==3 and room.mode=="idle" and room.memory.removed.is_empty() and room.pos.x==225 and room.drag<0
-	peek_height = lerpf(peek_height,88+sin(clock*3)*3 if watching else 0,blend)
 	defence = defence.lerp(shape,blend)
 	tilt = lerpf(tilt,angle if not room.memory.slow else 0.0,blend)
 	rotation = tilt
-	scale = defence*SIZE*room.scale_ui
-	position = room.center+(room.pos+Vector2(0,44-hop-peek_height))*room.scale_ui-transform.basis_xform(anchor)
+	scale = defence*SIZE*room.scale_ui*room.zoom
+	position = room.center+(room.pos+Vector2(0,44-hop))*room.scale_ui-transform.basis_xform(anchor)
 
 func _draw_ground_shadow(canvas: CanvasItem, extra_height := 0.0, ground_offset := Vector2.ZERO) -> void:
 	var room = get_parent()
-	var rise = (room.HOME.y-room.pos.y+peek_height)/scale.y*room.scale_ui
+	var rise = (room.HOME.y-room.pos.y)/scale.y*room.scale_ui
 	super._draw_ground_shadow(canvas,extra_height+rise,ground_offset+Vector2(0,rise))
