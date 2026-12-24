@@ -9,7 +9,25 @@ const HOME = Vector2(225,260)
 const SLOTS = [85,225,365]
 const PROPS = [Vector2(225,209),Vector2(225,264),Vector2(225,299)]
 var checking = OS.get_cmdline_user_args().has("--verify")
-var memory = {"stage":0,"wins":[],"laps":0,"real":1,"removed":[],"pokes":0,"muted":false,"slow":false,"away":0,"mod":""}
+var memory = {"touches":0,"blocks":0,"skills":[],"side":-1,"stage":0,"wins":[],"laps":0,"real":1,"removed":[],"pokes":0,"muted":false,"slow":false,"away":0,"mod":""}
+const NAMES = ["First contact","Quick feet","Under cover","Barricade","Double take",
+	"Shield","Force field","Parry","Sliding guard","Last stand"]
+const HINTS = ["Tap him. Catch him when he lands.","Catch the landing or wait for a taunt.",
+	"Lift the pot or catch a peek.","Pull the boards or ring the pot.","Find the one that breathes.",
+	"Tap past the shield.","Break the glowing relays in order.","Strike when the ring opens.",
+	"Tap through the moving gap.","Break the field, then flank him."]
+const RELAYS = [Vector2(87,252),Vector2(363,252)]
+const SKILLS = ["Wind-up toy","Longer lure","Rebound"]
+const MINT = Color("387569")
+const GOLD = Color("ffca68")
+var tree_open = false
+var guard = -1
+var relay = 0
+var wave = 0.0
+var cooldown = 0.0
+var rebound = 0.0
+var bouncing = false
+var lure_time = 0.0
 var clock := 0.0
 var phase := 0.0
 var mode := "idle"
@@ -67,7 +85,9 @@ func restore():
 			if data is Dictionary and data.get("generation",0) > generation and data.has("memory"):
 				generation = int(data.generation)
 				memory.merge(data.memory,true)
-	for key in ["stage","real","laps","pokes"]:
+	if generation and not memory.has("duel"):
+		memory.touches = memory.laps*9+memory.stage+memory.pokes+(4 if memory.stage>0 else 0)
+	for key in ["touches","blocks","side","stage","real","laps","pokes"]:
 		memory[key] = int(memory[key])
 	memory.removed = memory.removed.map(func(v): return int(v))
 	var away = Time.get_unix_time_from_system()-memory.away
@@ -78,6 +98,7 @@ func restore():
 func save():
 	if save_prefix.is_empty():
 		return
+	memory.duel = true
 	generation += 1
 	memory.away = Time.get_unix_time_from_system()
 	var f = FileAccess.open(save_prefix+"%d.json" % (generation%2),FileAccess.WRITE)
@@ -95,6 +116,9 @@ func _notification(what):
 			save()
 
 func adapt(away):
+	if memory.stage>=5:
+		memory.mod = "counter" if memory.wins.has("flank") or memory.wins.has("relay") else ""
+		return
 	var choices = [["right","left"],["feint","guard"],["string","peek"],["repair","guard"],["blink","swap"]][memory.stage]
 	var learned = {"rush":"guard","lift":"string","catch":"feint","pull":"repair","observe":"blink","bait":"guard"}
 	for tactic in memory.wins:
@@ -107,6 +131,10 @@ func adapt(away):
 		memory.mod = choices[0]
 
 func reset_room():
+	guard = memory.side if memory.mod=="counter" else -1
+	relay = 1 if memory.wins.has("relay") else 0
+	wave = 0
+	rebound = 0
 	distracted = 0
 	misses = 0
 	knocks = 0
@@ -141,12 +169,15 @@ func state(next):
 	phase = 0
 
 func win(tactic):
+	contact()
+	if memory.stage in [5,9]:
+		memory.side = 1 if impact.x>pos.x else -1
 	state("caught")
 	cue("tap_success",0.86)
 	memory.wins.append(tactic)
 	if memory.wins.size()>18:
 		memory.wins.pop_front()
-	memory.stage = (memory.stage+1)%5
+	memory.stage = (memory.stage+1)%NAMES.size()
 	if memory.stage==0:
 		memory.laps += 1
 	memory.pokes = 0
@@ -168,13 +199,20 @@ func dodge():
 	cue("tap_miss")
 
 func _process(dt):
-	if not checking and not settings:
+	if not checking and not settings and not tree_open:
 		step(minf(dt,0.09))
 	queue_redraw()
 
 func step(dt):
 	var previous_x = pos.x
 	clock += dt
+	cooldown = maxf(0,cooldown-dt)
+	if mode in ["idle","blocked"]:
+		wave += dt/(1.6 if memory.slow else 1.0)
+	if rebound>0:
+		rebound -= dt
+		if rebound<=0 and mode in ["idle","blocked","exposed"]:
+			lure(0.9,true)
 	distracted = maxf(0,distracted-dt)
 	if memory.stage==3 and mode=="idle":
 		pos.x = move_toward(pos.x,54 if distracted>0 else 225,450*dt)
@@ -189,7 +227,12 @@ func step(dt):
 		"sulk","notebook":
 			if phase>(2.25 if mode=="notebook" else 0.81):
 				reset_room()
-		"poke","slap":
+		"toy":
+			if phase>=lure_time:
+				state("exposed" if (memory.stage==2 and 3 in memory.removed) or (memory.stage==3 and 2 in memory.removed) else "idle")
+				if "Rebound" in memory.skills and not bouncing:
+					rebound = 0.54
+		"poke","slap","blocked":
 			if phase>0.36:
 				state("idle")
 		"coil":
@@ -231,7 +274,7 @@ func step(dt):
 
 func _input(event):
 	if event is InputEventMouseButton and event.button_index==1:
-		if event.pressed and event.position.distance_to(Vector2(get_viewport_rect().size.x-32,32))<27:
+		if not tree_open and event.pressed and event.position.distance_to(Vector2(get_viewport_rect().size.x-32,32))<27:
 			settings = not settings
 			drag = -1
 			offset = Vector2.ZERO
@@ -246,28 +289,46 @@ func _input(event):
 					memory.slow = not memory.slow
 				save()
 			return
+		if tree_open:
+			if event.pressed:
+				buy(p)
+			return
 		if event.pressed:
-			press(p)
+			if abs(p.y-101)<23 and abs(p.x-146)<70:
+				tree_open = true
+				drag = -1
+				offset = Vector2.ZERO
+			elif abs(p.y-101)<23 and abs(p.x-304)<70:
+				cast()
+			else:
+				press(p)
 		else:
 			release_prop(p)
 	elif event is InputEventMouseMotion and drag>=0:
 		offset = (event.position-center)/scale_ui-origin
 
 func press(p):
-	if mode in ["caught","sulk","notebook","collapse"]:
+	if mode in ["caught","sulk","notebook","collapse","blocked"] or drag>=0:
 		return
 	impact = p
 	flash = 0.27
 	var hit = rival.contains_touch(center+p*scale_ui)
+	if mode=="toy":
+		if hit:
+			win("toy")
+		return
 	match memory.stage:
 		0,1:
 			if mode=="coil" and memory.stage==1:
+				memory.blocks += 1
+				save()
 				state("slap")
 				cue("squish")
 			elif mode in ["coil","hop","slap"]:
 				cue("tap_miss")
 			elif hit and memory.stage==0 and memory.pokes<4:
 				memory.pokes += 1
+				contact()
 				state("poke")
 				cue("tap_success",1.2-memory.pokes*0.09)
 				save()
@@ -312,11 +373,103 @@ func press(p):
 							return
 						win("observe" if memory.removed.is_empty() else "rush")
 					else:
+						memory.blocks += 1
 						memory.removed.append(i)
 						state("taunt")
 						cue("squish")
 						save()
 					return
+
+		5,6,7,8,9:
+			defend(p,hit)
+
+func contact():
+	memory.touches += 1
+
+func points():
+	return int(memory.touches/10.0)-memory.skills.size()
+
+func buy(p):
+	if p.y<78 or p.y>287:
+		tree_open = false
+		return
+	for i in 3:
+		var at = skill_at(i)
+		if abs(p.x-at.x)<90 and abs(p.y-at.y)<29 and points()>0 and SKILLS[i] not in memory.skills:
+			if i==0 or SKILLS[0] in memory.skills:
+				memory.skills.append(SKILLS[i])
+				save()
+				cue("sign_settle")
+				tree_open = false
+			return
+
+func skill_at(i):
+	return [Vector2(225,132),Vector2(126,224),Vector2(324,224)][i]
+
+func cast():
+	if (memory.stage==0 and memory.pokes<4) or memory.skills.is_empty() or cooldown>0 or drag>=0 or mode not in ["idle","taunt","open","peek","exposed"]:
+		return
+	cooldown = 8.1
+	lure((1.08 if memory.wins.slice(-3).has("toy") else 2.16)+(0.9 if "Longer lure" in memory.skills else 0.0))
+
+func lure(seconds,second=false):
+	bouncing = second
+	lure_time = seconds*(1.6 if memory.slow else 1.0)
+	state("toy")
+	cue("slide")
+
+func field_up():
+	return memory.stage in [6,9] and memory.removed.size()<2
+
+func next_relay():
+	return (relay+memory.removed.size())%2
+
+func parrying():
+	return fmod(wave,2.16)<(1.35 if memory.wins.has("timing") else 1.08)
+
+func gap():
+	return 225+sin(wave*(2.7 if memory.wins.has("gap") else 1.8))*81
+
+func block():
+	memory.blocks += 1
+	state("blocked")
+	cue("squish")
+	save()
+
+func defend(p,hit):
+	if field_up():
+		for i in 2:
+			if p.distance_to(RELAYS[i])<33 and i not in memory.removed:
+				if i==next_relay():
+					memory.removed.append(i)
+					cue("box_lower")
+					save()
+				else:
+					block()
+				return
+		if p.distance_to(pos)<88:
+			block()
+		return
+	if not hit:
+		return
+	match memory.stage:
+		5,9:
+			if (p.x-pos.x)*guard>=-5:
+				guard *= -1
+				block()
+			else:
+				win("flank")
+		6: win("relay")
+		7:
+			if parrying():
+				block()
+			else:
+				win("timing")
+		8:
+			if abs(p.x-gap())<=27:
+				win("gap")
+			else:
+				block()
 
 func release_prop(p):
 	if drag<0:
@@ -332,6 +485,7 @@ func release_prop(p):
 			state("exposed")
 			cue("box_raise")
 		else:
+			block()
 			knocks += 1
 			if knocks>=3:
 				state("peek")
@@ -424,6 +578,14 @@ func _draw():
 			box(Vector2(225,308),Vector2(243,25),WOOD)
 		elif memory.stage==2:
 			draw_arc(pos+Vector2(0,-63),12,PI,TAU,12,RED,4)
+	elif mode=="toy":
+		var ball = Vector2(95 if pos.x>150 else 355,289-abs(sin(phase*10))*45)
+		draw_circle(ball,19,INK)
+		draw_circle(ball,16,GOLD)
+		draw_arc(ball,12,PI,PI*1.5,12,PAPER,4,true)
+		draw_arc(pos,72,-PI/2,TAU*(1-phase/lure_time)-PI/2,54,MINT,4,true)
+	elif memory.stage>=5:
+		draw_defence()
 	elif memory.stage==4:
 		for i in 3:
 			var at = Vector2(SLOTS[i],260)
@@ -465,6 +627,7 @@ func _draw():
 						draw_line(board+Vector2(0,7),board+Vector2(j*9,-4),PAPER,3)
 	if flash>0:
 		draw_arc(impact,27-flash*54,0,TAU,36,Color(0.78,0.33,0.21,flash*3),3,true)
+	draw_score()
 	if settings:
 		box(Vector2(225,180),Vector2(270,144),PAPER,24)
 		label(Vector2(225,153),"Sound off" if memory.muted else "Sound on")
@@ -472,8 +635,16 @@ func _draw():
 	if status:
 		label(Vector2(225,90),status)
 
+func clear_field():
+	press(RELAYS[1-next_relay()])
+	assert(mode=="blocked")
+	step(0.45)
+	press(RELAYS[next_relay()])
+	press(RELAYS[next_relay()])
+	assert(not field_up())
+
 func verify():
-	get_tree().create_timer(15).timeout.connect(func(): get_tree().quit(1))
+	get_tree().create_timer(12).timeout.connect(func(): get_tree().quit(1))
 	reset_room()
 	assert(get_node_or_null("/root/SaveStore")==null)
 	assert(get_node_or_null("/root/Customization")==null)
@@ -481,7 +652,7 @@ func verify():
 	for round_id in 2:
 		rival.use_adobe_idle = round_id==0
 		rival.use_adobe_reactions = round_id==0
-		for stage in 5:
+		for stage in NAMES.size():
 			assert(memory.stage==stage)
 			step(0.36)
 			assert(rival.uses_authored_visual()==(round_id==0))
@@ -531,7 +702,28 @@ func verify():
 					press(Vector2(SLOTS[(memory.real+1)%3],260))
 					assert(memory.removed.size()==1)
 					press(pos)
+				5,9:
+					if stage==9:
+						clear_field()
+					press(pos+Vector2(guard*25,0))
+					assert(mode=="blocked")
+					step(0.45)
+					press(pos-Vector2(guard*25,0))
+				6:
+					clear_field()
+					press(pos)
+				7:
+					press(pos)
+					assert(mode=="blocked")
+					step(1.17)
+					press(pos)
+				8:
+					while abs(gap()-225)>20:
+						step(0.09)
+					press(pos)
 			assert(mode=="caught")
+			assert(memory.blocks==round_id*6+[0,0,0,0,1,2,3,4,4,6][stage])
+			assert(memory.touches==round_id*14+stage+5)
 			assert(rival.reaction==rival.CAUGHT[stage])
 			step(0.54)
 			step(3)
@@ -539,9 +731,45 @@ func verify():
 	memory.laps = -1
 	generation = 0
 	restore()
-	assert(memory.laps==2 and memory.wins.size()==10)
+	assert(memory.laps==2 and memory.wins.size()==18 and memory.touches==28 and memory.blocks==12)
+	tree_open = true
+	await get_tree().process_frame
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("res://viewskills.png")
+	buy(skill_at(0))
+	buy(skill_at(1))
+	assert(points()==0)
+	memory.skills = []
+	generation = 0
+	restore()
+	assert(memory.skills==["Wind-up toy","Longer lure"])
+	cast()
+	assert(mode=="idle")
+	memory.stage = 1
+	reset_room()
+	cast()
+	assert(mode=="toy" and lure_time>3)
+	press(pos)
+	assert(memory.touches==29)
+	step(0.54)
+	step(3)
+	cast()
+	assert(mode!="toy")
+	step(6)
+	cast()
+	assert(mode=="toy" and lure_time<2)
+	memory.skills.append("Rebound")
+	memory.slow = true
+	step(4)
+	step(0.6)
+	assert(mode=="toy" and bouncing)
+	step(2)
+	step(1)
+	assert(mode!="toy")
+	memory.slow = false
 	memory.stage = 2
-	memory.wins.append("lift")
+	memory.wins = ["lift","lift","lift"]
 	adapt(300)
 	assert(memory.mod=="string")
 	memory.stage = 0
@@ -567,5 +795,104 @@ func verify():
 	voice.stop()
 	voice.stream = null
 	await get_tree().create_timer(0.3).timeout
-	print("Rivalry PASS: all five encounters, authored and procedural")
+	print("Rivalry PASS: all ten encounters, authored and procedural")
 	get_tree().quit()
+
+func draw_defence():
+	var tint = RED if mode=="blocked" else MINT
+	if field_up():
+		draw_circle(pos,87,Color(0.22,0.62,0.62,0.19))
+		for radius in [81,87]:
+			draw_arc(pos,radius,0,TAU,72,tint,3,true)
+		for i in 2:
+			var at = RELAYS[i]
+			if i in memory.removed:
+				draw_circle(at,8,STEEL)
+				continue
+			var active = i==next_relay()
+			draw_line(at,pos.lerp(at,0.64),tint,5)
+			if active:
+				draw_arc(at,29+sin(clock*6)*3,0,TAU,36,WOOD,3,true)
+			draw_circle(at,24,INK)
+			draw_circle(at,21,GOLD if active else STEEL)
+			label(at+Vector2(0,6),str(1 if i==relay else 2))
+	elif memory.stage in [5,9]:
+		var at = pos+Vector2(guard*35,0)
+		var rim = PackedVector2Array()
+		for point in [Vector2(-40,-45),Vector2(0,-58),Vector2(40,-45),Vector2(36,19),Vector2(0,54),Vector2(-36,19),Vector2(-40,-45)]:
+			rim.append(at+point)
+		draw_colored_polygon(rim,tint)
+		draw_polyline(rim,INK,4,true)
+		draw_circle(at,17,INK)
+		draw_circle(at,14,GOLD)
+		draw_arc(at,10,PI,1.5*PI,9,PAPER,3,true)
+	elif memory.stage==7:
+		if parrying():
+			draw_circle(pos,73,Color(0.8,0.2,0.1,0.16))
+			draw_arc(pos,73,0,TAU,54,RED,6,true)
+			for i in 8:
+				var axis = Vector2.UP.rotated(i*PI/4+wave)
+				draw_line(pos+axis*67,pos+axis*83,INK,4,true)
+		else:
+			for side in [0,PI]:
+				draw_arc(pos,85,side-0.54,side+0.54,18,MINT,5,true)
+	elif memory.stage==8:
+		for side in [-1,1]:
+			var edge = gap()+27*side
+			var end = 225+side*144
+			box(Vector2((edge+end)/2,260),Vector2(abs(end-edge),112),STEEL,6)
+			draw_line(Vector2(edge+side*6,219),Vector2(edge+side*6,301),tint,4,true)
+
+func words(at,value,size,color):
+	draw_string(ThemeDB.fallback_font,at-Vector2(215,0),value,HORIZONTAL_ALIGNMENT_CENTER,430,size,color)
+
+func draw_score():
+	if tree_open:
+		draw_skills()
+		return
+	var stage = memory.stage
+	words(Vector2(225,35),"%02d / 10    %s" % [stage+1,NAMES[stage]],17,MINT)
+	words(Vector2(225,69),"You   %d    :    %d   Blob" % [memory.touches,memory.blocks],25,INK)
+	box(Vector2(146,101),Vector2(140,40),GOLD if points()>0 else PAPER)
+	words(Vector2(146,107),"Skills  ·  %d" % points(),17,INK)
+	var ready = not memory.skills.is_empty() and cooldown<=0 and (stage!=0 or memory.pokes>=4)
+	box(Vector2(304,101),Vector2(140,40),MINT if ready else PAPER)
+	var action = "Throw toy" if ready else "Toy  %ds" % ceili(cooldown)
+	if memory.skills.is_empty():
+		action = "%d / 10 taps" % (memory.touches%10)
+	elif stage==0 and memory.pokes<4:
+		action = "Toy resting"
+	words(Vector2(304,107),action,16,PAPER if ready else INK)
+	var hint = HINTS[stage]
+	if stage==0 and memory.pokes>=4:
+		hint = "Catch him after the dodge."
+	if stage==9 and not field_up():
+		hint = HINTS[5]
+	if stage==7 and not parrying():
+		hint = "Now!"
+	if mode in ["caught","sulk","notebook","poke"]:
+		hint = "+1   •   Skill point earned!" if memory.touches%10==0 else "+1   •   Got him!"
+		if mode=="notebook":
+			hint = "Draw!" if memory.touches==memory.blocks else ("You're ahead!" if memory.touches>memory.blocks else "Blob leads!")
+			hint += "   /   Rematch"
+	elif mode in ["blocked","slap"] or (stage==4 and mode=="taunt"):
+		hint = "Blocked!   +1 for Blob"
+	elif mode=="toy":
+		hint = "He knows this trick. Quick!" if memory.wins.slice(-3).has("toy") else "He's distracted. Tap him!"
+	words(Vector2(225,371),hint,18,INK)
+
+func draw_skills():
+	box(Vector2(225,184),Vector2(422,311),PAPER,22)
+	words(Vector2(225,65),"Skills    •    %d available" % points(),22,INK)
+	words(Vector2(225,89),"Earn one point every 10 touches",16,MINT)
+	for i in [1,2]:
+		draw_line(skill_at(0),skill_at(i),WOOD,4,true)
+	for i in 3:
+		var at = skill_at(i)
+		var owned = SKILLS[i] in memory.skills
+		var available = points()>0 and (i==0 or not memory.skills.is_empty())
+		box(at,Vector2(182,62),MINT if owned else (GOLD if available else PAPER))
+		words(at+Vector2(0,-3),SKILLS[i],17,PAPER if owned else INK)
+		words(at+Vector2(0,18),["Distract him","+0.9 seconds","Bounces back"][i],14,PAPER if owned else MINT)
+	words(Vector2(225,278),"Tap a gold skill to spend 1 point",16,INK)
+	words(Vector2(225,315),"Back to duel",18,MINT)

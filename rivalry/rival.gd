@@ -1,7 +1,8 @@
 extends "res://scripts/blob_animationplayer.gd"
 ## Room owns input, travel and time. Alpha owns the rendered pose and outline.
 const POKES = [Reaction.BLINK, Reaction.SIDE_EYE, Reaction.SQUISH, Reaction.IRRITATED]
-const CAUGHT = [Reaction.PUFFER_HUFF, Reaction.SHAKE, Reaction.FLATTEN, Reaction.TURN, Reaction.SERIOUSLY]
+const CAUGHT = [Reaction.PUFFER_HUFF, Reaction.SHAKE, Reaction.FLATTEN, Reaction.TURN, Reaction.SERIOUSLY,
+	Reaction.TURN, Reaction.PUFFER_HUFF, Reaction.SHAKE, Reaction.FLATTEN, Reaction.SERIOUSLY]
 const SIZE := 0.42
 var stride := SpatialMovement.new()
 var defence := Vector2.ONE
@@ -47,6 +48,8 @@ func on_state(room):
 	match room.mode:
 		"poke": react(POKES[room.memory.pokes-1], side)
 		"caught": react(CAUGHT[room.memory.stage], side)
+		"blocked": react(Reaction.SIDE_EYE, side)
+		"toy": react(Reaction.TURN, side)
 		"slap": react(Reaction.SHAKE, side)
 		"coil": react(Reaction.SQUISH, side)
 		"taunt": react(Reaction.PUFFER_HUFF, side)
