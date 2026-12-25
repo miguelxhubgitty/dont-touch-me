@@ -69,7 +69,8 @@ func on_state(room):
 			react(Reaction.WAKE if asleep else [Reaction.SIDE_EYE,Reaction.SHAKE,Reaction.SERIOUSLY,Reaction.IRRITATED,Reaction.WAKE,Reaction.BLINK][pastime],side)
 		"glare": react(Reaction.IRRITATED,side)
 		"windup": react(Reaction.SIDE_EYE,side)
-		"attack": react([Reaction.SHAKE,Reaction.PUFFER_HUFF,Reaction.SQUISH][room.attack],side)
+		"attack": react([Reaction.SHAKE,Reaction.PUFFER_HUFF,Reaction.SQUISH,Reaction.IRRITATED][room.attack],side)
+		"clash": react(Reaction.SHAKE if room.perfect else Reaction.BLINK,side)
 		"counter": react(Reaction.SIDE_EYE,side)
 		"hit": react([Reaction.BLINK,Reaction.SQUISH,Reaction.TURN,Reaction.IRRITATED,Reaction.SERIOUSLY][mini(4,int(room.you/2.0))],side)
 		"boast": react(Reaction.PUFFER_HUFF,side)
@@ -98,10 +99,13 @@ func perform(room,dt,travel):
 				hop = abs(sin(room.phase*8))*18*maxf(0,1-room.phase/2)
 			elif room.you==10:
 				shape = Vector2(1.09,0.81)
-		"windup": angle = -room.side*0.18
+		"windup": angle = -room.side*0.18*smoothstep(0,0.63,room.phase)
+		"clash": shape = Vector2(1.14,0.78)
 		"counter": shape = Vector2(1.05,0.94)
 		"attack":
-			if room.attack==2:
+			if room.attack==room.SWORD:
+				angle = room.side*0.18
+			elif room.attack==2:
 				shape *= 1+room.progress()*0.54
 		"toy": angle = -0.15
 	if travel!=0:

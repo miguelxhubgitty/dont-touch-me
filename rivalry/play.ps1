@@ -1,4 +1,4 @@
-param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh)
+param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed)
 $ErrorActionPreference = 'Stop'
 $stage = Join-Path $PSScriptRoot '../test-output/rivalry'
 New-Item -ItemType Directory -Force $stage | Out-Null
@@ -35,5 +35,9 @@ $options = @('--path', $stage, '--resolution', $size)
 if ($Check) { $options += '--headless' }
 if ($Check -or $Capture) { $options += @('--','--verify') }
 elseif ($Fresh) { $options += @('--','--fresh') }
+if ($Mixed) {
+    if ($options -notcontains '--') { $options += '--' }
+    $options += '--mixed'
+}
 & $engine @options | Out-Host
 exit $LASTEXITCODE
