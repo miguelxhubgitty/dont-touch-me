@@ -225,3 +225,17 @@ Press A, B or C or tap its button. Each plays one rightward cut immediately. Spa
 - A uses the original stroke at the new camera height and distance. B advances the actor and grip together, moving the closest pass to the end of the same 0.90-second window. C renders the same stroke and adds a warm sweep across the foreground on a miss or a ring around a deflection. See [incoming, follow_through and foreground](../rivalry/three/compare.gd).
 - [Rendered checks](../rivalry/three/check_compare.gd) passed on Windows at 450 × 756 and 900 × 504. The last sampled edge in portrait passed about 4 pixels from centre for B and C and 73 for A. The blade transforms matched between B and C across 55 samples. A first landscape pass obscured the hint, so all three share wider vertical framing in that layout.
 - Scripted Chromium mouse and simulated touch trials covered selection, misses, a deflection and counter. A high-density simulated phone also rotated mid-swing and completed the next attempt. The previous duel and single-exchange checks passed alongside 15 fast suites and 12 scenarios. Physical phone control, subjective timing and the choice of treatment remain open.
+
+### Build 1 · Impact on all eight cuts
+
+The owner selected C in the one-cut trial and requested it throughout the moving match before Build 2. At 52199f4, [compare.gd](../rivalry/three/compare.gd) steps toward the player on the rightward cut and paints the deflection or miss at contact. [duel.gd](../rivalry/three/duel.gd) still uses a high, distant camera and rotates each stroke around the current lane.
+
+    Keep C's low, fixed camera. Commit the existing lead, follow-ups, steps and guard.
+    Wind up in the current stance. Swing toward the viewer along the chosen axis.
+    Carry the body, grip and shadow forward together. Aim from either flank toward centre.
+    Test the displayed steel against the same finger or held mouse stroke.
+    On a catch, hold that pose, flare at contact and recoil to the original lane.
+    On a miss, slash through the contact along the cut, follow through and recover.
+    Finish or continue the string under the existing rules. Release before each new action.
+
+Verify C's original rightward strike, both vertical and all four diagonal passes plus the return horizontal. Check that every cut reaches the player at the deadline with visible, swipeable steel, room to respond, no floor penetration and no jump after a catch. Check the effects against the blade, first-to-ten outcomes, adaptive guard, hops, pairs and triples, held input, pause, rotation and both layouts. Retain -Compare and -Single as controls. No new weapons, scoring changes, cross-session memory or Alpha integration.
