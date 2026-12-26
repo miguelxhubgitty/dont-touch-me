@@ -90,3 +90,16 @@ Tap to interrupt. As the blade turns broad, drag across the steel in either dire
 - Windows rendered checks passed at 450 × 756 and 900 × 504 with both actor paths, including normal and perfect blocks, dodge, miss, follow-up, and existing duel outcomes and restore. Scripted 60 fps recordings show normal and perfect exchanges through 1–0. The live Windows mouse check reached a shield at 0–0 on slower timing. The follow-up click missed.
 - Gesture checks passed at 30, 60 and 120 Hz, including cancellation, a held pointer, secondary and emulated events, and motion through the grip. Flat comparison checks passed. The project fast tier passed 15 suites and 12 scenarios.
 - Loopback Chromium mouse and simulated touch each reached 1–0 in both orientations. Additional simulated touch runs at 390 × 844 and 844 × 390 with 2× pixel density retained the score after rotation. Actual phone networking, left and right thumb reach, human timing and subjective feel remain unverified.
+
+### Stage B revision — front-facing swings and reading
+
+The requested motion is the travel of the blade across the front of the rival. At 094ef58, sword.gd mirrors a single angled path from the nearer shoulder, so the crossing stays off to one side. The quiet reader and room.gd draw_book() both show the reader's printed spread to the player.
+
+    Begin each duel with a horizontal cut. Commit one direction per wind-up.
+    Alternate left and right travel, then down and up, then four corner-to-corner passes.
+    Shift his weight and sweep the grip along the selected line while rotating the steel.
+    Keep the projected edge in front through the playable window, including over his body.
+    Freeze that pose on contact. Follow its direction on a miss and recoil away on a catch.
+    Show only the outside covers, spine, page edges and bookmark through reading and closing.
+
+Keep existing input, timings, scoring and original actor paths. Verify all eight traversals against the actual projected blade, including the first and last playable frames, catches, misses, rotation and control clearance in both layouts. Inspect the outside of the book during page turns, interruption and closing. Confine changes to the experiment.
