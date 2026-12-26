@@ -202,3 +202,16 @@ Check both 10–0 extremes, rotation, early exits from strings and visible paths
 Implemented in [1f031cf](https://github.com/miguelxhubgitty/dont-touch-me/commit/1f031cf). Use the same Build 1 commands above and look for **Eight cuts**. This supersedes the old string schedule. The first four exchanges introduce the horizontal, vertical and both diagonal axes. The next four open in the opposite directions in shuffled order. Only the first fight always starts rightward. After two blocks, familiar follow-ups can appear every one or two exchanges. A step can come before a single or between cuts, with short returns to centre and longer hops across the room. A fading trace follows the actual tip. The guard still learns within one match.
 
 Godot rendered checks passed at 450 × 756 and 900 × 504, including uninterrupted 10–0 and 0–10 runs logging eight distinct opening directions. Nine extra randomized two-layout runs passed, alternating the taunt option. The fast tier passed 15 suites and 12 scenarios. Real phone feel and uncoached timing remain open.
+
+### One-cut camera comparison
+
+Approved as an isolated experiment on the rightward cut. In the eight-cut game, Motion.swing drives the weapon around the actor. Its closest pass precedes the impact deadline. Test the camera separately from the path and from contact feedback.
+
+    Select A, B or C and clear the prior attempt, including any active stroke.
+    Start the same horizontal wind-up with the camera closer and near eye height.
+    A uses the match pose. B and C step in and bring the edge to the camera centre at impact.
+    Project the displayed blade and apply the existing crossing and fresh counter rules.
+    On a miss finish the sweep. C alone adds a foreground slash or a stronger parry accent.
+    Settle for a replay. Preserve sound and speed across switches.
+
+Keep the regular match, scores, saves and progression outside the comparison. Verify keyboard and pointer selection, replay, pause, rotation, gesture cancellation, actual edge alignment, a common timing window, identical B/C geometry, physical clearance and rendered portrait and landscape views. No other attack changes until the owner chooses.
