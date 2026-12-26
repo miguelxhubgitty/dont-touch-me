@@ -1,6 +1,9 @@
-param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed)
+param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed,[switch]$Flat,[switch]$Web,[switch]$Phone)
 $ErrorActionPreference = 'Stop'
-$stage = Join-Path $PSScriptRoot '../test-output/rivalry'
+if (($Web -or $Phone) -and ($Check -or $Capture -or $Mixed -or $Flat)) {
+    throw 'The touch browser lab is a fresh projected sword session.'
+}
+$stage = Join-Path $PSScriptRoot $(if ($Web -or $Phone) {'../test-output/rivalry-browser-source'} else {'../test-output/rivalry-b'})
 New-Item -ItemType Directory -Force $stage | Out-Null
 # Share the real animation sources and their preload dependencies, without
 # Alpha's project settings, save autoloads or private audio.
@@ -17,7 +20,9 @@ foreach ($folder in 'scripts','assets/ui','assets/blob','scenes/blob') {
 New-Item -ItemType Directory -Force "$stage/audio" | Out-Null
 '{"events":{}}' | Set-Content "$stage/audio/blob_events.json"
 New-Item -ItemType Directory -Force "$stage/rivalry" | Out-Null
-Copy-Item "$PSScriptRoot/rival.gd" "$stage/rivalry"
+foreach ($script in 'rival.gd','sword.gd') {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $script) -Destination "$stage/rivalry"
+}
 Copy-Item "$PSScriptRoot/room.gd" $stage
 Copy-Item "$PSScriptRoot/room.tscn" $stage
 Copy-Item "$PSScriptRoot/experiment.cfg" "$stage/project.godot"
@@ -31,6 +36,28 @@ if ($engine.EndsWith('.cmd')) {
 $size = if ($Landscape) {'900x504'} else {'450x756'}
 & $engine --headless --path $stage --import | Out-Null
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
+if ($Web -or $Phone) {
+    # Export only the standalone lab. Never run a web server in the project or staging directory.
+    $output = Join-Path $PSScriptRoot '../test-output/rivalry-web'
+    New-Item -ItemType Directory -Force -Path $output | Out-Null
+    $output = (Resolve-Path -LiteralPath $output).Path
+    Copy-Item -LiteralPath "$PSScriptRoot/web.cfg" -Destination "$stage/export_presets.cfg"
+    & $engine --headless --path $stage --export-debug Rivalry "$output/index.html" | Out-Host
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    if (!$Phone) { Write-Host "Local Web playtest in $output"; exit 0 }
+    # Explicit, foreground-only phone playtest on one trusted private interface.
+    $addresses = @(Get-NetConnectionProfile -NetworkCategory Private | ForEach-Object {
+        Get-NetIPAddress -InterfaceIndex $_.InterfaceIndex -AddressFamily IPv4 -AddressState Preferred
+    } | Where-Object { $_.IPAddress -match '^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)' })
+    if ($addresses.Count -ne 1) { throw 'Phone mode requires one active private LAN address.' }
+    $ip = $addresses[0].IPAddress
+    if (Get-ChildItem -LiteralPath $output -Force | Where-Object {
+        $_.PSIsContainer -or $_.LinkType -or $_.Name -notmatch '^index(\.[a-z0-9_-]+)*\.(html|png|js|pck|wasm)$'
+    }) { throw 'Unexpected file in the temporary Web output. Serving cancelled.' }
+    Write-Host "Open http://${ip}:8019/ on the same trusted Wi-Fi. Press Ctrl+C to stop sharing the playtest."
+    python -m http.server 8019 --bind $ip --directory $output
+    exit $LASTEXITCODE
+}
 $options = @('--path', $stage, '--resolution', $size)
 if ($Check) { $options += '--headless' }
 if ($Check -or $Capture) { $options += @('--','--verify') }
@@ -38,6 +65,10 @@ elseif ($Fresh) { $options += @('--','--fresh') }
 if ($Mixed) {
     if ($options -notcontains '--') { $options += '--' }
     $options += '--mixed'
+}
+if ($Flat) {
+    if ($options -notcontains '--') { $options += '--' }
+    $options += '--flat'
 }
 & $engine @options | Out-Host
 exit $LASTEXITCODE

@@ -5,6 +5,7 @@ var stride := SpatialMovement.new()
 var defence := Vector2.ONE
 var tilt := 0.0
 var pastime := 0
+var sword_pose := false
 
 func _ready():
 	super._ready()
@@ -62,6 +63,8 @@ func relax(choice):
 			idle_stage = IdleStage.ASLEEP
 
 func on_state(room):
+	if not room.mixed and room.mode in ["glare","windup","attack","clash","counter"]:
+		return
 	var side = room.impact.x-room.pos.x
 	match room.mode:
 		"provoked":
@@ -82,6 +85,9 @@ func _update_pose():
 	if stride!=null and stride.activities.active():
 		stride.activities.apply_pose()
 
+func body_size(room) -> Vector2:
+	return Vector2(235,192)*defence*SIZE*room.zoom
+
 func perform(room,dt,travel):
 	var activities = stride.activities
 	if room.mode!="quiet":
@@ -90,6 +96,21 @@ func perform(room,dt,travel):
 		activities.advance_effects(dt)
 		activities.step(null,Vector2.ZERO,dt)
 	advance(dt)
+	if sword_pose and not room.sword.active:
+		# Blend from the held silhouette into the normal walking or reaction scale.
+		defence = room.sword.size / (Vector2(235,192)*SIZE*room.zoom)
+	sword_pose = room.sword.active
+	if sword_pose:
+		# Compose the drawn or procedural outline onto the same feet and lean as the grip.
+		# Invert the current idle pose so breathing cannot drift during a catch.
+		var local := visual.transform * breathing.transform if uses_authored_visual() else displayed_transform()
+		var frame := Transform2D(0, Vector2.ONE*room.scale_ui, 0, room.center)
+		transform = frame * room.sword.body_transform() * local.affine_inverse()
+		eyes.visible = false
+		queue_redraw()
+		return
+	if not is_zero_approx(skew):
+		skew = 0.0
 	var shape := Vector2.ONE
 	var angle := 0.0
 	var hop := 0.0
@@ -119,6 +140,13 @@ func perform(room,dt,travel):
 	rotation = tilt
 	scale = defence*SIZE*room.scale_ui*room.zoom
 	position = room.center+(room.pos+Vector2(0,44-hop))*room.scale_ui-transform.basis_xform(anchor)
+
+func _draw():
+	if not sword_pose:
+		super._draw()
+	elif not uses_authored_visual():
+		draw_set_transform_matrix(displayed_transform())
+		draw_colored_polygon(_silhouette(), INK)
 
 func _draw_ground_shadow(canvas: CanvasItem, extra_height := 0.0, ground_offset := Vector2.ZERO) -> void:
 	var room = get_parent()

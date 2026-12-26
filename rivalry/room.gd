@@ -24,8 +24,22 @@ const IMPACT = 1.08
 var mixed = "--mixed" in OS.get_cmdline_user_args()
 var perfect = false
 var tracing = false
-var trace_start = Vector2.ZERO
-var trace_end = Vector2.ZERO
+const NONE := -2
+const MOUSE := -1
+const Reader = preload("res://scripts/activities/read.gd")
+var pointer := NONE
+const MIN_STROKE := 32.0
+var motion_total := 0.0
+var pending_contact: Variant = null
+var contact_time := 0.0
+var trace := PackedVector2Array()
+var previous_edge := PackedVector2Array()
+var sample_clock := 0.0
+var missed := 0
+var reduced := false
+var reading := false
+var book_x := 57.0
+var sword := preload("res://rivalry/sword.gd").new()
 var trail = 0.0
 var spark = Vector2.ZERO
 var attack = 0
@@ -65,14 +79,14 @@ func _ready():
 		save_prefix = "res://guest-"
 	add_child(voice)
 	for cue in ["tap_success","tap_miss","jump_land","box_raise","box_lower","squish","slide","sign_settle"]:
-		audio[cue] = AudioStreamWAV.load_from_file(ProjectSettings.globalize_path("res://"+cue+".wav"))
+		audio[cue] = load("res://"+cue+".wav")
 	voice.volume_db = -9
 	if checking:
 		save_prefix = "res://test-round-"
 		verify.call_deferred()
-	elif "--fresh" in OS.get_cmdline_user_args():
+	elif "--fresh" in OS.get_cmdline_user_args() or OS.has_feature("web"):
 		save_prefix = ""
-		quiet()
+		quiet(-1 if mixed else 0)
 	else:
 		restore()
 
@@ -105,7 +119,8 @@ func save():
 		status = "Cannot save this round"
 
 func _notification(what):
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT: tracing = false
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT:
+		cancel_pointer()
 	if not checking and what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready() and playing():
 		tree_open = false
 		settings = true
@@ -117,12 +132,19 @@ func cue(key,pitch=1.0):
 		voice.play()
 
 func state(next):
-	tracing = false
+	reset_stroke()
+	if not mixed and next=="glare":
+		side = 1 if pos.x<=225 else -1
+		sword.begin(self)
+		book_x = 57.0 if side==1 else 393.0
 	mode = next
 	rival.on_state(self)
 	phase = 0
 
 func quiet(choice=-1):
+	reading = false
+	sword.active = false
+	sword.miss_line.clear()
 	you = 0
 	blob = 0
 	turn = 0
@@ -146,7 +168,9 @@ func prepare():
 	attack = (turn+memory.victories+memory.losses)%3
 	if memory.blocks>=3 and turn>0:
 		attack = (3-attack)%3
-	if not mixed: attack = SWORD
+	if not mixed:
+		attack = SWORD
+		sword.begin(self)
 	perfect = false
 	state("windup")
 	cue("box_raise")
@@ -174,7 +198,10 @@ func gap():
 
 func protected(p):
 	match guard:
-		"shield": return (p.x-pos.x)*side>=-4
+		"shield":
+			if mixed: return (p.x-pos.x)*side>=-4
+			var offset = (p-shield_centre()).abs()-Vector2(7,22)
+			return offset.max(Vector2.ZERO).length()<=32
 		"field": return true
 		"parry": return fmod(phase/pace(),1.17)<0.63
 		"gap": return abs(p.x-gap())>25
@@ -183,6 +210,7 @@ func protected(p):
 func score(player):
 	guard = ""
 	if player:
+		sword.miss_line.clear()
 		answered_guard = mode in ["guard","toy"]
 		you += 1
 		memory.touches += 1
@@ -234,15 +262,18 @@ func step(dt):
 			zoom = 1 if memory.slow else lerpf(1.22,1.0,smoothstep(0,0.81,phase))
 			if phase>=0.9: prepare()
 		"windup":
-			if phase>=0.81*pace():
+			if phase>=sword.WIND*pace():
 				state("attack")
 				cue("slide")
 		"attack":
 			if attack==SWORD:
-				if phase>=IMPACT*pace(): score(false)
+				if phase>=IMPACT*pace():
+					sword.miss()
+					missed += 1
+					score(false)
 			elif progress()>=1: score(false)
 		"clash":
-			if phase>=0.27:
+			if phase>=sword.HOLD+sword.BOUNCE:
 				if perfect:
 					state("counter")
 				else:
@@ -273,69 +304,135 @@ func step(dt):
 			if phase>1.08: quiet(rival.pastime)
 	var actor_dt = dt
 	if attack==SWORD and mode=="attack" and phase>=SLOW_START*pace(): actor_dt *= 0.12
-	if mode=="clash" and phase<0.09: actor_dt = 0
+	if mode=="clash" and phase<sword.HOLD: actor_dt = 0
+	sword.update(self)
+	wall.queue_redraw()
 	rival.perform(self,actor_dt,pos.x-before)
 
+func reset_stroke():
+	tracing = false
+	previous_edge = PackedVector2Array()
+	motion_total = 0.0
+	pending_contact = null
+
+func cancel_pointer():
+	pointer = NONE
+	reset_stroke()
+	trace.clear()
+	trail = 0.0
+
 func _input(event):
-	if event is InputEventMouseButton and event.button_index==1:
-		var p = (event.position-center)/scale_ui
-		if event.pressed:
-			press(p)
-		else:
+	if not (event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag):
+		return
+	# Ignore a synthetic second delivery, even if it arrives after the real release.
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	var mouse := event is InputEventMouse
+	var id: int = MOUSE if mouse else event.index
+	var p: Vector2 = (event.position-center)/scale_ui
+	if event is InputEventMouseMotion or event is InputEventScreenDrag:
+		if pointer == id and tracing:
+			if mouse and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+				cancel_pointer()
+				return
 			stroke(p)
-			tracing = false
-	elif event is InputEventMouseMotion and tracing:
-		stroke((event.position-center)/scale_ui)
+		return
+	if mouse and event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if event.canceled:
+		if pointer == id: cancel_pointer()
+	elif event.pressed:
+		if pointer != NONE: return
+		pointer = id
+		press(p)
+	elif pointer == id:
+		stroke(p)
+		reset_stroke()
+		pointer = NONE
 
 func playing():
 	return mode in ["guard","windup","attack","clash","hit","boast","counter","toy"]
 
-func blade():
-	var t = phase/pace()
-	var angle = -1.56
-	if mode=="windup":
-		angle = lerpf(-0.48,-1.56,smoothstep(0,0.72,t))
-	elif mode=="attack":
-		angle += 0.78*smoothstep(0,SLOW_START,t)+0.33*smoothstep(SLOW_START,IMPACT,t)
-	else:
-		angle = -0.54-1.2*smoothstep(0.09,0.27,t)
-	var axis = Vector2(side*cos(angle),sin(angle))
-	var grip = pos+Vector2(side*55,18)
-	return [grip,axis]
+func begin_stroke(p):
+	tracing = true
+	trace = PackedVector2Array([p])
+	previous_edge = sword.edge if crossing_window() else PackedVector2Array()
+	sample_clock = clock
 
-func stroke(p):
+func crossing_window():
+	return mode=="attack" and attack==SWORD and phase >= SLOW_START*pace() and phase < IMPACT*pace()
+
+func stroke(p: Vector2):
 	if not tracing or tree_open or settings: return
-	trace_end = p
+	var a := trace[-1]
+	if a.is_equal_approx(p): return
+	if clock-sample_clock > 0.12:
+		previous_edge = PackedVector2Array()
+		motion_total = 0.0
+		pending_contact = null
+		trace = PackedVector2Array([a])
+	trace.append(p)
+	if trace.size()>27: trace.remove_at(0)
 	trail = 0.18
-	var motion = p-trace_start
-	if motion.length()<32: return
+	sample_clock = clock
+	motion_total += a.distance_to(p)
 	if mode=="attack" and attack==SWORD:
-		if phase<SLOW_START*pace(): return
-		var b = blade()
-		var axis = b[1]
-		if abs(motion.normalized().cross(axis))<0.42: return
-		var at = Geometry2D.segment_intersects_segment(trace_start,p,b[0]+axis*22,b[0]+axis*151)
-		if at==null: return
-		spark = at
-		perfect = phase>=GOLD_START*pace()
+		if not crossing_window():
+			motion_total = 0.0
+			previous_edge = PackedVector2Array()
+			return
+		var at = sword.crossing(a,p,previous_edge)
+		previous_edge = sword.edge
+		# A high-rate pointer may cross just before the minimum travel. Confirm
+		# that same stroke without rewarding a held contact or upgrading its timing.
+		if pending_contact != null and phase-contact_time > sword.HOLD:
+			pending_contact = null
+		if at != null and pending_contact == null:
+			pending_contact = at
+			contact_time = phase
+		if motion_total < MIN_STROKE or pending_contact == null: return
+		spark = Geometry2D.get_closest_point_to_segment(pending_contact,sword.edge[0],sword.edge[1])
+		if spark.distance_to(pending_contact)>9.0: return
+		perfect = contact_time >= GOLD_START * pace()
+		sword.catch_pose()
 		memory.blocks += 1
+		missed = 0
 		state("clash")
 		cue("jump_land",1.45 if perfect else 1.08)
 	elif mode in ["guard","counter","toy"]:
-		var at = Geometry2D.get_closest_point_to_segment(pos,trace_start,p)
-		if rival.contains_touch(center+at*scale_ui):
-			tracing = false
+		# Test only this piece of the actual path. The intervening curve may have missed him.
+		var at = Geometry2D.get_closest_point_to_segment(pos,a,p)
+		if motion_total >= MIN_STROKE and rival.contains_touch(center+at*scale_ui):
+			reset_stroke()
 			press(at)
-			tracing = false
+			reset_stroke()
+
+func pause_at() -> Vector2:
+	return Vector2(410,43) if mixed else (Vector2(get_viewport_rect().size.x,0)-center)/scale_ui + Vector2(-32,32)
+
+func shield_centre() -> Vector2:
+	return pos+Vector2(side*35,0)
+
+func draw_trace():
+	if trace.size()<2 or trail<=0: return
+	for i in range(1,trace.size()):
+		var thickness = 2.0+5.0*i/trace.size()
+		draw_line(trace[i-1],trace[i],Color(MINT,trail*5),thickness,true)
+		draw_line(trace[i-1],trace[i],Color(PAPER,trail*4),thickness*0.32,true)
 
 func press(p):
-	tracing = false
+	reset_stroke()
 	if settings:
-		if abs(p.x-225)<129 and abs(p.y-180)<66:
-			if p.y<180:
+		if abs(p.x-225)<142 and p.y>=90 and p.y<252:
+			if p.y<144:
 				memory.muted = not memory.muted
 				voice.stop()
-			else: memory.slow = not memory.slow
+			elif p.y<198:
+				var normalized = phase/pace()
+				memory.slow = not memory.slow
+				if mode in ["windup","attack","counter","guard"]: phase = normalized*pace()
+			else:
+				reduced = not reduced
 			save()
 		else: settings = false
 		return
@@ -345,14 +442,15 @@ func press(p):
 	impact = p
 	if mode in ["quiet","waking"]:
 		if rival.contains_touch(center+p*scale_ui):
+			reading = not mixed and rival.pastime==0 and rival.stride.activities.active()
 			state("provoked")
 			cue("tap_success")
 		return
 	if not playing(): return
-	if p.distance_to(Vector2(410,43))<27:
+	if p.distance_to(pause_at())<27:
 		settings = true
 		return
-	if abs(p.y-97)<23:
+	if not sword.active and abs(p.y-97)<23:
 		if abs(p.x-146)<70: tree_open = true
 		elif abs(p.x-304)<70 and mode=="guard" and cooldown<=0 and not memory.skills.is_empty():
 			lure_time = ((1.08 if memory.get("tricked",false) else 1.89)+(0.9 if "Longer lure" in memory.skills else 0))*pace()
@@ -363,9 +461,7 @@ func press(p):
 			cue("slide")
 		return
 	if (mode=="attack" and attack==SWORD) or mode in ["guard","counter","toy"]:
-		tracing = true
-		trace_start = p
-		trace_end = p
+		begin_stroke(p)
 		if mode=="attack": return
 	if mode=="attack":
 		if p.distance_to(target())<=radius()+9 or (attack==2 and rival.contains_touch(center+p*scale_ui)):
@@ -421,7 +517,7 @@ func label(p,s):
 	draw_string(ThemeDB.fallback_font,p-Vector2(120,0),s,HORIZONTAL_ALIGNMENT_CENTER,240,18,INK)
 
 func layout():
-	tracing = false
+	cancel_pointer()
 	var screen = get_viewport_rect().size
 	scale_ui = minf(screen.x/450,(screen.y-54)/360)
 	center = screen/2-Vector2(225,194)*scale_ui
@@ -434,6 +530,16 @@ func draw_wall():
 	var boundary = center.y+scale_ui*229
 	wall.draw_rect(Rect2(0,boundary,screen.x,screen.y),Color("edddcc"))
 	wall.draw_line(Vector2(0,boundary),Vector2(screen.x,boundary),Color("dac5b1"),3)
+	if sword.active:
+		wall.draw_set_transform(center+Vector2(sword.foot.x,308)*scale_ui,0,Vector2(sword.size.x*0.049,0.8)*scale_ui)
+		wall.draw_circle(Vector2.ZERO,10,Color("44311a17"),true,-1,true)
+		wall.draw_set_transform(center,0,Vector2.ONE*scale_ui)
+		if sword.behind: sword.draw_weapon(wall)
+		wall.draw_set_transform(Vector2.ZERO)
+	elif sword.stowing:
+		wall.draw_set_transform(center,0,Vector2.ONE*scale_ui)
+		sword.draw_weapon(wall)
+		wall.draw_set_transform(Vector2.ZERO)
 
 func snapshot(tag):
 	if DisplayServer.get_name()!="headless":
@@ -462,6 +568,11 @@ func draw_skills():
 
 func _draw():
 	draw_set_transform(center,0,Vector2.ONE*scale_ui)
+	if reading and mode!="quiet":
+		draw_book()
+	if sword.active:
+		draw_sword()
+	draw_trace()
 	if mode=="result":
 		var won = you==10
 		words(Vector2(225,48),"You win!" if won else "Blob wins!",29,MINT if won else RED)
@@ -474,15 +585,26 @@ func _draw():
 		draw_skills()
 		return
 	if settings:
-		box(Vector2(225,180),Vector2(270,144),PAPER,24)
-		label(Vector2(225,153),"Sound off" if memory.muted else "Sound on")
-		label(Vector2(225,221),"Slower play" if memory.slow else "Normal speed")
-		words(Vector2(225,292),"Tap outside to resume",17,INK)
+		box(Vector2(225,184),Vector2(328,297),PAPER,24)
+		words(Vector2(225,72),"Swipe the blade, then tap him",17,INK)
+		for n in 3:
+			box(Vector2(225,117+54*n),Vector2(284,48),Color("f4e9db"))
+		label(Vector2(225,123),"Sound off" if memory.muted else "Sound on")
+		label(Vector2(225,177),"Slower play" if memory.slow else "Normal speed")
+		label(Vector2(225,231),"Reduced motion" if reduced else "Full motion")
+		words(Vector2(225,295),"Tap here to resume",17,MINT)
 		return
-	words(Vector2(225,38),"FIRST TO 10",14,MINT)
-	words(Vector2(225,66),"You   %d     /     %d   Blob" % [you,blob],24,INK)
-	for i in [-1,0,1]:
-		draw_circle(Vector2(410+i*8,43),2.7,INK)
+	if mixed:
+		words(Vector2(225,38),"FIRST TO 10",14,MINT)
+		words(Vector2(225,66),"You   %d     /     %d   Blob" % [you,blob],24,INK)
+		for i in [-1,0,1]:
+			draw_circle(Vector2(410+i*8,43),2.7,INK)
+	else:
+		draw_duel_hud()
+		if sword.active:
+			if mode == "counter": words(Vector2(225,360),"Perfect! Strike back!",19,MINT)
+			elif mode == "boast": words(Vector2(225,360),"My point!",19,INK)
+			return
 	box(Vector2(146,97),Vector2(140,39),GOLD if points()>0 else PAPER)
 	words(Vector2(146,103),"Skills  -  %d"%points(),16,INK)
 	var ready = mode=="guard" and cooldown<=0 and not memory.skills.is_empty()
@@ -492,17 +614,6 @@ func _draw():
 	if memory.skills.is_empty(): action = "%d / 10 hits"%(memory.touches%10)
 	words(Vector2(304,103),action,16,PAPER if ready else INK)
 	var hint = ""
-	if trail>0 and trace_start!=trace_end:
-		draw_line(trace_start,trace_end,Color(0.25,0.68,0.61,trail*4),9,true)
-	if attack==SWORD and mode=="boast" and phase<0.27:
-		var u = phase/0.27
-		var line = Vector2(side*126,72)
-		var pivot = Vector2(225,238)
-		draw_line(pivot-line*(1-u),pivot+line,RED,18*(1-u),true)
-		draw_line(pivot-line*(1-u),pivot+line,PAPER,7*(1-u),true)
-	if attack==SWORD and mode in ["windup","attack","clash"]:
-		draw_sword()
-		return
 	match mode:
 		"windup":
 			words(pos+Vector2(0,-81),"!",32,RED)
@@ -532,7 +643,7 @@ func _draw():
 		"guard":
 			hint = "Tap him!"
 			if guard=="shield":
-				var at = pos+Vector2(side*35,0)
+				var at = shield_centre()
 				box(at,Vector2(78,108),MINT,32)
 				draw_circle(at,15,GOLD)
 			if guard=="field":
@@ -552,49 +663,48 @@ func _draw():
 	words(Vector2(225,372),hint,19,INK)
 
 func draw_sword():
-	var b = blade()
-	var grip = b[0]
-	var axis = b[1]
-	var normal = axis.orthogonal()
-	var slow = mode=="attack" and phase>=SLOW_START*pace()
-	var gold = slow and phase>=GOLD_START*pace()
-	var accent = GOLD if gold or (mode=="clash" and perfect) else Color("8ce3ca")
-	if slow:
-		draw_rect(Rect2(-center/scale_ui,get_viewport_rect().size/scale_ui),Color(0.13,0.1,0.17,0.26))
-	draw_line(pos+Vector2(0,12),grip,INK,16,true)
-	draw_line(grip-axis*22,grip+axis*22,INK,15,true)
-	draw_circle(grip-axis*22,9,INK)
-	draw_circle(grip-axis*22,6,GOLD)
-	var base = grip+axis*24
-	var tip = grip+axis*151
-	var edge = tip-axis*29
-	var outline = PackedVector2Array([base-normal*15,edge-normal*18,tip,edge+normal*18,base+normal*15,base-normal*15])
-	draw_colored_polygon(outline,accent if slow else STEEL)
-	draw_colored_polygon(PackedVector2Array([base,base+normal*15,edge+normal*18,tip]),PAPER)
-	draw_polyline(outline,INK,4,true)
-	draw_line(base-normal*29,base+normal*29,INK,14,true)
-	draw_line(base-normal*27,base+normal*27,GOLD,8,true)
-	draw_circle(grip,14,INK)
-	var hint = "Watch the blade..."
-	if slow:
-		var mid = grip+axis*85
-		for j in [-1,1]:
-			var d = normal*j
-			draw_line(mid+d*32,mid+d*51,INK,4,true)
-			draw_polyline(PackedVector2Array([mid+d*43-axis*8,mid+d*52,mid+d*43+axis*8]),INK,4,true)
-		var left = (IMPACT-phase/pace())/(IMPACT-SLOW_START)
-		draw_line(Vector2(135,326),Vector2(315,326),INK,10)
-		draw_line(Vector2(135,326),Vector2(135+180*left,326),accent,6)
-		hint = "Swipe across the blade!" if not gold else "Swipe now!"
-	if mode=="clash":
-		hint = "Perfect!" if perfect else "Blocked!"
-		for i in 12:
-			var ray = Vector2.RIGHT.rotated(i*TAU/12)
-			draw_line(spark+ray*(9+phase*90),spark+ray*(22+phase*180),accent,5,true)
-	if mode=="clash" and perfect:
-		words(Vector2(225,370),hint,22,MINT)
-	else:
-		words(Vector2(225,370),hint,19,INK)
+	sword.draw_face(self)
+	if not sword.behind:
+		sword.draw_weapon(self)
+	if mode == "clash":
+		sword.draw_impact(self,spark,phase,perfect)
+	elif mode in ["boast", "result"] and sword.miss_line.size() > 1:
+		var alpha := 1.0-smoothstep(0.12,0.32,phase)
+		draw_polyline(sword.miss_line,Color(RED,alpha),10,true)
+		draw_polyline(sword.miss_line,Color(PAPER,alpha),4,true)
+	elif crossing_window():
+		if turn == 0 and memory.blocks == 0 and not reduced:
+			var f := smoothstep(SLOW_START,0.54,phase/pace())
+			var edge = sword.edge
+			var at = edge[0].lerp(edge[1],0.67)
+			var norm = (edge[1]-edge[0]).normalized().orthogonal()
+			var to = at+norm*(f-0.5)*117
+			draw_line(at-norm*58,to,Color(MINT,1.0-f),4,true)
+			draw_circle(to,7,Color(PAPER,1.0-f))
+		if missed >= 2 or reduced:
+			words(Vector2(225,361),"Swipe across the steel",18,MINT)
+
+func draw_book():
+	var t := phase if mode == "provoked" else 0.63+phase if mode == "glare" else 1.53
+	var rest := smoothstep(0.72,1.44,t)
+	var destination := 57.0 if pos.x<=225 else 393.0
+	if mode != "provoked": destination = book_x
+	var x := lerpf(pos.x,destination,rest)
+	var y := lerpf(281,303,rest)
+	var close := smoothstep(0.44,0.89,t)
+	draw_set_transform(center+scale_ui*Vector2(x,y),-0.12*sin(PI*rest),scale_ui*Vector2(0.51+0.54*close,0.51-0.30*close))
+	Reader.draw_book(self,Vector2.ZERO,1.0-close,-1.0,1.0)
+	if close>0.5:
+		draw_rect(Rect2(9,-19,6,64),RED)
+	draw_set_transform(center,0,Vector2.ONE*scale_ui)
+
+func draw_duel_hud():
+	var pause_point := pause_at()
+	for i in [-1,0,1]:
+		draw_circle(pause_point+Vector2(i*8,0),2.7,INK)
+	var left := -center.x/scale_ui
+	var score_x := left + 108 if left < -54 else 225.0
+	words(Vector2(score_x,pause_point.y+6),"You   %d    /    %d   Blob" % [you,blob],18,INK)
 
 func mouse_stroke(a,b):
 	var down = InputEventMouseButton.new()
@@ -603,11 +713,114 @@ func mouse_stroke(a,b):
 	down.pressed = true
 	_input(down)
 	var motion = InputEventMouseMotion.new()
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
 	motion.position = center+b*scale_ui
 	_input(motion)
 	down.pressed = false
 	down.position = motion.position
 	_input(down)
+
+func finger(id: int, at: Vector2, kind: String):
+	var event
+	if kind=="drag":
+		event = InputEventScreenDrag.new()
+	else:
+		event = InputEventScreenTouch.new()
+		event.pressed = kind=="down"
+		event.canceled = kind=="cancel"
+	event.position = center+at*scale_ui
+	event.index = id
+	_input(event)
+
+func verify_contacts():
+	mixed = false
+	for fps in [30,60,120]:
+		for direction in [-1,1]:
+			pos = Vector2(225-direction*90,260)
+			quiet(0)
+			prepare()
+			step(sword.WIND*pace())
+			step(0.36*pace())
+			var a := sword.edge[0]
+			var b := sword.edge[1]
+			var axis := a.direction_to(b)
+			var normal: Vector2 = axis.orthogonal()*direction
+			var mid := a.lerp(b,0.63)
+			var blocks: int = memory.blocks
+			# The endpoint chord crosses the blade. The real path goes around its tip.
+			finger(3,mid-normal*54,"down")
+			finger(3,b+axis*45-normal*54,"drag")
+			finger(3,b+axis*45+normal*54,"drag")
+			finger(3,mid+normal*54,"up")
+			mouse_stroke(sword.grip-normal*54,sword.grip+normal*54)
+			mouse_stroke(mid-normal*9,mid+normal*9)
+			assert(mode=="attack" and memory.blocks==blocks)
+			mouse_stroke(pause_at(),pause_at())
+			assert(settings)
+			finger(3,Vector2(225,295),"down")
+			finger(3,mid-normal*54,"drag")
+			finger(3,mid+normal*54,"up")
+			assert(not settings and mode=="attack" and pointer==NONE)
+			for abort in ["cancel","resize","focus"]:
+				finger(3,mid-normal*54,"down")
+				finger(4,mid+normal*54,"drag")
+				finger(4,mid+normal*54,"up")
+				assert(pointer==3 and mode=="attack")
+				if abort=="cancel": finger(3,mid,"cancel")
+				elif abort=="resize": layout()
+				else: _notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+				finger(3,mid+normal*54,"up")
+				assert(mode=="attack" and pointer==NONE)
+			# Move at the same speed over different tick rates, on the moving edge.
+			finger(3,mid-normal*63,"down")
+			var previous := sword.last_tip
+			for frame in range(1,fps/3+1):
+				step(1.0/fps)
+				previous = sword.last_tip
+				finger(3,mid+normal*(frame*720.0/fps-63),"drag")
+				if mode=="clash": break
+			assert(mode=="clash" and not perfect and memory.blocks==blocks+1)
+			var hold := sword.grip
+			step(0.081)
+			assert(sword.grip.is_equal_approx(hold) and sword.last_tip.is_equal_approx(previous))
+			assert(Geometry2D.get_closest_point_to_segment(spark,sword.edge[0],sword.edge[1]).distance_to(spark)<0.1)
+			step(0.21)
+			finger(3,pos,"drag")
+			finger(3,pos,"up")
+			assert(you==0 and blob==0 and mode=="guard")
+			var exposed = pos-Vector2(side*27,0)
+			var duplicate = InputEventMouseButton.new()
+			duplicate.device = InputEvent.DEVICE_ID_EMULATION
+			duplicate.button_index = MOUSE_BUTTON_LEFT
+			duplicate.position = center+exposed*scale_ui
+			duplicate.pressed = true
+			_input(duplicate)
+			assert(pointer==NONE and you==0)
+			finger(3,exposed,"down")
+			finger(3,exposed,"up")
+			assert(you==1 and mode=="hit")
+			quiet(0)
+			prepare()
+			step(sword.WIND*pace())
+			step(0.9*pace())
+			mid = sword.edge[0].lerp(sword.edge[1],0.5)
+			finger(2,mid,"down")
+			step(0.21*pace())
+			finger(2,mid,"up")
+			assert(blob==1 and mode=="boast" and memory.blocks==blocks+1)
+			quiet(0)
+			prepare()
+			step(sword.WIND*pace())
+			step(0.54*pace())
+			mid = sword.edge[0].lerp(sword.edge[1],0.54)
+			normal = sword.edge[0].direction_to(sword.edge[1]).orthogonal()
+			finger(1,mid-normal*18,"down")
+			finger(1,mid+normal*3,"drag")
+			assert(mode=="attack")
+			finger(1,mid+normal*18,"up")
+			assert(mode=="clash" and memory.blocks==blocks+2)
+	print("Gesture PASS: both sides, curved miss, grip, short and subdivided strokes, menus, cancellation, duplicate events, moving edge at 30/60/120 Hz, hold, release, reply and stationary miss")
+	return true
 
 func verify_sword():
 	mixed = false
@@ -624,29 +837,33 @@ func verify_sword():
 		step(0.45*pace())
 		assert(mode=="attack" and attack==SWORD)
 		await snapshot("blade%d"%mirror)
-		var b = blade()
-		var mid = b[0]+b[1]*90
+		var b = [sword.edge[0],(sword.edge[1]-sword.edge[0]).normalized()]
+		var mid = sword.edge[0].lerp(sword.edge[1],0.63)
 		var cross_vec = b[1].orthogonal()*54
 		mouse_stroke(mid,mid)
 		mouse_stroke(mid-b[1]*36,mid+b[1]*36)
 		assert(mode=="attack")
 		mouse_stroke(mid-cross_vec,mid+cross_vec)
 		assert(mode=="clash" and not perfect)
-		step(0.36)
+		step(0.045)
+		await snapshot("caught%d"%mirror)
+		step(0.315)
 		assert(guard=="shield" and blob==0 and you==0)
+		await snapshot("shield%d"%mirror)
 		press(pos+Vector2(side*21,0))
 		assert(mode=="guard" and you==0)
 		step(2.16*pace())
 		step(0.9*pace())
 		step(0.9*pace())
-		b = blade()
-		mid = b[0]+b[1]*90
+		b = [sword.edge[0],(sword.edge[1]-sword.edge[0]).normalized()]
+		mid = sword.edge[0].lerp(sword.edge[1],0.63)
 		cross_vec = b[1].orthogonal()*54
 		await snapshot("gold%d"%mirror)
 		mouse_stroke(mid+cross_vec,mid-cross_vec)
 		assert(mode=="clash" and perfect)
 		step(0.36)
 		step(0.36)
+		await snapshot("opening%d"%mirror)
 		mouse_stroke(pos-Vector2(72,0),pos+Vector2(72,0))
 		assert(you==1 and blob==0)
 		prepare()
@@ -656,8 +873,8 @@ func verify_sword():
 		prepare()
 		step(0.9*pace())
 		step(0.45*pace())
-		b = blade()
-		mid = b[0]+b[1]*90
+		b = [sword.edge[0],(sword.edge[1]-sword.edge[0]).normalized()]
+		mid = sword.edge[0].lerp(sword.edge[1],0.63)
 		cross_vec = b[1].orthogonal()*54
 		mouse_stroke(mid-cross_vec,mid+cross_vec)
 		step(0.36)
@@ -746,7 +963,7 @@ func verify():
 	quiet(0)
 	for frame in 1800: step(0.03)
 	assert(mode=="quiet")
-	if not await verify_sword():
+	if not verify_contacts() or not await verify_sword():
 		get_tree().quit(1)
 		return
 	voice.stop()
