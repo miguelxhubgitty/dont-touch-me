@@ -103,3 +103,13 @@ The requested motion is the travel of the blade across the front of the rival. A
     Show only the outside covers, spine, page edges and bookmark through reading and closing.
 
 Keep existing input, timings, scoring and original actor paths. Verify all eight traversals against the actual projected blade, including the first and last playable frames, catches, misses, rotation and control clearance in both layouts. Inspect the outside of the book during page turns, interruption and closing. Confine changes to the experiment.
+
+#### Front swing playtest journal
+
+Implemented in d8c3cf8 on codex/rivalry for draft #122. The same fresh launcher starts each match with eight repeatable swings. From the player's viewpoint the order is right, left, down, up, down-right, down-left, up-right and up-left. The direction advances once per attack even if the opponent changes sides or a block interrupts the motion. A new duel resets the order.
+
+In sword.gd, _sweep moves the hand and turns the wrist along the selected path. The tip travels farther than the hilt. The steel passes in front of the body, briefly obscuring it. In rival.gd the Book subclass keeps the original gaze and page turns. The player sees the covers and spine. On interruption the prop continues from its held position as the book closes.
+
+- A rendered browser swipe failed in both touch orientations. The finger and blade had passed between two samples and the old test measured distance using the later blade position. A 54 ms regression reproduced the miss. Checking the interpolated contact fixed it while retaining the original hold, timing, and guard rules.
+- Windows rendered checks passed in both orientations. The two actor paths covered all eight sweeps across the silhouette, clearance from the HUD, misses and both block outcomes. The flat comparison also passed. Local Chromium reached 1–0 in portrait and landscape with both mouse and simulated touch after the fix. Physical thumb reach and on-device timing are still open.
+- The fast tier passed 15 suites and 12 scenarios. Intermittent test-only WAV playback warnings stopped after the lab reused the existing test audio drain. Six consecutive verbose headless runs exited cleanly. Runtime audio is unchanged.
