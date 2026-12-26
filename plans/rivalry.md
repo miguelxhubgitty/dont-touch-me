@@ -134,3 +134,18 @@ Implemented in 38b7525 for draft #122. The rightward cut in sword.gd uses two jo
 - The two projected cuts passed the room.gd tip checks, including the opening, bend, low pass, last playable frame and visible span. Both actor paths, both layouts, eight directions, normal and late catches, misses and 30/60/120 Hz input passed. Flat comparison passed. Windows renders covered portrait and landscape. Fast passed 15 suites and 12 scenarios.
 - A late vertical drag missed as the blade rotated under it. A diagonal cross followed by a tap reached 1–0 in both orientations with Chromium mouse and simulated touch. These were scripted inputs. Physical phone timing and comfort remain unverified.
 - Motion review is still open. The screen trace follows the request, but at the turn the blade becomes short, the grip rises away from the body and the guard crosses his eyes. Keep this as a comparison. A body-led swing with a fixed grip in a small 3D scene is a proposal only.
+
+### Minimalist 3D comparison — first exchange
+
+Approved as a separate, repeatable first exchange. The last trial in 38b7525 fits the sword to a screen curve. At the turn the projected contact span shrinks and the hand can move nearly a body height relative to the shoulder. Here the actor supplies the movement. Keep the player facing the rival at all times.
+
+    Sculpt the charcoal body from the original silhouette. Let him read, breathe and blink.
+    A poke interrupts him. Look up, close the book, brace and draw the practice sword.
+    Turn his body and shoulder. Rotate the rigid weapon at the grip, low across his front.
+    Slow the pass through reach. Project the actual steel into the current viewport.
+    Test consecutive finger or held mouse segments against that moving edge.
+    On contact, hold the pose, show impact there and recoil. Release before a new tap.
+    A tap on the exposed body lands the counter. On a miss he completes the cut.
+    Let the outcome read, then return to the book. No save or match progression.
+
+Keep the original projected and flat trials accessible. Use one fixed perspective camera, warm floor and wall, soft shadows, simple steel and brass, two expressive white eyes and the outside of the book. No side view or player avatar. The 3D launcher is always isolated and fresh. Verify framing in both layouts, stable grip and blade length, a readable target at the turn, holds and misses, clean restart, cancelled and duplicate input, slower play, taps and swipes in the Windows and local browser labs. Record physical-device limitations separately.
