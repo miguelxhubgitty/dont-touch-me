@@ -160,3 +160,19 @@ Implemented in [56111be](https://github.com/miguelxhubgitty/dont-touch-me/commit
 - The regression caught a repeated-input error. Clearing the last gesture's shared array could erase the current blade edge too. Assigning a new history array fixed it. The test checks taps, short and parallel drags, early, middle and late blocks, a held pointer, cancellation, a second pointer, focus, rotation, misses, counter and replay.
 - Windows Godot renders passed at 450 × 756 and 900 × 504. The live swipe span measured 79–114 and 128–185 pixels respectively. A live Windows mouse trial reached the draw and miss. Successful blocks and counters were verified with scripted events and in the rendered local Web game using Chromium mouse and simulated touch in both orientations. Simulated high-density phone viewports also passed. Two additional Web runs rotated, missed and returned to reading. The earlier projected lab and the project fast tier (15 suites, 12 scenarios) passed.
 - Physical phone networking, thumb comfort, mobile performance and subjective timing still need player verification. The temporary mesh, animation and cues remain experimental.
+
+### Build 1 — 3D sword match
+
+Approved for the experiment. The scene in `three/exchange.gd` returns to reading after one rightward swing. Retain it as a comparison. Use its rig, camera, body test, pointer handling and projected steel in the match. Use the eight directions from `sword.gd` and the score limit and late timing from `room.gd`. Keep the new session in memory.
+
+    Wake the reader with a free tap. Start both scores at zero.
+    Offer each cut on its own before it can appear in a pair or a triple.
+    Decide the next sequence, occasional footwork and predicted cheek before their cues.
+    Load the blade from the last pose and evaluate a fresh crossing at each swing.
+    Miss -> one rival point. Perfect -> break the sequence. Ordinary -> reload or open.
+    Hop only between swings. Settle the feet before a new wind-up.
+    Tap the exposed rival with a new press. A visible guard protects only its own area.
+    Record deliberate replies, forget spent predictions and offer easier singles after misses.
+    Stop at ten for either player, perform the outcome and put the book back.
+
+Acceptance includes matching motion and touch in both orientations, a readable final opening, no repeated score on held input, an exploitable cheek guard, physical continuity at a deflection, safe pause and rotation, slower timing, both endings and an immediate rematch. Keep the optional taunt trial separate. Further weapons and between-visit memory are outside this build.
