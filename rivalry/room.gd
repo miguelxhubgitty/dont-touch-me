@@ -26,7 +26,9 @@ var perfect = false
 var tracing = false
 const NONE := -2
 const MOUSE := -1
-const Reader = preload("res://scripts/activities/read.gd")
+var book_start := Vector2.ZERO
+var book_spread := 1.0
+var book_scale := 0.51
 var pointer := NONE
 const MIN_STROKE := 32.0
 var motion_total := 0.0
@@ -39,6 +41,7 @@ var missed := 0
 var reduced := false
 var reading := false
 var book_x := 57.0
+var next_cut := 0
 var sword := preload("res://rivalry/sword.gd").new()
 var trail = 0.0
 var spark = Vector2.ZERO
@@ -59,6 +62,7 @@ var impact := Vector2.ZERO
 var settings := false
 var audio := {}
 var voice := AudioStreamPlayer.new()
+var test_audio
 var generation := 0
 var status := ""
 var save_prefix := "user://rival"
@@ -82,6 +86,7 @@ func _ready():
 		audio[cue] = load("res://"+cue+".wav")
 	voice.volume_db = -9
 	if checking:
+		test_audio = load("res://audio_test_cleanup.gd").new()
 		save_prefix = "res://test-round-"
 		verify.call_deferred()
 	elif "--fresh" in OS.get_cmdline_user_args() or OS.has_feature("web"):
@@ -130,12 +135,13 @@ func cue(key,pitch=1.0):
 		voice.stream = audio[key]
 		voice.pitch_scale = pitch
 		voice.play()
+		if checking: test_audio.observe(voice)
 
 func state(next):
 	reset_stroke()
 	if not mixed and next=="glare":
 		side = 1 if pos.x<=225 else -1
-		sword.begin(self)
+		sword.begin(self,next_cut)
 		book_x = 57.0 if side==1 else 393.0
 	mode = next
 	rival.on_state(self)
@@ -148,6 +154,7 @@ func quiet(choice=-1):
 	you = 0
 	blob = 0
 	turn = 0
+	next_cut = 0
 	cooldown = 0
 	rebound = false
 	guard = ""
@@ -170,7 +177,8 @@ func prepare():
 		attack = (3-attack)%3
 	if not mixed:
 		attack = SWORD
-		sword.begin(self)
+		sword.begin(self,next_cut)
+		next_cut = (next_cut+1) % sword.CUTS.size()
 	perfect = false
 	state("windup")
 	cue("box_raise")
@@ -443,6 +451,13 @@ func press(p):
 	if mode in ["quiet","waking"]:
 		if rival.contains_touch(center+p*scale_ui):
 			reading = not mixed and rival.pastime==0 and rival.stride.activities.active()
+			if reading:
+				var reader = rival.stride.activities.routine()
+				var held: float = reader.held()
+				reading = held>0.0
+				book_start = (rival.to_global(reader.held_point(held,-45.0))-center)/scale_ui
+				book_spread = reader.book_open()
+				book_scale = rival.scale.x/scale_ui
 			state("provoked")
 			cue("tap_success")
 		return
@@ -689,13 +704,11 @@ func draw_book():
 	var rest := smoothstep(0.72,1.44,t)
 	var destination := 57.0 if pos.x<=225 else 393.0
 	if mode != "provoked": destination = book_x
-	var x := lerpf(pos.x,destination,rest)
-	var y := lerpf(281,303,rest)
+	var at := book_start.lerp(Vector2(destination,303),rest)
 	var close := smoothstep(0.44,0.89,t)
-	draw_set_transform(center+scale_ui*Vector2(x,y),-0.12*sin(PI*rest),scale_ui*Vector2(0.51+0.54*close,0.51-0.30*close))
-	Reader.draw_book(self,Vector2.ZERO,1.0-close,-1.0,1.0)
-	if close>0.5:
-		draw_rect(Rect2(9,-19,6,64),RED)
+	var book_size := Vector2.ONE.lerp(Vector2(2.04,0.42),close)*book_scale
+	draw_set_transform(center+scale_ui*at,-0.12*sin(PI*rest),scale_ui*book_size)
+	rival.Book.outside(self,Vector2.ZERO,book_spread*(1.0-close),-1.0,1.0)
 	draw_set_transform(center,0,Vector2.ONE*scale_ui)
 
 func draw_duel_hud():
@@ -738,6 +751,7 @@ func verify_contacts():
 		for direction in [-1,1]:
 			pos = Vector2(225-direction*90,260)
 			quiet(0)
+			next_cut = 1 if direction<0 else 0
 			prepare()
 			step(sword.WIND*pace())
 			step(0.36*pace())
@@ -822,6 +836,89 @@ func verify_contacts():
 	print("Gesture PASS: both sides, curved miss, grip, short and subdivided strokes, menus, cancellation, duplicate events, moving edge at 30/60/120 Hz, hold, release, reply and stationary miss")
 	return true
 
+func verify_sweeps():
+	mixed = false
+	for renderer in 2:
+		rival.use_adobe_idle = renderer==0
+		rival.use_adobe_reactions = renderer==0
+		memory.slow = renderer==1
+		pos = HOME
+		quiet(0)
+		# Follow the real interruption and first wind-up, then let eight swings finish.
+		step(0.72)
+		assert(rival.stride.activities.routine().get_script()==rival.Book)
+		press(pos)
+		assert(reading and book_spread==1.0)
+		step(0.63)
+		step(0.9)
+		var seen := []
+		for cut in 8:
+			assert(mode=="windup" and sword.direction not in seen)
+			var travel := sword.direction
+			seen.append(travel)
+			if cut<2: assert(absf(travel.x)==1.0)
+			elif cut<4: assert(absf(travel.y)==1.0)
+			else: assert(is_equal_approx(absf(travel.x),absf(travel.y)))
+			step(sword.WIND*pace())
+			step(SLOW_START*pace())
+			var start := sword.edge[0].lerp(sword.edge[1],0.5)
+			var previous := start
+			var across_body := false
+			for sample in 20:
+				if sample>0: step(0.045*pace())
+				assert(crossing_window() and not sword.behind and sword.direction==travel)
+				var mid := sword.edge[0].lerp(sword.edge[1],0.5)
+				assert((mid-previous).dot(travel)>=0)
+				previous = mid
+				var overlap := Geometry2D.get_closest_point_to_segment(pos,sword.edge[0],sword.edge[1])
+				across_body = across_body or rival.contains_touch(center+overlap*scale_ui)
+				for vertex in sword.OUTLINE:
+					var at := sword.point(vertex[0],vertex[1],3)
+					assert(Rect2(9,45,432,297).has_point(at) and at.distance_to(pause_at())>27)
+			assert(across_body and (previous-start).dot(travel)>108)
+			step(0.054*pace())
+			assert(mode=="boast" and blob==cut+1)
+			step(0.72)
+			step(2.07*pace())
+		assert(sword.direction==seen[0])
+		# Intercept each path in both timing windows. Keep contact and tip fixed
+		# through the hold even when the projection is angled towards the viewer.
+		quiet(0)
+		for cut in 8:
+			prepare()
+			step(sword.WIND*pace())
+			step((0.36 if renderer==0 else 0.90)*pace())
+			var tip := sword.last_tip
+			var mid := sword.edge[0].lerp(sword.edge[1],0.54)
+			var normal := sword.edge[0].direction_to(sword.edge[1]).orthogonal()*54
+			if renderer==0:
+				mouse_stroke(mid-normal,mid+normal)
+			else:
+				finger(4,mid+normal,"down")
+				finger(4,mid-normal,"drag")
+				finger(4,mid-normal,"up")
+			assert(mode=="clash" and perfect==(renderer==1))
+			step(0.081)
+			assert(sword.last_tip.is_equal_approx(tip) and spark.distance_to(mid)<0.1)
+			step(0.216)
+			assert(mode==("guard" if renderer==0 else "counter"))
+	# The blade and finger pass between two touch samples. By the second
+	# sample the steel has already travelled beyond the finger's old position.
+	memory.slow = false
+	quiet(0)
+	prepare()
+	step(sword.WIND)
+	step(0.63)
+	var contact := sword.edge[0].lerp(sword.edge[1],0.5)
+	finger(2,contact+Vector2(54,0),"down")
+	finger(2,contact+Vector2(2,0),"drag")
+	assert(mode=="attack")
+	step(0.054)
+	finger(2,contact-Vector2(45,0),"up")
+	assert(mode=="clash")
+	print("Sweep PASS: eight ordered directions over the original body, two renderers, visible bounds, misses, regular and gold catches")
+	return true
+
 func verify_sword():
 	mixed = false
 	for mirror in 2:
@@ -830,6 +927,7 @@ func verify_sword():
 		rival.use_adobe_reactions = mirror==0
 		pos = Vector2(135+180*mirror,260)
 		quiet(0)
+		next_cut = mirror
 		prepare()
 		step(0.72*pace())
 		await snapshot("ready%d"%mirror)
@@ -963,11 +1061,8 @@ func verify():
 	quiet(0)
 	for frame in 1800: step(0.03)
 	assert(mode=="quiet")
-	if not verify_contacts() or not await verify_sword():
-		get_tree().quit(1)
-		return
+	var passed = verify_contacts() and verify_sweeps() and await verify_sword()
 	voice.stop()
 	voice.stream = null
-	await get_tree().create_timer(0.3).timeout
-	print("Sword + duel PASS: six pastimes, interrupts, blocks, both outcomes and reload")
-	get_tree().quit()
+	if passed: print("Sword + duel PASS: six pastimes, interrupts, blocks, both outcomes and reload")
+	await test_audio.finish(get_tree(),0 if passed else 1)

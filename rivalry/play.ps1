@@ -23,6 +23,9 @@ New-Item -ItemType Directory -Force "$stage/rivalry" | Out-Null
 foreach ($script in 'rival.gd','sword.gd') {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $script) -Destination "$stage/rivalry"
 }
+if ($Check -or $Capture) {
+    Copy-Item -LiteralPath "$PSScriptRoot/../tests/audio_test_cleanup.gd" -Destination $stage
+}
 Copy-Item "$PSScriptRoot/room.gd" $stage
 Copy-Item "$PSScriptRoot/room.tscn" $stage
 Copy-Item "$PSScriptRoot/experiment.cfg" "$stage/project.godot"

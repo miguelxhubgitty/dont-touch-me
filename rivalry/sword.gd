@@ -13,56 +13,57 @@ const WIND := 0.81
 const HOLD := 0.09
 const BOUNCE := 0.18
 const OUTLINE = [[25,-14],[142,-18],[159,-17],[193,2],[194,7],[192,10],[157,16],[25,14]]
-# Seconds from first lift, root x, width, height, lean, rise, grip x and lift, swing, pitch, roll.
+# Screen travel is chosen once per wind-up, independently of the blob's last dodge.
+const CUTS := [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP,
+	Vector2(1,1), Vector2(-1,1), Vector2(1,-1), Vector2(-1,-1)]
+
+# Time from lift, weight shift, width, height, lean, rise, swing position, pitch, roll.
+# Swing position goes from -1 to +1 in front of him while the edge is live.
 const SWING = [
-	[-1.05, 225.0, 149.0, 122.0, 2.0, 0.0, 14.0, 48.0, -0.05, -1.54, 1.4],
-	[-0.77, 225.0, 154.0, 117.0, -11.0, 0.0, 14.0, 48.0, -0.05, -1.54, 1.4],
-	[-0.57, 222.0, 160.0, 105.0, -18.0, 0.0, 14.0, 48.0, -0.05, -1.54, 1.4],
-	[-0.39, 202.0, 134.0, 127.0, 4.0, 6.0, 22.0, 52.0, -0.11, -1.51, 1.4],
-	[-0.25, 174.0, 159.0, 103.0, 15.0, 0.0, 49.0, 53.0, -0.06, -1.3, 1.2],
-	[-0.11, 163.0, 143.0, 117.0, 3.0, 0.0, 67.0, 48.0, 0.02, -0.72, 0.62],
-	[0.0, 158.0, 144.0, 111.0, -10.0, 0.0, 68.0, 32.0, 0.129, -0.28, 0.31],
-	[0.07, 158.0, 155.0, 94.0, -20.0, 0.0, 65.0, 33.0, 0.114, -0.25, 0.24],
-	[0.23, 155.0, 124.0, 128.0, -22.0, 0.0, 58.0, 68.0, -0.61, -0.15, 0.42],
-	[0.28, 155.0, 127.0, 120.0, -16.0, 0.0, 56.0, 62.0, -0.73, -0.13, 0.45],
-	[0.41, 156.0, 161.0, 89.0, 11.0, 0.0, 66.0, 32.0, 0.127, -0.26, 0.24],
-	[0.465, 156.0, 159.0, 91.0, 8.0, 0.0, 68.0, 34.0, 0.094, -0.26, 0.3],
-	[0.61, 152.0, 126.0, 126.0, -18.0, 0.0, 55.0, 65.0, -0.95, -0.39, 0.78],
-	[0.72, 145.0, 132.0, 112.0, -31.0, 0.0, 42.0, 64.0, -1.63, -0.74, 1.18],
-	[0.81, 143.0, 152.0, 92.0, -30.0, 0.0, 42.0, 49.0, -1.86, -0.685, 1.24],
-	[0.862, 143.0, 143.0, 106.0, -17.0, 0.0, 61.0, 65.0, -1.74, -0.72, 1.17],
-	[0.917, 147.0, 125.0, 130.0, 9.0, 0.0, 74.0, 75.0, -1.48, -0.16, 0.81],
-	[0.962, 150.0, 123.0, 126.0, 21.0, 0.0, 77.0, 68.0, -1.14, 0.37, 0.42],
-	[0.99, 151.0, 128.0, 121.0, 23.0, 0.0, 77.0, 62.0, -0.964, 0.59, 0.22],
-	[1.26, 152.0, 131.0, 118.0, 24.0, 0.0, 78.0, 60.0, -0.841, 0.745, 0.14],
-	[1.62, 154.0, 135.0, 113.0, 23.0, 0.0, 79.0, 56.0, -0.667, 0.96, -0.03],
-	[1.89, 155.0, 139.0, 109.0, 24.0, 0.0, 79.0, 52.0, -0.529, 1.085, -0.17],
+	[-0.90, 0.0, 149.0, 122.0,   2.0, 0.0, -0.18, -1.54, 1.4],
+	[-0.57, 0.0, 160.0, 105.0, -18.0, 0.0, -0.27, -1.54, 1.4],
+	[-0.39,-6.0, 134.0, 127.0,   4.0, 6.0, -0.45, -1.36, 1.2],
+	[-0.25,-9.0, 159.0, 103.0,  15.0, 0.0, -0.55, -1.08, 0.9],
+	[0.0,  -9.0, 144.0, 111.0, -10.0, 0.0, -1.02, -0.54, 0.31],
+	[0.07, -9.0, 155.0,  94.0, -20.0, 0.0, -0.99, -0.51, 0.24],
+	[0.23, -5.0, 124.0, 128.0, -22.0, 0.0, -0.81, -0.39, 0.42],
+	[0.41, -4.0, 161.0,  89.0,  11.0, 0.0, -0.90, -0.48, 0.39],
+	[0.61,-12.0, 126.0, 126.0, -18.0, 0.0, -1.08, -0.71, 0.78],
+	[0.72,-16.0, 132.0, 112.0, -31.0, 0.0, -1.12, -0.89, 1.18],
+	[0.81,-18.0, 152.0,  92.0, -30.0, 0.0, -1.18, -0.95, 1.24],
+	[0.90,-15.0, 131.0, 124.0, -12.0, 0.0, -1.15, -0.45, 1.02],
+	[0.99,-12.0, 128.0, 121.0, -14.0, 0.0, -1.00,  0.69, 0.33],
+	[1.26, -6.0, 131.0, 118.0,  -5.0, 0.0, -0.44,  0.83, 0.14],
+	[1.44,  0.0, 129.0, 121.0,   4.0, 0.0,  0.00,  0.88, 0.0],
+	[1.62,  6.0, 135.0, 113.0,  13.0, 0.0,  0.44,  0.83,-0.11],
+	[1.89, 12.0, 139.0, 109.0,  24.0, 0.0,  1.00,  0.69,-0.24],
 ]
-# First row is replaced by the actual intercepted pose, at any time in the window.
+# On impact the last three columns become offsets from the actual contact.
 const RECOIL = [
 	[0.0],
-	[0.04, 151.0, 145.0, 99.0, 10.0, 0.0, 73.0, 57.0, -0.91, 0.75, 0.13],
-	[0.11, 137.0, 120.0, 126.0, -22.0, 10.0, 61.0, 61.0, -1.47, 0.04, 0.65],
-	[0.18, 126.0, 123.0, 128.0, -30.0, 13.0, 54.0, 66.0, -1.85, -0.79, 1.19],
-	[0.285, 124.0, 164.0, 83.0, -12.0, 0.0, 58.0, 39.0, -1.98, -1.03, 1.21],
-	[0.43, 123.0, 126.0, 121.0, 3.0, 0.0, 65.0, 50.0, -1.42, -1.19, 1.23],
-	[0.605, 124.0, 138.0, 107.0, -2.0, 0.0, 66.0, 39.0, -0.45, -0.9, 0.52],
-	[0.755, 124.0, 142.0, 102.0, 2.0, 0.0, 67.0, 31.0, 0.148, -0.58, 0.3],
-	[0.855, 124.0, 136.0, 110.0, 1.0, 0.0, 65.0, 38.0, -0.065, -0.55, 0.33],
-	[0.99, 124.0, 138.0, 107.0, 0.0, 0.0, 65.0, 32.0, 0.142, -0.52, 0.33],
-	[1.35, 125.0, 139.0, 109.0, 1.0, 0.0, 65.0, 32.0, 0.142, -0.52, 0.33],
+	[0.045,  0.0, 145.0,  99.0,  5.0,  0.0, -0.036, 0.0, 0.14],
+	[0.11, -13.0, 120.0, 126.0,-22.0, 10.0, -0.24, -0.27,0.54],
+	[0.18, -24.0, 123.0, 128.0,-30.0, 13.0, -0.45, -0.81,0.81],
+	[0.285,-27.0, 164.0,  83.0,-12.0,  0.0, -0.54, -1.26,0.90],
+	[0.43, -27.0, 126.0, 121.0,  3.0,  0.0, -0.54, -1.26,0.90],
+	[0.605,-26.0, 138.0, 107.0, -2.0,  0.0, -0.54, -1.26,0.90],
+	[0.755,-26.0, 142.0, 102.0,  2.0,  0.0, -0.54, -1.26,0.90],
+	[0.855,-26.0, 136.0, 110.0,  1.0,  0.0, -0.54, -1.26,0.90],
+	[1.35, -26.0, 139.0, 109.0,  0.0,  0.0, -0.54, -1.26,0.90],
 ]
 const MISS = [
 	[0.0],
-	[0.09,158.0,141.0,101.0,23.0,0.0,78.0,47.0,-0.21,1.16,-0.26],
-	[0.18,161.0,149.0,91.0,11.0,0.0,69.0,35.0,0.23,1.28,-0.54],
-	[0.32,160.0,124.0,101.0,0.0,0.0,34.0,37.0,0.35,1.51,-1.34],
+	[0.09, 18.0, 141.0, 101.0, 23.0, 0.0, 0.135, 0.0, -0.27],
+	[0.18, 21.0, 149.0,  91.0, 11.0, 0.0, 0.225,-0.45,-0.54],
+	[0.32, 21.0, 124.0, 101.0,  0.0, 0.0, 0.27, -1.44,-0.81],
 ]
 
 var flat := "--flat" in OS.get_cmdline_user_args()
 var active := false
 var behind := false
 var facing := 1
+var direction := Vector2.RIGHT
+var stow_reach := 0.0
 var grip := Vector2.ZERO
 var foot := Vector2.ZERO
 var size := Vector2.ZERO
@@ -85,8 +86,9 @@ var current := []
 var last_tip := Vector2.ZERO
 var miss_line := PackedVector2Array()
 
-func begin(room):
-	facing = room.side
+func begin(room, index: int):
+	direction = CUTS[index % CUTS.size()].normalized()
+	facing = -1 if direction.x<0 or direction==Vector2.UP else 1
 	start_x = room.pos.x
 	drawing_again = not active
 	entry_size = size if active else room.rival.body_size(room)
@@ -111,6 +113,42 @@ func _sample(keys: Array, t: float, first: Array = []) -> Array:
 		row.append(lerpf(a[j], b[j], u))
 	return row
 
+# The hand moves across the chest. The tip travels farther as the wrist turns,
+# with a shorter arc on the room's shallow vertical axis.
+func _sweep(u: float, pitch: float, roll: float, fold: float, loading: bool):
+	var travel := Vector2(absf(direction.x),direction.y)
+	var vertical := is_zero_approx(travel.x)
+	var diagonal := not vertical and not is_zero_approx(travel.y)
+	var blade := Vector2.RIGHT if vertical else Vector2(travel.y,-travel.x)
+	var arc := u*(0.18 if vertical else 0.234 if diagonal else 0.378)
+	var axis := blade*cos(arc) + travel*sin(arc)
+	var hand := Vector2(0,212 if vertical else 234 if diagonal else 219)
+	hand += travel*u*(49 if vertical else 54 if diagonal else 60)
+	hand -= blade*(63 if vertical else 60 if diagonal else 54)
+	# Bring diagonal cuts towards the viewer to keep the tip clear of the HUD.
+	if diagonal:
+		pitch += smoothstep(0,0.54,pitch)*(0.081+0.162*u*u-0.054*travel.y*u)
+		fold = maxf(fold,0.072*smoothstep(1.0,1.18,absf(u)))
+	hand.x = CENTRE.x + hand.x*facing
+	var tucked := Vector2(facing*27,-72)
+	if loading:
+		var side := 1 if diagonal and travel.y<0 else -1
+		tucked = Vector2(side*facing*63,-54)
+	grip = hand.lerp(foot+tucked,fold)
+	angles = Vector3(axis.angle(), pitch, roll)
+	reach = 1.0-fold
+
+func _reaction(keys: Array, elapsed: float, ordinary_block := false):
+	var origin := caught.duplicate()
+	for j in [6,7,8]: origin[j] = 0.0
+	current = _sample(keys,elapsed,origin)
+	for j in [6,7,8]: current[j] += caught[j]
+	current[6] = clampf(current[6],-1.18,1.23)
+	if elapsed>0.0: gold = false
+	if ordinary_block:
+		current[1] = lerpf(current[1],caught[1],0.36)
+		current[5] *= 0.54
+
 func update(room):
 	var mode: String = room.mode
 	var phase: float = room.phase
@@ -125,15 +163,16 @@ func update(room):
 		if was_active:
 			stow_grip = grip - foot
 			stow_angle = angles.y
+			stow_reach = reach
 			stow_started = room.clock
 		var elapsed: float = room.clock-stow_started
 		stowing = (was_active or stowing) and elapsed < BOUNCE
 		if stowing:
 			var u := smoothstep(0,BOUNCE,elapsed)
 			foot = room.pos + Vector2(0,44)
-			grip = foot + stow_grip.lerp(Vector2(facing*21,-42),u)
+			grip = foot + stow_grip.lerp(Vector2(facing*21,-72),u)
 			angles.y = lerpf(stow_angle,-1.54,u)
-			reach = 1.0-u
+			reach = stow_reach*(1.0-u)
 			gold = false
 		return
 	stowing = false
@@ -154,50 +193,40 @@ func update(room):
 			t = 0.0
 		_: return
 	active = true
-	reach = 1.0
+	var fold := 0.0
 	if mode in ["clash", "counter"]:
-		current = _sample(RECOIL, release, caught)
-		if release > 0.0:
-			gold = false
-			if not room.perfect:
-				# A regular deflection checks the swing. Gold sends him further back.
-				current[1] = lerpf(current[1],caught[1],0.36)
-				current[5] *= 0.54
+		_reaction(RECOIL, release, not room.perfect)
+		fold = smoothstep(0.036,0.27,release)
 	elif mode in ["boast", "result"]:
-		current = _sample(MISS, phase, caught)
-		reach = 1.0 - smoothstep(0.15,0.32,phase)
-		gold = false
+		_reaction(MISS,phase)
+		fold = smoothstep(0.09,0.32,phase)
 	else:
-		current = _sample(SWING, t)
-		glint = smoothstep(WIND+0.09, WIND+room.IMPACT, t)
+		current = _sample(SWING,t)
+		glint = smoothstep(WIND+0.09,WIND+room.IMPACT,t)
 		gold = mode == "attack" and phase >= room.GOLD_START * room.pace()
-		reach = smoothstep(-0.45,-0.18,t)
-	# Alternate shoulders without mirroring the HUD or the player's gesture.
-	var x: float = current[1] if facing > 0 else 450.0-current[1]
-	if mode in ["windup", "glare"]:
-		var fraction := smoothstep(0, 0.27, t) if mode == "windup" else smoothstep(-0.63, -0.09, t)
-		x = lerpf(start_x, x, fraction)
-		# If he drew from the middle after a reply, keep the tip inside the room.
-		if mode == "windup":
-			current[9] -= maxf(0, (x - 158 if facing > 0 else 292 - x)) * 0.006
-	room.pos.x = x
+		fold = 1.0 - smoothstep(-0.45,-0.09,t)
+		# Keep the blade pulled back during the load, then extend into the slow pass.
+		fold = maxf(fold,0.27*(1.0-smoothstep(WIND+0.09,WIND+room.SLOW_START,t)))
 	var motion := 0.26 if room.reduced else 1.0
-	foot = Vector2(x,room.pos.y+44-current[5]*motion)
+	var weight := 0.36 if is_zero_approx(direction.x) else 1.0
+	var x: float = CENTRE.x + current[1]*facing*weight
 	size = Vector2(current[2],current[3])
 	if mode in ["glare","windup"]:
-		var enter := smoothstep(-0.9,-0.63,t) if mode=="glare" else smoothstep(0,0.135,t)
-		if mode=="windup" and drawing_again:
-			reach *= enter
+		var enter := smoothstep(-0.9,-0.45,t) if mode=="glare" else smoothstep(0,0.36,t)
+		x = lerpf(start_x,x,enter)
 		size = entry_size.lerp(size,enter)
-	lean = current[4] * facing * motion
-	grip = foot + Vector2(facing*current[6],-current[7])
-	angles = Vector3(current[8],current[9],current[10])
+		if mode=="windup" and drawing_again:
+			fold = maxf(fold,1.0-enter)
+	room.pos.x = x
+	foot = Vector2(x,room.pos.y+44-current[5]*motion)
+	lean = current[4]*facing*motion*weight
+	_sweep(current[6],current[7],current[8],fold,mode in ["glare","windup","attack"])
 	startled = smoothstep(0,0.09,release) * (1.0-smoothstep(0.90,1.35,release))
-	behind = (mode == "glare" and t < -0.14) or (t > 0.54 and t < WIND+0.072) or (release > 0.11 and release < 0.62)
+	behind = (mode=="glare" and t < -0.27) or release > 0.135
 	# Exclude the guard, cap and hidden heel. This is the longitudinal seam of the actual face.
 	edge = PackedVector2Array([point(36,0,3),point(185,4,3)])
 	last_tip = point(193,3,3)
-	if mode in ["boast", "result"] and phase <= 0.16:
+	if mode in ["boast","result"] and phase<=0.09 and (last_tip-miss_line[-1]).dot(direction)>0.0:
 		miss_line.append(last_tip)
 
 func miss():
@@ -237,10 +266,13 @@ func crossing(a: Vector2, b: Vector2, previous: PackedVector2Array) -> Variant:
 	var along := (a.lerp(b,f)-start).dot(end-start)/(end-start).length_squared()
 	if along < 0.0 or along > 1.0:
 		return null
-	var at := edge[0].lerp(edge[1],along)
-	if Geometry2D.get_closest_point_to_segment(at,a,b).distance_to(at) > 9.0:
+	# Validate at the instant of crossing. Between sparse touch events the
+	# displayed edge can travel entirely past the start of the swipe segment.
+	var contact := start.lerp(end,along)
+	if contact.distance_to(a.lerp(b,f))>9.0:
 		return null
-	return at
+	# Hold the current pose with the spark on the same point of the steel.
+	return edge[0].lerp(edge[1],along)
 
 func _face(canvas: CanvasItem, coords: Array, color: Color):
 	var poly := PackedVector2Array()
@@ -273,7 +305,7 @@ func _star(canvas: CanvasItem, at: Vector2, radius: float, color: Color):
 func draw_weapon(canvas: CanvasItem):
 	if reach <= 0.06:
 		return
-	var shoulder := body_transform()*Vector2(facing*69,-65)
+	var shoulder := body_transform()*Vector2(clampf((grip.x-foot.x)/54,-1,1)*69,-77)
 	canvas.draw_line(shoulder,grip,INK,24,true)
 	var axis := (point(72)-grip).normalized()
 	var across := Vector2(-axis.y,axis.x)

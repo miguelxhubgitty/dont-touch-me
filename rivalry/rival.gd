@@ -7,10 +7,46 @@ var tilt := 0.0
 var pastime := 0
 var sword_pose := false
 
+# Keep the original reading routine and page-turn timing. Only this room sees
+# the back of the book, including the moment it leaves the reader's hands.
+class Book:
+	extends "res://scripts/activities/read.gd"
+
+	func draw(canvas: CanvasItem) -> void:
+		var h := held()
+		if h>0.0: outside(canvas,held_point(h,-45.0),book_open(),page_turn(),h)
+
+	static func outside(canvas: CanvasItem, at: Vector2, spread: float, turn: float, alpha: float):
+		var tint := Color(1,1,1,alpha)
+		var spine := at-Vector2(23*(1.0-spread),0)
+		var rise := 7.0*spread
+		var top := spine-Vector2(0,30)
+		var bottom := spine+Vector2(0,33)
+		# A turned leaf peeks out above the binding, facing away from the viewer.
+		if turn>=0.0:
+			var crest := top+Vector2(-43*cos(PI*turn),-rise-12*sin(PI*turn))
+			canvas.draw_colored_polygon(PackedVector2Array([top,crest,at+Vector2(0,12)]),PAGE_SHADE*tint)
+		for side in [-1,1]:
+			var width: float = 51*spread if side<0 else 51.0
+			if width<2: continue
+			var outer := Vector2(side*width,-rise)
+			var face := PackedVector2Array([top,top+outer,bottom+outer,bottom])
+			canvas.draw_line(top-Vector2(0,2),top+outer-Vector2(0,2),PAGE*tint,5,true)
+			canvas.draw_colored_polygon(face,(COVER if side>0 else Color("365f65"))*tint)
+			face.append(top)
+			canvas.draw_polyline(face,COVER_DARK*tint,2.7,true)
+		canvas.draw_line(top,bottom,COVER_DARK*tint,9,true)
+		canvas.draw_line(top+Vector2(2,0),bottom+Vector2(2,0),Color("638685")*tint,2,true)
+		var tab := bottom+Vector2(10,-rise*0.2)
+		canvas.draw_colored_polygon(PackedVector2Array([tab-Vector2(0,7),tab+Vector2(8,-7),tab+Vector2(8,10),tab+Vector2(4,7),tab+Vector2(0,10)]),Color("cf6249")*tint)
+
 func _ready():
 	super._ready()
 	intro_alpha = 0
 	stride.activities.setup(self)
+	var reader := Book.new()
+	reader.ctl = stride.activities
+	stride.activities.routines[stride.activities.Kind.READ] = reader
 	audio_manager.muted = true
 	room_sound.process_mode = Node.PROCESS_MODE_DISABLED
 	process_mode = Node.PROCESS_MODE_DISABLED
