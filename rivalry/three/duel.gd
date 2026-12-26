@@ -5,6 +5,7 @@ const Tactics := preload("res://three/tactics.gd")
 const PERFECT := 0.81
 const STEP := 0.45
 const SETTLE := 0.72
+const PASS := 0.36
 const RIM := 0.477
 const TEAL := Color("296b66")
 const RUST := Color("964322")
@@ -12,6 +13,7 @@ var tactics := Tactics.new()
 var opening := -1
 var trail := PackedVector2Array()
 var trail_start := 0.0
+var contact := Vector2.ZERO
 var plan: Dictionary
 var cut := 0
 var perfect := false
@@ -29,12 +31,18 @@ var taunt_trial := "--taunt" in OS.get_cmdline_user_args()
 func _ready():
 	disc = rig.buckler(self)
 	super._ready()
+	camera.position = Vector3(0,1.27,4.86)
+	camera.look_at(Vector3(0,1,0))
+	pose()
 
 func check_script() -> String:
 	return "res://three/check_duel.gd"
 
 func framing() -> Vector2:
-	return Vector2(8.46,6.66)
+	return Vector2(16.65,12.6)
+
+func aimed() -> bool:
+	return true
 
 func layout():
 	trail.clear()
@@ -94,6 +102,9 @@ func deflect():
 	cue("jump_land",1.53 if perfect else 1.26)
 
 func resolve(outcome: String):
+	if outcome=="miss":
+		var hit := Geometry2D.get_closest_point_to_segment(screen/2,steel.edge[0],steel.edge[1])
+		contact = (hit-screen/2)/unit
 	start = current
 	tactics.resolve(outcome)
 	change(outcome)
@@ -142,7 +153,7 @@ func step(delta: float):
 		"cut":
 			if phase>=OPEN and (trail.is_empty() or phase-trail_start>=0.015):
 				trail_start = phase
-				trail.append(screen_point(Model.LENGTH))
+				trail.append(visible_tip())
 				if trail.size()>21: trail.remove_at(0)
 			if phase>=IMPACT: resolve("miss")
 		"block":
@@ -195,17 +206,21 @@ func pose():
 	match mode:
 		"brace":
 			var u := clampf(phase/wind,0,1)
-			p = start.toward(Motion.loaded(direction()),smoothstep(0.0,0.9,u))
+			p = start.toward(Motion.loaded(direction(),x),smoothstep(0.0,0.9,u))
 			p.squash += 0.063*sin(TAU*u)*sin(PI*u)
 			p.lift -= 0.09*sin(PI*u)
+			if direction()==Vector2.DOWN: p.dip += 0.225*sin(PI*u)
 		"cut":
 			var u := clampf((phase-OPEN)/(IMPACT-OPEN),0,1)
-			p = Motion.swing(direction(),u)
+			p = Motion.swing(direction(),u,x) if aimed() else Motion.original(u)
 			if phase<OPEN:
-				p = Motion.loaded(direction()).toward(p,smoothstep(0,OPEN,phase))
+				p = Motion.loaded(direction(),x).toward(p,smoothstep(0,OPEN,phase))
 		"block":
 			var bounce := smoothstep(Steel.HOLD,RECOVER,phase)
 			p = start.toward(recoil,bounce)
+			# Pull back before swinging the parried blade out to the side.
+			p.depth *= 1.0-bounce
+			p.shift -= 2.34*x*bounce*(1.0-bounce)
 			shield = bounce
 		"hop":
 			var t := smoothstep(0,STEP,phase)
@@ -227,14 +242,19 @@ func pose():
 			target.glare = 1.0
 			target.squash = 0.0
 			target.dip = -0.972
-			p = start.toward(target,smoothstep(0,SETTLE,phase))
+			if mode=="miss" and aimed():
+				var sweep := 1.0-pow(1.0-clampf(phase/PASS,0,1),2)
+				var follow := start.toward(Motion.finish(direction(),x),sweep)
+				p = follow.toward(target,smoothstep(PASS,SETTLE,phase))
+			else:
+				p = start.toward(target,smoothstep(0,SETTLE,phase))
 			var pulse := sin(PI*clampf(phase/0.36,0,1))
 			if mode=="hit":
 				p.rise += 0.18*pulse
 				p.squash += 0.135*pulse
 				p.lid = 1.0-0.945*pulse
 				p.lean -= 0.153*side*pulse
-			if mode=="miss":
+			if mode=="miss" and not aimed():
 				p.squash += 0.09*pulse
 				p.lean += 0.081*side*pulse
 				p.twist += 0.27*side*pulse
@@ -279,10 +299,10 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 	var breathe := sin(clock*2.07)*0.013*reset
 	var height := 1.0-p.squash+breathe
 	var wide := 1.0+p.squash*0.54
-	var origin := Vector3(x+p.shift,p.rise,0)
+	var origin := Vector3(x+p.shift,p.rise,p.depth)
 	var body := Basis(Vector3.RIGHT*wide,Vector3(p.lean,height,0),Vector3.BACK*wide)
 	rig.actor.transform = Transform3D(body,origin)
-	rig.base_shadow.position = Vector3(origin.x,0.006,0)
+	rig.base_shadow.position = Vector3(origin.x,0.006,p.depth)
 	var spread := wide*(1.0-0.27*p.rise)
 	rig.base_shadow.scale = Vector3(spread,1,spread)
 	rig.expression(Vector2(p.gaze,-0.054*reset),p.lid,p.glare,p.stare)
@@ -314,6 +334,8 @@ func draw_hud():
 	if mode=="reading" or paused:
 		super.draw_hud()
 		return
+	draw_trail()
+	foreground()
 	var mid := screen.x/2
 	var bar := Vector2(mid,33*unit)
 	for i in [-1,0,1]:
@@ -328,10 +350,6 @@ func draw_hud():
 		hud.draw_circle(at,(17+ (3*pulse if scored else 0))*unit,ink,true,-1,true)
 		label(at,str(count),Model.IVORY,18)
 		label(bar+Vector2(72*side,0)*unit,"You" if player else "Blob",ink,16)
-	if mode=="cut":
-		for i in range(1,trail.size()):
-			var fade := float(i)/trail.size()
-			hud.draw_line(trail[i-1],trail[i],Color(0.22,0.42,0.52,0.48*fade),unit*(1+3*fade),true)
 	var hint := ""
 	var color := Model.INK
 	match mode:
@@ -340,7 +358,7 @@ func draw_hud():
 			if cut>0: hint = "Again!"
 			elif tactics.blocks<3 or tactics.misses>0 or plan.easy: hint = "Swipe across the blade"
 			if mode=="cut" and phase>=PERFECT:
-				var tip := screen_point(Model.LENGTH)
+				var tip := visible_tip()
 				for i in 4:
 					var ray := Vector2.from_angle(PI*i/2)*unit
 					hud.draw_line(tip+ray*3,tip+ray*12,Color("b26b27"),2.7*unit,true)
@@ -365,3 +383,51 @@ func draw_hud():
 	if hint!="":
 		label(Vector2(mid,minf(screen.y-26*unit,screen.y/2+216*unit)),hint,color,22 if mode=="result" else 18)
 	draw_contact()
+
+func visible_tip() -> Vector2:
+	return camera.unproject_position(rig.sword.to_global(Model.TIP))
+
+func draw_trail():
+	if mode=="cut":
+		for i in range(1,trail.size()):
+			var fade := float(i)/trail.size()
+			hud.draw_line(trail[i-1],trail[i],Color(0.22,0.42,0.52,0.48*fade),unit*(1+3*fade),true)
+
+# Effects use the actual hit position, never feed back into picking or timing.
+func foreground():
+	if mode=="block":
+		var u := clampf(phase/RECOVER,0,1)
+		var ring := 18+90*(1.0-pow(1.0-u,3))
+		for i in 2:
+			var radius := (ring-12*i)*unit
+			var ink := Color("bf762d") if i==0 else Model.IVORY
+			hud.draw_arc(anchor,radius,0,TAU,72,Color(ink,1-u),unit*(5-3*u),true)
+		for i in 12:
+			var ray := Vector2.from_angle(TAU*i/12+0.27)*unit
+			var tail := anchor+ray*ring
+			hud.draw_line(tail,tail+ray*(45 if i%3 else 81)*(1-u),Color(Model.BRASS,1-u),3*unit,true)
+	elif mode=="miss" and phase<PASS:
+		var point := screen/2+contact*unit
+		var u := phase/PASS
+		var fade := 1.0-smoothstep(0.18,1,u)
+		var axis := direction().normalized()
+		var across := Vector2(-axis.y,axis.x)
+		if axis.x<0: across = -across
+		# Span the viewport along the actual cut, including on rotation.
+		var length := 1.0/maxf(absf(axis.x)/screen.x,absf(axis.y)/screen.y)
+		var extent := length*0.6
+		if axis.x==0: extent = screen.y/2-(63+absf(contact.y))*unit
+		var front := lerpf(0.0,extent,smoothstep(0,0.36,u))
+		var back := lerpf(-extent,front,smoothstep(0.12,1,u))
+		for layer in 3:
+			var ribbon := PackedVector2Array()
+			var tint: Color = [Color("874128"),Color("f6ac58"),Model.IVORY][layer]
+			var width: float = [19.8,16.2,9.0][layer]*unit*fade
+			for side in [-1,1]:
+				for i in 37:
+					var t := float(i if side<0 else 36-i)/36
+					var dx := lerpf(back,front,t)
+					var y := 0.09*dx-0.27*dx*dx/length
+					ribbon.append(point+axis*dx+across*(y+side*width*sin(PI*t)))
+			if front-back>1 and width>0.09:
+				hud.draw_colored_polygon(ribbon,Color(tint,fade))

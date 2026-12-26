@@ -92,7 +92,7 @@ func gestures():
 				tap(body(),id)
 				assert(game.mode=="hit")
 				game.step(0.81)
-				assert(game.mode=="ready" and game.forward.position.z==0)
+				assert(game.mode=="ready" and game.rig.actor.global_position.z==0)
 
 func switching():
 	start_trial(0,-1)
@@ -104,7 +104,7 @@ func switching():
 	game.step(0.9)
 	game.step(0.9)
 	tap(game.tab(1).get_center(),3)
-	assert(game.selected==1 and game.mode=="brace" and game.forward.position.z==0)
+	assert(game.selected==1 and game.mode=="brace" and game.rig.actor.global_position.z==0)
 	game.step(0.9)
 	tap(game.menu_at())
 	assert(game.paused)

@@ -6,6 +6,7 @@ const INK := Color("202124")
 const IVORY := Color("fffdf8")
 const BRASS := Color("e9b465")
 const LENGTH := 2.07
+const TIP := Vector3(0,0.078,LENGTH)
 const BODY := preload("res://assets/blob/body.png")
 
 var actor := Node3D.new()
@@ -187,7 +188,7 @@ func _weapon():
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rings := []
-	for row in [[0.248,0.135,0.0],[0.39,0.15,0.0],[1.71,0.156,0.0],[1.8,0.144,0.012],[LENGTH,0.042,0.078]]:
+	for row in [[0.248,0.135,0.0],[0.39,0.15,0.0],[1.71,0.156,0.0],[1.8,0.144,0.012],[LENGTH,0.042,TIP.y]]:
 		var ring := PackedVector3Array()
 		for p in [Vector2(0,-1),Vector2(0.036,-0.79),Vector2(0.066,0.12),Vector2(0.03,0.8),Vector2(0,1),Vector2(-0.03,0.8),Vector2(-0.066,0.12),Vector2(-0.036,-0.79)]:
 			ring.append(Vector3(p.x,p.y*row[1]*1.17+row[2],row[0]))
@@ -206,7 +207,7 @@ func _weapon():
 		mesh.set_color(Color("486579"))
 		mesh.add_vertex(rings[-1][j])
 		mesh.add_vertex(rings[-1][k])
-		mesh.add_vertex(Vector3(0,0.078,LENGTH))
+		mesh.add_vertex(TIP)
 	mesh.set_material(paint)
 	_attach(sword,mesh.commit(),Vector3.ZERO)
 	# Leather, brass and a dark lip under the blade.

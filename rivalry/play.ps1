@@ -38,7 +38,7 @@ if ($ThreeD) {
         (Get-Content "$stage/project.godot").Replace('exchange.tscn','compare.tscn').Replace('Sword study','Sword study - A B C') |
             Set-Content "$stage/project.godot"
     } elseif (!$Single) {
-        (Get-Content "$stage/project.godot").Replace('exchange.tscn','duel.tscn').Replace('Sword study','Sword duel - Eight cuts') |
+        (Get-Content "$stage/project.godot").Replace('exchange.tscn','duel.tscn').Replace('Sword study','Sword duel - Eight cuts - Impact C') |
             Set-Content "$stage/project.godot"
     }
 } else {

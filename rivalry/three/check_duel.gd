@@ -18,10 +18,13 @@ func parry(id: int, late := false, hold := false):
 	send(id,"down",mid-normal)
 	send(id,"drag",mid+normal)
 	assert(game.mode=="block" and game.perfect==late)
+	assert(game.anchor.distance_to(mid)<1 and game.rig.actor.global_position.z>0)
 	var held: Transform3D = game.rig.sword.global_transform
 	advance(0.081)
 	assert(game.rig.sword.global_transform.is_equal_approx(held))
 	advance(0.198)
+	assert(is_zero_approx(game.rig.actor.global_position.z))
+	assert(is_equal_approx(game.rig.actor.global_position.x,game.x))
 	if hold: return
 	send(id,"drag",body(1))
 	send(id,"up",body(1))
@@ -31,6 +34,9 @@ func all_cuts():
 	var low := INF
 	var margin := INF
 	var floor_y := INF
+	var worst_aim := 0.0
+	var eye: Transform3D = game.camera.global_transform
+	var centre: Vector2 = game.screen/2
 	for origin in [0.0,-0.54,0.54]:
 		game.x = origin
 		for i in 8:
@@ -39,32 +45,66 @@ func all_cuts():
 			game.cut = 0
 			game.brace()
 			advance(game.wind)
-			advance(game.OPEN)
+			if origin==0: await snapshot("wind-%d"%i)
+			# Both brass end caps must stay above the floor through the low draw.
+			for frame in 9:
+				for side in [-1,1]:
+					var cap: Vector3 = game.rig.sword.to_global(Vector3(0,side*0.405,0.269))
+					assert(cap.y>0.09)
+				advance(game.OPEN/9)
 			var first: Vector2 = game.screen_point(game.rig.LENGTH)
+			var closest := INF
+			var best := -1
+			var d: Vector2 = game.direction()
 			for sample in 55:
-				var tip: Vector2 = game.screen_point(game.rig.LENGTH)
+				assert(game.camera.global_transform.is_equal_approx(eye))
+				var tip: Vector2 = game.visible_tip()
+				if absf(tip.x-centre.x)<99*game.unit: assert(tip.y>63*game.unit)
 				var end: Vector3 = game.rig.sword.to_global(Vector3(0,0,game.rig.LENGTH))
 				assert(is_equal_approx(end.distance_to(game.rig.fist.global_position),game.rig.LENGTH))
+				var distance := eye.origin.distance_to(game.rig.sword.to_global(game.rig.TIP))
+				if distance<closest:
+					closest = distance
+					best = sample
 				floor_y = minf(floor_y,end.y)
 				var clearance := minf(minf(tip.x,game.screen.x-tip.x),minf(tip.y,game.screen.y-tip.y))
 				margin = minf(margin,clearance/game.unit)
-				var span: float = game.steel.edge[0].distance_to(game.steel.edge[1])/game.unit
-				low = minf(low,span)
-				if origin==0 and sample in [0,27,54]:
+				var a: Vector2 = game.steel.edge[0]
+				var b: Vector2 = game.steel.edge[1]
+				assert(a.distance_to(game.screen_point(0.387))<0.01)
+				assert(b.distance_to(game.screen_point(game.rig.LENGTH-0.09))<0.01)
+				low = minf(low,a.distance_to(b)/game.unit)
+				assert(game.rig.base_shadow.global_position.z==game.rig.actor.global_position.z)
+				if origin==0 and sample in [0,27,45,54]:
 					await snapshot("cut-%d-%d"%[i,sample])
 				if sample<54: advance(0.899/54)
-				else:
-					var travel := tip-first
-					var d: Vector2 = game.direction()
-					if d.x!=0: assert(travel.x*d.x>135*game.unit)
-					if d.y!=0: assert(travel.y*d.y>90*game.unit)
+			assert(best==54 and closest>0.45 and closest<0.9)
+			# At the deadline the steel threatens the viewer. It only crosses
+			# to the far side on a miss, during the visible follow-through.
+			var at: Vector2 = game.screen_point(game.rig.LENGTH)
+			assert((at-first).dot(d.normalized())>63*game.unit)
+			var near := Geometry2D.get_closest_point_to_segment(centre,game.steel.edge[0],game.steel.edge[1])
+			worst_aim = maxf(worst_aim,near.distance_to(centre)/game.unit)
 			advance(0.018)
-			assert(game.mode=="miss")
-	print("3D match ",game.screen," min span, screen margin (logical px), tip height ",Vector3(low,margin,floor_y))
+			assert(game.mode=="miss" and game.tactics.blob==1)
+			assert((centre+game.contact*game.unit).distance_to(near)<3*game.unit)
+			advance(0.081)
+			if origin==0: await snapshot("miss-%d"%i)
+			var travel: Vector2 = game.screen_point(game.rig.LENGTH)-first
+			if d.x!=0: assert(travel.x*d.x>135*game.unit)
+			if d.y!=0: assert(travel.y*d.y>90*game.unit)
+			for frame in 36:
+				var end: Vector3 = game.rig.sword.to_global(Vector3(0,0,game.rig.LENGTH))
+				assert(eye.origin.distance_to(game.rig.sword.to_global(game.rig.TIP))>=closest-0.018)
+				floor_y = minf(floor_y,end.y)
+				advance(0.018)
+			assert(is_zero_approx(game.rig.actor.global_position.z))
+			assert(is_equal_approx(game.rig.actor.global_position.x,origin))
+	print("3D match ",game.screen," max offset ",worst_aim," min span, screen margin (logical px), tip height ",Vector3(low,margin,floor_y))
 	game.x = 0.0
 	game.change("reading")
 	game.pose()
-	assert(low>54 and margin>9 and floor_y>0.09)
+	assert(worst_aim<18 and low>54 and margin>9 and floor_y>0.09)
 
 func land():
 	if game.mode=="hop": advance(game.STEP+0.009)
