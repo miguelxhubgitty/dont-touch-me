@@ -9,6 +9,9 @@ const RIM := 0.477
 const TEAL := Color("296b66")
 const RUST := Color("964322")
 var tactics := Tactics.new()
+var opening := -1
+var trail := PackedVector2Array()
+var trail_start := 0.0
 var plan: Dictionary
 var cut := 0
 var perfect := false
@@ -34,6 +37,7 @@ func framing() -> Vector2:
 	return Vector2(8.46,6.66)
 
 func layout():
+	trail.clear()
 	super.layout()
 	restart_cut()
 
@@ -55,11 +59,21 @@ func prepare():
 	plan = tactics.decide(x)
 	guard = 0
 	cut = 0
-	brace()
+	more = false
+	perfect = false
+	if plan.hop==0:
+		begin_step()
+	else: brace()
+
+func begin_step():
+	launch_x = x
+	start = current
+	change("hop")
 
 func brace():
 	# Keep a held pointer captured until release, but consume its old stroke.
 	trace.clear()
+	trail.clear()
 	start = current
 	wind = Steel.WIND + (0.36 if plan.easy else 0.0)
 	perfect = false
@@ -93,7 +107,8 @@ func press(p: Vector2):
 		if paused: restart_cut()
 		return
 	if mode=="reading" and on_body(p):
-		tactics = Tactics.new()
+		tactics = Tactics.new(opening)
+		opening = tactics.leads[0]
 		current = Motion.drawn()
 	elif mode in ["reply","taunt"]:
 		var covered := behind_guard(p)
@@ -125,14 +140,17 @@ func step(delta: float):
 				change("cut")
 				cue("slide",1.18+0.045*cut)
 		"cut":
+			if phase>=OPEN and (trail.is_empty() or phase-trail_start>=0.015):
+				trail_start = phase
+				trail.append(screen_point(Model.LENGTH))
+				if trail.size()>21: trail.remove_at(0)
 			if phase>=IMPACT: resolve("miss")
 		"block":
 			if phase>=RECOVER:
 				if more:
 					cut += 1
 					if plan.hop==cut:
-						launch_x = x
-						change("hop")
+						begin_step()
 					else: brace()
 				else: change("reply")
 		"hop":
@@ -192,8 +210,10 @@ func pose():
 		"hop":
 			var t := smoothstep(0,STEP,phase)
 			x = lerpf(launch_x,plan.goal,t)
-			p = recoil.toward(recoil,0.0)
-			p.rise = 0.342*4*t*(1-t)
+			p = start.toward(start,0.0)
+			var height := 0.378 if absf(launch_x-plan.goal)>0.6 else 0.234
+			p.rise = height*4*t*(1-t)
+			p.lean += (plan.goal-launch_x)*0.135*sin(TAU*t)
 			p.squash -= 0.162*sin(PI*t)
 			p.gaze = signf(plan.goal-launch_x)*0.081*sin(PI*t)
 		"reply":
@@ -308,6 +328,10 @@ func draw_hud():
 		hud.draw_circle(at,(17+ (3*pulse if scored else 0))*unit,ink,true,-1,true)
 		label(at,str(count),Model.IVORY,18)
 		label(bar+Vector2(72*side,0)*unit,"You" if player else "Blob",ink,16)
+	if mode=="cut":
+		for i in range(1,trail.size()):
+			var fade := float(i)/trail.size()
+			hud.draw_line(trail[i-1],trail[i],Color(0.22,0.42,0.52,0.48*fade),unit*(1+3*fade),true)
 	var hint := ""
 	var color := Model.INK
 	match mode:

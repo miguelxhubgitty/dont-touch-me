@@ -66,6 +66,37 @@ func all_cuts():
 	game.pose()
 	assert(low>54 and margin>9 and floor_y>0.09)
 
+func land():
+	if game.mode=="hop": advance(game.STEP+0.009)
+
+func shutout(win: bool):
+	game.taunt_trial = false
+	var old: int = game.opening
+	begin(-1)
+	assert(old!=game.opening)
+	var seen := []
+	var axes := []
+	for turn in 10:
+		assert(game.mode=="cut")
+		if turn<8:
+			assert(game.direction() not in seen)
+			seen.append(game.direction())
+			if turn<4:
+				var d: Vector2 = game.direction()
+				assert(-d not in axes)
+				axes.append(d)
+		if win:
+			parry(-1,true)
+			tap(body(1))
+		else: advance(1.17)
+		advance(0.81)
+		land()
+		if turn<9: advance(game.wind)
+	assert(game.mode=="result" and seen.size()==8)
+	assert(game.tactics.you==(10 if win else 0) and game.tactics.blob==(0 if win else 10))
+	print("Shutout player win=",win," leads=",seen)
+	advance(2.7)
+
 func play(id: int):
 	begin(id)
 	var saw_hop := false
@@ -78,13 +109,13 @@ func play(id: int):
 		for i in game.plan.cuts.size():
 			if i>0: advance(game.wind)
 			assert(game.mode=="cut" and game.cut==i)
-			if game.plan.cuts.size()==1: seen.append(game.plan.cuts[i])
+			if i==0: seen.append(game.plan.cuts[i])
 			else: assert(game.plan.cuts[i] in seen)
 			parry(id)
 			if game.mode=="hop":
 				var before: float = game.x
 				advance(0.225)
-				assert(game.rig.actor.position.y>0.30)
+				assert(game.rig.actor.position.y>0.21)
 				await snapshot("sidestep")
 				advance(0.234)
 				assert(absf(game.x-before)>0.45 and game.mode=="brace")
@@ -108,6 +139,7 @@ func play(id: int):
 			assert(game.mode=="hit" and game.tactics.you==score+1)
 		advance(0.81)
 		if game.mode=="result": break
+		land()
 		advance(game.wind)
 	assert(game.tactics.you==10 and game.tactics.blob==0 and game.mode=="result")
 	assert(saw_guard and beat_guard and saw_hop and saw_triple and seen.size()>=8)
@@ -140,6 +172,7 @@ func interruptions():
 		advance(1.26)
 		assert(game.mode=="escape")
 		advance(0.81)
+		land()
 		advance(0.9)
 	assert(game.plan.cuts.size()==2)
 	parry(3,true)
@@ -151,12 +184,13 @@ func interruptions():
 	var lost_chain := false
 	var saw_easy := false
 	while not game.tactics.over():
+		land()
 		assert(game.mode=="brace")
 		if game.plan.easy:
 			assert(game.plan.cuts.size()==1 and game.wind>1)
 			saw_easy = true
 		advance(game.wind)
-		if game.plan.cuts.size()>1:
+		if game.plan.cuts.size()>1 and not lost_chain:
 			parry(-1,false,true)
 			if game.mode=="hop": advance(game.STEP)
 			advance(game.wind)
@@ -200,5 +234,9 @@ func run(room):
 			await play(id)
 		game.slow = false
 		await interruptions()
+		var trial: bool = game.taunt_trial
+		shutout(true)
+		shutout(false)
+		game.taunt_trial = trial
 	print("Checked match directions, pairs, triples, step, guard, perfect break, touch, mouse, pause, both outcomes and replay")
 	get_tree().quit(0)

@@ -86,8 +86,8 @@ static func swing(d: Vector2, u: float) -> Pose:
 		# pointing forwards. A chop drives down, a rising cut leaves the floor.
 		var high := 1.0-arc if d.y>0 else arc
 		var side := d.y
-		p.twist = side*(0.648+0.108*high)
-		p.yaw = side*(0.684+0.216*high)
+		p.twist = side*(0.45+0.36*high)
+		p.yaw = side*(0.684+0.27*high)
 		p.dip = 0.198-1.17*high
 		p.lift = 0.702+0.495*high
 		p.lean = side*(0.18*high-0.135)
@@ -101,9 +101,9 @@ static func swing(d: Vector2, u: float) -> Pose:
 		p.twist = d.x*(-0.81+1.53*arc)
 		p.yaw = d.x*d.y*(-1.08+2.16*low+0.513*sin(PI*low))
 		p.dip = -0.99+1.188*low-0.243*sin(PI*low)
-		p.lift = 1.107-0.405*low+0.09*bow
+		p.lift = 1.296-0.594*low+0.09*bow
 		p.lean = d.x*(0.432*arc-0.216)
-		p.shift = d.x*(0.324*arc-0.162)
+		p.shift = d.x*(0.27*arc-0.135)
 		p.squash = -0.045+0.171*low
 		p.rise = 0.108*bow if d.y<0 else 0.0
 	if d.x!=0 and d.y!=0:

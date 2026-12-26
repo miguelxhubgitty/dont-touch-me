@@ -1,81 +1,75 @@
 extends RefCounted
-## Per-match decisions. Choose the entire string before the first wind-up.
-## Direction indices follow sword.gd CUTS. Each constituent is shown alone first.
-const INTRO := [0,1,2,3,4,6,5,7]
-const PAIRS := [[0,1],[1,0],[4,6],[5,7],[3,2]]
-const TRIPLES := [[0,1,2],[1,0,2]]
+## Only the first cut is guaranteed to survive misses and perfect blocks.
 const GOAL := 10
-
+const OPPOSITE := [1,0,3,2,7,6,5,4]
 var you := 0
 var blob := 0
 var blocks := 0
 var finished_pairs := 0
 var misses := 0
-var singles := 0
-var strings := 0
 var turns := 0
 var repertoire: Array = []
 var replies: Array[int] = []
 var last_guard := -3
-var since_string := 0
-var since_step := 2
-var previous_cut := -1
-var last_string: Array = []
-var seen_strings: Array = []
+var leads := []
+var previous_tail := -1
+var next_combo := 3
+var next_step := 2
+var triple_due := true
+
+func _init(previous_opening := -1):
+	# One horizontal, vertical and each diagonal axis in the first four.
+	var first := [randi_range(0,1),randi_range(2,3),[4,7].pick_random(),[5,6].pick_random()]
+	first.shuffle()
+	if previous_opening<0:
+		first.erase(1 if first.has(1) else 0)
+		first.push_front(0)
+	elif first[0]==previous_opening:
+		first.push_back(first.pop_front())
+	var rest := []
+	for i in first: rest.append(OPPOSITE[i])
+	rest.shuffle()
+	leads = first+rest
 
 func over() -> bool:
 	return you>=GOAL or blob>=GOAL
 
 func decide(x: float) -> Dictionary:
+	var lead: int
+	if turns<leads.size():
+		lead = leads[turns]
+	else:
+		var options := repertoire.duplicate()
+		options.erase(previous_tail)
+		lead = options.pick_random()
 	turns += 1
-	var cuts: Array = []
-	var hop := -1
-	var goal := x
+	var cuts := [lead]
 	var easier := misses>=2
-	var learn := singles<INTRO.size()
-	var ready := blocks>=2 and since_string>=(2 if learn else 1)
 	if easier:
 		misses = 0
-		cuts = [0 if previous_cut!=0 else 1]
-	elif ready:
-		var options := []
-		for pair in PAIRS:
-			if pair[0] in repertoire and pair[1] in repertoire:
-				options.append(pair)
-		if finished_pairs>=2 and 2 in repertoire and strings%3==2:
-			options = TRIPLES
-		# Repeat the first return with one change in footwork before
-		# adding different patterns. Later choices vary between matches.
-		if strings==1:
-			cuts = PAIRS[0]
-		elif strings==0:
-			cuts = options[0]
+	elif turns>=next_combo and blocks>=2:
+		var choices := repertoire.duplicate()
+		choices.erase(lead)
+		choices.shuffle()
+		var back: int = OPPOSITE[lead]
+		if back in choices and randf()<0.54:
+			choices.erase(back)
+			choices.push_front(back)
+		cuts.append(choices.pop_front())
+		if finished_pairs>=2 and triple_due:
+			cuts.append(choices.pop_front())
+			triple_due = false
 		else:
-			var choices := options.duplicate()
-			if choices.size()>1: choices.erase(last_string)
-			cuts = choices.pick_random()
-		if cuts in seen_strings and since_step>=2:
-			hop = cuts.size()-1
-			goal = 0.54*(1 if x<0 else -1)
-			if x==0: goal = [-0.54,0.54].pick_random()
-			since_step = 0
-		else:
-			since_step += 1
-		if cuts not in seen_strings: seen_strings.append(cuts)
-		last_string = cuts
-		strings += 1
-		since_string = 0
-	else:
-		if learn:
-			cuts = [INTRO[singles]]
-			repertoire.append(cuts[0])
-		else:
-			var choices := repertoire.duplicate()
-			choices.erase(previous_cut)
-			cuts = [choices.pick_random()]
-		singles += 1
-		since_string += 1
-	previous_cut = cuts.back()
+			triple_due = true
+		next_combo = turns+randi_range(1,2)
+	if lead not in repertoire: repertoire.append(lead)
+	previous_tail = cuts.back()
+	var hop := -1
+	var goal := x
+	if turns>=next_step or (turns==3 and cuts.size()>1):
+		hop = randi_range(1,cuts.size()-1) if cuts.size()>1 else 0
+		goal = [-0.54,0.54].pick_random() if x==0 else (0.0 if randf()<0.45 else -x)
+		next_step = turns+randi_range(1,2)
 	var prediction := 0
 	if turns-last_guard>2 and replies.size()==4:
 		for side in [-1,1]:

@@ -31,7 +31,7 @@ if ($ThreeD) {
     Copy-Item "$PSScriptRoot/three/*.gd","$PSScriptRoot/three/*.tscn" "$stage/three"
     Copy-Item "$PSScriptRoot/three/experiment.cfg" "$stage/project.godot"
     if (!$Single) {
-        (Get-Content "$stage/project.godot").Replace('exchange.tscn','duel.tscn').Replace('Sword study','Sword duel') |
+        (Get-Content "$stage/project.godot").Replace('exchange.tscn','duel.tscn').Replace('Sword study','Sword duel - Eight cuts') |
             Set-Content "$stage/project.godot"
     }
 } else {
