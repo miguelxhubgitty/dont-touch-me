@@ -198,3 +198,7 @@ The previous tactics script spent turns on familiar strings and repeated horizon
     After misses extend the wind-up without spending a turn on a repeated direction.
 
 Check both 10–0 extremes, rotation, early exits from strings and visible paths in both layouts. Retain score, gesture rules, guard and isolated sessions.
+
+Implemented in [1f031cf](https://github.com/miguelxhubgitty/dont-touch-me/commit/1f031cf). Use the same Build 1 commands above and look for **Eight cuts**. This supersedes the old string schedule. The first four exchanges introduce the horizontal, vertical and both diagonal axes. The next four open in the opposite directions in shuffled order. Only the first fight always starts rightward. After two blocks, familiar follow-ups can appear every one or two exchanges. A step can come before a single or between cuts, with short returns to centre and longer hops across the room. A fading trace follows the actual tip. The guard still learns within one match.
+
+Godot rendered checks passed at 450 × 756 and 900 × 504, including uninterrupted 10–0 and 0–10 runs logging eight distinct opening directions. Nine extra randomized two-layout runs passed, alternating the taunt option. The fast tier passed 15 suites and 12 scenarios. Real phone feel and uncoached timing remain open.
