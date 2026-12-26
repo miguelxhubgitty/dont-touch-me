@@ -864,19 +864,36 @@ func verify_sweeps():
 			var start := sword.edge[0].lerp(sword.edge[1],0.5)
 			var previous := start
 			var across_body := false
-			for sample in 20:
-				if sample>0: step(0.045*pace())
+			var tip := sword.last_tip
+			# Include the opening frame and stop 1 ms short of a miss.
+			for sample in 21:
+				if sample>0: step(minf(0.045*pace(),(IMPACT-0.001)*pace()-phase))
 				assert(crossing_window() and not sword.behind and sword.direction==travel)
 				var mid := sword.edge[0].lerp(sword.edge[1],0.5)
-				assert((mid-previous).dot(travel)>=0)
+				if cut<2:
+					# Follow the visible point, mirrored into rightward room coordinates.
+					var p := sword.last_tip
+					if sample>=7: assert((p-tip).dot(travel)>0)
+					tip = p
+					if travel.x<0: p.x = 450-p.x
+					if sample==0: assert(p.distance_to(Vector2(101,211))<4)
+					if sample==4: assert(p.distance_to(Vector2(81,252))<9)
+					if sample==12: assert(p.distance_to(Vector2(189,289))<12)
+					if sample==20:
+						assert(p.distance_to(Vector2(333,292))<4)
+						assert((tip-pos).dot(travel)>sword.size.x/2)
+					assert(sword.edge[0].distance_to(sword.edge[1])>54)
+				else:
+					assert((mid-previous).dot(travel)>=0)
 				previous = mid
 				var overlap := Geometry2D.get_closest_point_to_segment(pos,sword.edge[0],sword.edge[1])
 				across_body = across_body or rival.contains_touch(center+overlap*scale_ui)
 				for vertex in sword.OUTLINE:
 					var at := sword.point(vertex[0],vertex[1],3)
 					assert(Rect2(9,45,432,297).has_point(at) and at.distance_to(pause_at())>27)
-			assert(across_body and (previous-start).dot(travel)>108)
-			step(0.054*pace())
+			assert(across_body)
+			if cut>=2: assert((previous-start).dot(travel)>108)
+			step(0.009*pace())
 			assert(mode=="boast" and blob==cut+1)
 			step(0.72)
 			step(2.07*pace())
@@ -916,7 +933,7 @@ func verify_sweeps():
 	step(0.054)
 	finger(2,contact-Vector2(45,0),"up")
 	assert(mode=="clash")
-	print("Sweep PASS: eight ordered directions over the original body, two renderers, visible bounds, misses, regular and gold catches")
+	print("Sweep PASS: mirrored low tip arcs, eight ordered directions over the original body, two renderers, visible bounds, misses, regular and gold catches")
 	return true
 
 func verify_sword():

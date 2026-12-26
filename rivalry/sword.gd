@@ -9,6 +9,7 @@ const STEEL = Color("8199ac")
 const LIGHT = Color("d1dfe7")
 const LENS := 348.0
 const CENTRE := Vector2(225, 244)
+const TIP := Vector3(193,3,3)
 const WIND := 0.81
 const HOLD := 0.09
 const BOUNCE := 0.18
@@ -113,27 +114,58 @@ func _sample(keys: Array, t: float, first: Array = []) -> Array:
 		row.append(lerpf(a[j], b[j], u))
 	return row
 
-# The hand moves across the chest. The tip travels farther as the wrist turns,
-# with a shorter arc on the room's shallow vertical axis.
+# Author the horizontal swing at the point the player follows. The tip curls
+# out from eye height, then runs low across his front. The wrist leads up.
+func _low_cut(t: float, roll: float, fold: float, tucked: Vector2):
+	var bend := Vector2(103,272)
+	var tip: Vector2
+	if t < 1.0/3:
+		tip = Vector2(101,211).bezier_interpolate(Vector2(76,237),Vector2(74,261),bend,t*3)
+	else:
+		tip = bend.bezier_interpolate(Vector2(161,294),Vector2(261,291),Vector2(333,292),(t*3-1)*0.5)
+	var turn := clampf(t,0,1)
+	var hand := Vector2(234,274).bezier_interpolate(Vector2(189,261),Vector2(99,99),Vector2(198,216),turn)
+	# Show more of the edge as the point comes towards us.
+	roll = 0.63 + roll*0.54 + 0.36*sin(PI*turn)
+	var shaft := Vector3(tip.x-hand.x,tip.y-hand.y,0)
+	# Invert point(): the camera ray through the drawn tip meets the sphere
+	# swept by the rigid sword. Use the intersection closer to the player.
+	if not flat:
+		var ray := Vector3(tip.x-CENTRE.x,tip.y-CENTRE.y,-LENS).normalized()
+		var closest := shaft.slide(ray)
+		shaft = closest - ray*sqrt(maxf(0,TIP.length_squared()-closest.length_squared()))
+	# Account for the small offset of the clipped point on the front face.
+	var side := Vector2(TIP.y,TIP.z).rotated(roll)
+	var projected := Vector2(shaft.x,shaft.y)
+	var forward := sqrt(maxf(0,projected.length_squared()-side.x*side.x))
+	var yaw := projected.angle()-atan2(side.x,forward)
+	var pitch := 0.0 if flat else atan2(shaft.z,forward)-atan2(side.y,TIP.x)
+	angles = Vector3(yaw,pitch,roll)
+	reach = (forward/TIP.x if flat else 1.0)*(1.0-fold)
+	hand.x = CENTRE.x + (hand.x-CENTRE.x)*facing
+	grip = hand.lerp(foot+tucked,fold)
+
 func _sweep(u: float, pitch: float, roll: float, fold: float, loading: bool):
+	var tucked := Vector2(facing*27,-72)
+	if loading:
+		var side := 1 if direction.y<0 and direction.x!=0 else -1
+		tucked = Vector2(side*facing*63,-54)
+	if is_zero_approx(direction.y):
+		_low_cut((u+1)*0.5,roll,fold,tucked)
+		return
 	var travel := Vector2(absf(direction.x),direction.y)
 	var vertical := is_zero_approx(travel.x)
-	var diagonal := not vertical and not is_zero_approx(travel.y)
 	var blade := Vector2.RIGHT if vertical else Vector2(travel.y,-travel.x)
-	var arc := u*(0.18 if vertical else 0.234 if diagonal else 0.378)
+	var arc := u*(0.18 if vertical else 0.234)
 	var axis := blade*cos(arc) + travel*sin(arc)
-	var hand := Vector2(0,212 if vertical else 234 if diagonal else 219)
-	hand += travel*u*(49 if vertical else 54 if diagonal else 60)
-	hand -= blade*(63 if vertical else 60 if diagonal else 54)
+	var hand := Vector2(0,212 if vertical else 234)
+	hand += travel*u*(49 if vertical else 54)
+	hand -= blade*(63 if vertical else 60)
 	# Bring diagonal cuts towards the viewer to keep the tip clear of the HUD.
-	if diagonal:
+	if not vertical:
 		pitch += smoothstep(0,0.54,pitch)*(0.081+0.162*u*u-0.054*travel.y*u)
 		fold = maxf(fold,0.072*smoothstep(1.0,1.18,absf(u)))
 	hand.x = CENTRE.x + hand.x*facing
-	var tucked := Vector2(facing*27,-72)
-	if loading:
-		var side := 1 if diagonal and travel.y<0 else -1
-		tucked = Vector2(side*facing*63,-54)
 	grip = hand.lerp(foot+tucked,fold)
 	angles = Vector3(axis.angle(), pitch, roll)
 	reach = 1.0-fold
@@ -225,7 +257,7 @@ func update(room):
 	behind = (mode=="glare" and t < -0.27) or release > 0.135
 	# Exclude the guard, cap and hidden heel. This is the longitudinal seam of the actual face.
 	edge = PackedVector2Array([point(36,0,3),point(185,4,3)])
-	last_tip = point(193,3,3)
+	last_tip = point(TIP.x,TIP.y,TIP.z)
 	if mode in ["boast","result"] and phase<=0.09 and (last_tip-miss_line[-1]).dot(direction)>0.0:
 		miss_line.append(last_tip)
 
