@@ -187,3 +187,14 @@ Tap the reader. Swipe across the steel with one finger or drag the left mouse bu
 - [Match decisions](../rivalry/three/tactics.gd) select a familiar string before it begins. The first pair follows two successful single blocks. A repeat can include a step. Completing two pairs allows a triple. After three of four replies on the same side he can show a buckler on that side. It has a cooldown and he forgets the evidence when he commits. A perfect block always leaves a clean opening.
 - [Checks](../rivalry/three/check_duel.gd) passed with `-ThreeD -Check`, the separate taunt trial and Windows Godot captures at 450 × 756 and 900 × 504. They cover the tip and contact span across three stances, both pointer types, interruptions, scoring, both outcomes and rematches. The earlier single and projected checks passed. The fast tier passed 15 suites and 12 scenarios in a clean staging copy.
 - Local Chromium playbacks reached 3–0 through the first pair with mouse and simulated touch in both orientations. Phone networking, real fingers, mobile performance and the feel of a full uncoached match still need human review. No Alpha profile or gameplay integration.
+
+### Build 1 revision · Variety on every run
+
+The previous tactics script spent turns on familiar strings and repeated horizontal recoveries. The owner requested visible variety even on a shutout.
+
+    Shuffle one cut per family, then their opposites. Vary the rematch opener.
+    Use one guaranteed direction per exchange before any interruptible follow-up.
+    Choose additional familiar cuts, vary the step and plant before attacking.
+    After misses extend the wind-up without spending a turn on a repeated direction.
+
+Check both 10–0 extremes, rotation, early exits from strings and visible paths in both layouts. Retain score, gesture rules, guard and isolated sessions.
