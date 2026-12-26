@@ -1,0 +1,204 @@
+extends "res://three/check.gd"
+## Verify the isolated match with the real pose, camera, input and timing.
+const Tactics := preload("res://three/tactics.gd")
+
+func advance(seconds: float):
+	game.step(seconds*(1.6 if game.slow and game.mode in ["brace","cut","reply","hop","taunt"] else 1.0))
+
+func body(side: int) -> Vector2:
+	return game.camera.unproject_position(game.rig.actor.to_global(Vector3(side*0.495,0.90,0.738)))
+
+func parry(id: int, late := false, hold := false):
+	assert(game.mode=="cut")
+	advance(0.99 if late else 0.54)
+	var a: Vector2 = game.steel.edge[0]
+	var b: Vector2 = game.steel.edge[1]
+	var mid := a.lerp(b,0.54)
+	var normal: Vector2 = a.direction_to(b).orthogonal()*45*game.unit
+	send(id,"down",mid-normal)
+	send(id,"drag",mid+normal)
+	assert(game.mode=="block" and game.perfect==late)
+	var held: Transform3D = game.rig.sword.global_transform
+	advance(0.081)
+	assert(game.rig.sword.global_transform.is_equal_approx(held))
+	advance(0.198)
+	if hold: return
+	send(id,"drag",body(1))
+	send(id,"up",body(1))
+	assert(game.mode in ["reply","hop","brace"])
+
+func all_cuts():
+	var low := INF
+	var margin := INF
+	var floor_y := INF
+	for origin in [0.0,-0.54,0.54]:
+		game.x = origin
+		for i in 8:
+			game.tactics = Tactics.new()
+			game.plan = {"cuts":[i],"goal":origin,"hop":-1,"guard":0,"easy":false}
+			game.cut = 0
+			game.brace()
+			advance(game.wind)
+			advance(game.OPEN)
+			var first: Vector2 = game.screen_point(game.rig.LENGTH)
+			for sample in 55:
+				var tip: Vector2 = game.screen_point(game.rig.LENGTH)
+				var end: Vector3 = game.rig.sword.to_global(Vector3(0,0,game.rig.LENGTH))
+				assert(is_equal_approx(end.distance_to(game.rig.fist.global_position),game.rig.LENGTH))
+				floor_y = minf(floor_y,end.y)
+				var clearance := minf(minf(tip.x,game.screen.x-tip.x),minf(tip.y,game.screen.y-tip.y))
+				margin = minf(margin,clearance/game.unit)
+				var span: float = game.steel.edge[0].distance_to(game.steel.edge[1])/game.unit
+				low = minf(low,span)
+				if origin==0 and sample in [0,27,54]:
+					await snapshot("cut-%d-%d"%[i,sample])
+				if sample<54: advance(0.899/54)
+				else:
+					var travel := tip-first
+					var d: Vector2 = game.direction()
+					if d.x!=0: assert(travel.x*d.x>135*game.unit)
+					if d.y!=0: assert(travel.y*d.y>90*game.unit)
+			advance(0.018)
+			assert(game.mode=="miss")
+	print("3D match ",game.screen," min span, screen margin (logical px), tip height ",Vector3(low,margin,floor_y))
+	game.x = 0.0
+	game.change("reading")
+	game.pose()
+	assert(low>54 and margin>9 and floor_y>0.09)
+
+func play(id: int):
+	begin(id)
+	var saw_hop := false
+	var saw_guard := false
+	var beat_guard := false
+	var saw_triple := false
+	var seen := []
+	while game.mode=="cut":
+		if game.plan.cuts.size()==3: saw_triple = true
+		for i in game.plan.cuts.size():
+			if i>0: advance(game.wind)
+			assert(game.mode=="cut" and game.cut==i)
+			if game.plan.cuts.size()==1: seen.append(game.plan.cuts[i])
+			else: assert(game.plan.cuts[i] in seen)
+			parry(id)
+			if game.mode=="hop":
+				var before: float = game.x
+				advance(0.225)
+				assert(game.rig.actor.position.y>0.30)
+				await snapshot("sidestep")
+				advance(0.234)
+				assert(absf(game.x-before)>0.45 and game.mode=="brace")
+				saw_hop = true
+		assert(game.mode=="reply")
+		var score: int = game.tactics.you
+		if game.guard:
+			assert(game.guard==-1 and game.behind_guard(body(-1)) and not game.behind_guard(body(1)))
+			await snapshot("guard")
+			if not saw_guard:
+				tap(body(-1),id)
+				assert(game.mode=="guarded" and game.tactics.you==score)
+				saw_guard = true
+			else:
+				tap(body(1),id)
+				assert(game.mode=="hit" and game.tactics.you==score+1)
+				beat_guard = true
+		else:
+			tap(body(-1),id)
+			tap(body(-1),id)
+			assert(game.mode=="hit" and game.tactics.you==score+1)
+		advance(0.81)
+		if game.mode=="result": break
+		advance(game.wind)
+	assert(game.tactics.you==10 and game.tactics.blob==0 and game.mode=="result")
+	assert(saw_guard and beat_guard and saw_hop and saw_triple and seen.size()>=8)
+	await snapshot("win")
+	advance(2.7)
+	assert(game.mode=="reading" and not game.rig.fist.visible)
+
+func interruptions():
+	begin(3)
+	assert(game.tactics.you==0 and game.tactics.blob==0)
+	advance(0.45)
+	send(3,"down",game.screen/2)
+	send(4,"drag",Vector2(0,0))
+	send(4,"up",Vector2(0,0))
+	assert(game.pointer==3 and game.mode=="cut")
+	game.layout()
+	assert(game.mode=="brace" and game.pointer==game.NONE)
+	advance(0.9)
+	game.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	assert(game.paused and game.mode=="brace")
+	tap(game.button(2).get_center())
+	advance(0.9)
+	tap(game.menu_at())
+	assert(game.paused and game.mode=="brace")
+	tap(game.button(2).get_center())
+	advance(0.9)
+	assert(game.tactics.turns==1)
+	for i in 2:
+		parry(3)
+		advance(1.26)
+		assert(game.mode=="escape")
+		advance(0.81)
+		advance(0.9)
+	assert(game.plan.cuts.size()==2)
+	parry(3,true)
+	assert(game.mode=="reply" and game.guard==0 and not game.more)
+	await snapshot("perfect")
+	tap(body(1))
+	advance(0.81)
+	assert(game.tactics.you==1)
+	var lost_chain := false
+	var saw_easy := false
+	while not game.tactics.over():
+		assert(game.mode=="brace")
+		if game.plan.easy:
+			assert(game.plan.cuts.size()==1 and game.wind>1)
+			saw_easy = true
+		advance(game.wind)
+		if game.plan.cuts.size()>1:
+			parry(-1,false,true)
+			if game.mode=="hop": advance(game.STEP)
+			advance(game.wind)
+			# Holding through the reload and swiping again still belongs
+			# to the consumed stroke. A fresh press is required.
+			advance(0.54)
+			var a: Vector2 = game.steel.edge[0]
+			var b: Vector2 = game.steel.edge[1]
+			var n: Vector2 = a.direction_to(b).orthogonal()*54*game.unit
+			send(-1,"drag",(a+b)/2-n)
+			send(-1,"drag",(a+b)/2+n)
+			send(-1,"up",(a+b)/2+n)
+			assert(game.mode=="cut")
+			lost_chain = true
+		var before: int = game.tactics.blob
+		advance(1.17)
+		assert(game.mode=="miss" and game.tactics.blob==before+1)
+		advance(0.81)
+		if game.mode=="taunt":
+			if game.tactics.blob==3:
+				tap(body(1))
+				assert(game.mode=="hit" and game.tactics.you==2)
+				advance(0.81)
+			else: advance(1.26)
+	assert(lost_chain and saw_easy and game.mode=="result" and game.tactics.blob==10)
+	advance(2.7)
+	assert(game.mode=="reading")
+
+func run(room):
+	game = room
+	picture = DisplayServer.get_name()!="headless"
+	get_tree().create_timer(36).timeout.connect(func(): get_tree().quit(1))
+	assert(not get_node_or_null("/root/SaveStore"))
+	var sizes := [get_window().size] if picture else [Vector2i(450,756),Vector2i(900,504)]
+	for size in sizes:
+		if not picture: get_window().size = size
+		game.layout()
+		await all_cuts()
+		for id in [-1,3]:
+			game.slow = id>=0
+			await play(id)
+		game.slow = false
+		await interruptions()
+	print("Checked match directions, pairs, triples, step, guard, perfect break, touch, mouse, pause, both outcomes and replay")
+	get_tree().quit(0)

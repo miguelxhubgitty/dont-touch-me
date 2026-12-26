@@ -87,6 +87,22 @@ func _shade(parent: Node3D, size: Vector2, opacity: float) -> Node3D:
 	node.material_override.albedo_texture = texture
 	return node
 
+# A brass-rimmed, padded disc. The match projects the same rim for taps.
+func buckler(room: Node3D) -> Node3D:
+	var disc := Node3D.new()
+	room.add_child(disc)
+	_ball(disc,Vector3.ZERO,Vector3(1,1,0.09),Color("603f2a"))
+	_ball(disc,Vector3(0,0,0.045),Vector3(0.963,0.963,0.09),BRASS)
+	_ball(disc,Vector3(0,0,0.081),Vector3(0.819,0.819,0.135),Color("285157"))
+	_ball(disc,Vector3(0,0.036,0.117),Vector3(0.765,0.765,0.117),Color("437477"))
+	_ball(disc,Vector3(0,0,0.198),Vector3(0.342,0.342,0.18),Color("ad672d"))
+	_ball(disc,Vector3(0,0.045,0.216),Vector3(0.306,0.306,0.18),BRASS)
+	for i in 6:
+		var v := Vector2.from_angle(TAU*i/6)*0.648
+		_ball(disc,Vector3(v.x,v.y,0.198),Vector3.ONE*0.054,IVORY)
+	disc.visible = false
+	return disc
+
 # Revolve horizontal slices of the original ink silhouette around the vertical
 # axis. The same radii describe the solid body for the player's tap ray.
 func _body():

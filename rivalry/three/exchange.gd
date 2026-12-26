@@ -48,9 +48,15 @@ func _ready():
 	if checking:
 		set_process(false)
 		muted = true
-		var checks = load("res://three/check.gd").new()
+		var checks = load(check_script()).new()
 		add_child(checks)
 		checks.run.call_deferred(self)
+
+func check_script() -> String:
+	return "res://three/check.gd"
+
+func framing() -> Vector2:
+	return Vector2(7.29,5.04)
 
 func layout():
 	clear_pointer()
@@ -58,9 +64,10 @@ func layout():
 	screen = get_viewport().get_visible_rect().size
 	if screen.x<1 or screen.y<1: return
 	# Fix the viewpoint. Open the gate on the long side of the screen.
-	var focal := 8.64*minf(screen.x/7.29,screen.y/5.04)
+	var gate := framing()
+	var focal := 8.64*minf(screen.x/gate.x,screen.y/gate.y)
 	if mode=="block" and old.x>0 and old.y>0:
-		var scale_ratio := focal/(8.64*minf(old.x/7.29,old.y/5.04))
+		var scale_ratio := focal/(8.64*minf(old.x/gate.x,old.y/gate.y))
 		anchor = screen/2+(anchor-old/2)*scale_ratio
 	camera.fov = rad_to_deg(2.0*atan(screen.y/(2.0*focal)))
 	unit = minf(screen.x/450,screen.y/360)
@@ -312,6 +319,9 @@ func drag(p: Vector2):
 	if along.distance_to(pending)>9*unit: return
 	anchor = along
 	caught = phase
+	deflect()
+
+func deflect():
 	change("block")
 	cue("jump_land",1.26)
 
@@ -349,6 +359,9 @@ func draw_hud():
 		"escape": hint = "He recovered!"
 	if not hint.is_empty():
 		label(Vector2(screen.x/2, maxf(36*unit,screen.y/2-171*unit)),hint,Model.INK)
+	draw_contact()
+
+func draw_contact():
 	if trace.size()>=2 and clock-sample_time<0.18:
 		var fade := 1.0-smoothstep(0.045,0.18,clock-sample_time)
 		hud.draw_polyline(trace,Color(Color("36776f"),fade),7*unit,true)

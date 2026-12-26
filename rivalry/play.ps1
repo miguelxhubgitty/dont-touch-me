@@ -1,10 +1,12 @@
-param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed,[switch]$Flat,[switch]$Web,[switch]$Phone,[switch]$ThreeD)
+param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed,[switch]$Flat,[switch]$Web,[switch]$Phone,[switch]$ThreeD,[switch]$Single,[switch]$Taunt)
 $ErrorActionPreference = 'Stop'
 if (($Web -or $Phone) -and ($Check -or $Capture -or $Mixed -or $Flat)) {
-    throw 'The touch browser lab is a fresh projected sword session.'
+    throw 'The touch browser lab needs a fresh sword session without desktop test flags.'
 }
 if ($ThreeD -and ($Flat -or $Mixed)) { throw 'The 3D exchange uses its own actor and sword.' }
-$lab = if ($ThreeD) {'rivalry-3d'} else {'rivalry'}
+if ($Single -and !$ThreeD) { throw 'Use -ThreeD -Single for the original exchange.' }
+if ($Taunt -and (!$ThreeD -or $Single -or $Phone -or $Web)) { throw 'The optional taunt trial uses the desktop 3D match.' }
+$lab = if ($ThreeD -and !$Single) {'rivalry-match'} elseif ($ThreeD) {'rivalry-3d'} else {'rivalry'}
 $stage = Join-Path $PSScriptRoot "../test-output/$lab-$(if ($Web -or $Phone) {'browser-source'} else {'b'})"
 New-Item -ItemType Directory -Force $stage | Out-Null
 # Share the real animation sources and their preload dependencies, without
@@ -28,6 +30,10 @@ if ($ThreeD) {
     New-Item -ItemType Directory -Force "$stage/three" | Out-Null
     Copy-Item "$PSScriptRoot/three/*.gd","$PSScriptRoot/three/*.tscn" "$stage/three"
     Copy-Item "$PSScriptRoot/three/experiment.cfg" "$stage/project.godot"
+    if (!$Single) {
+        (Get-Content "$stage/project.godot").Replace('exchange.tscn','duel.tscn').Replace('Sword study','Sword duel') |
+            Set-Content "$stage/project.godot"
+    }
 } else {
     Copy-Item "$PSScriptRoot/rival.gd" "$stage/rivalry"
     Copy-Item "$PSScriptRoot/room.gd","$PSScriptRoot/room.tscn" $stage
@@ -72,6 +78,10 @@ $options = @('--path', $stage, '--resolution', $size)
 if ($Check) { $options += '--headless' }
 if ($Check -or $Capture) { $options += @('--','--verify') }
 elseif ($Fresh) { $options += @('--','--fresh') }
+if ($Taunt) {
+    if ($options -notcontains '--') { $options += '--' }
+    $options += '--taunt'
+}
 if ($Mixed) {
     if ($options -notcontains '--') { $options += '--' }
     $options += '--mixed'
@@ -80,5 +90,11 @@ if ($Flat) {
     if ($options -notcontains '--') { $options += '--' }
     $options += '--flat'
 }
-& $engine @options | Out-Host
+if ($Check -or $Capture) {
+    & $engine @options 2>&1 | Tee-Object -Variable labOutput | Out-Host
+    if ($LASTEXITCODE -or $labOutput -match 'SCRIPT ERROR|ERROR:|WARNING:.*leak') { exit 1 }
+    Write-Host 'PASS: playtest verification'
+} else {
+    & $engine @options | Out-Host
+}
 exit $LASTEXITCODE
