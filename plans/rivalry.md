@@ -74,3 +74,19 @@ At 8c870d0, room.gd blade() rotates a fixed length around a stationary offset. s
     On a miss, carry the strike forward from its final angle and award one point.
 
 Check both directions, both layouts and both actor paths. Exercise early, late, failed and repeated attempts, bent strokes, exclusion of the grip, menu and focus cancellation, resizing, duplicate events, no accidental reply and a clean isolated launch. Retain comparison timings and slower play. Physical reach, enjoyment and owner approval remain separate checks.
+
+### Stage B playtest journal
+
+Implemented in cb45bcb on the experimental branch. Draft #122 remains open for playtesting. The lab has its own settings and staging folder. No change to the Alpha project, release presets or save format.
+
+Run `pwsh -NoProfile -File rivalry/play.ps1 -Fresh` for a portrait visit without saves. Add `-Landscape` for a wide window or `-Flat` to compare the same exchange without perspective. The earlier `-Mixed` rotation is still available. In combat, open the three dots to pause, change speed, reduce motion or mute.
+
+On Windows, `pwsh -NoProfile -File rivalry/play.ps1 -Phone` makes a fresh Godot Web lab and serves just that output on a single private LAN address. It needs the Godot Web templates, Python and one active private IPv4 interface. Anyone who can reach that address can open the lab. Use a trusted network, open the printed address on the phone and stop with Ctrl+C. `-Web` builds the same files without starting a server.
+
+Tap to interrupt. As the blade turns broad, drag across the steel in either direction and release. A shield covers a flank. Aim a new tap or stroke at the exposed body. A late block marked by a star gives a longer clear shot. The opening tap and the block never award a point.
+
+- `sword.gd` samples body, grip and blade together, projects both faces and uses their visible span for interception. Edge-on captures exposed a forked tip. Joining the faces along their projected outline fixed it. The weapon withdraws behind the actor as `rival.gd` blends back to the original reactions.
+- `room.gd` tracks one real pointer. Adjacent segments avoid awarding a block to a curve around the tip. A short pending contact lets a subdivided stroke finish its required travel without upgrading the original timing. A new gesture is required to answer.
+- Windows rendered checks passed at 450 × 756 and 900 × 504 with both actor paths, including normal and perfect blocks, dodge, miss, follow-up, and existing duel outcomes and restore. Scripted 60 fps recordings show normal and perfect exchanges through 1–0. The live Windows mouse check reached a shield at 0–0 on slower timing. The follow-up click missed.
+- Gesture checks passed at 30, 60 and 120 Hz, including cancellation, a held pointer, secondary and emulated events, and motion through the grip. Flat comparison checks passed. The project fast tier passed 15 suites and 12 scenarios.
+- Loopback Chromium mouse and simulated touch each reached 1–0 in both orientations. Additional simulated touch runs at 390 × 844 and 844 × 390 with 2× pixel density retained the score after rotation. Actual phone networking, left and right thumb reach, human timing and subjective feel remain unverified.
