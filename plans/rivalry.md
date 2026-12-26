@@ -58,3 +58,19 @@ Default lab run repeats the sword. -Mixed retains the previous attack rotation. 
 One poke starts the duel. The first 0.18 seconds of the swing lead into a 0.90-second swipe window. The last 0.27 seconds glow gold. Slower play multiplies those durations by 1.6. A 32-unit drag crossing the edge at a sufficient angle deflects it. A 90 ms impact hold precedes recoil. A normal deflection allows a moving guard or dodge. A perfect one leaves a 1.17-second counter. Tap or sweep through the body. If you miss the blade, he scores. First to ten still wins.
 
 Run pwsh -NoProfile -File rivalry/play.ps1 -Fresh. Add -Landscape for a wide room. Use -Mixed for the earlier swat, slime and charge rotation instead. The sword, trail and sparks are provisional Godot geometry. The original actor supplies poses. The test helper now propagates failure to the runner. Render review moved the tip clear of the skill buttons. Scripted mouse events exercised both blade directions, taps, parallel strokes, gold and normal timing, guard, dodge, counter swipe and missed strike in both layouts. Physical swipe comfort and balance need human testing.
+
+## Stage B — approved sword playtest
+
+Keep the experiment on codex/rivalry. A fresh player interrupts the reader, catches a projected sword with a finger or held mouse drag and replies with a new tap or swipe. Give the soft grip a visible wrap and brass guard. Retain the flat comparison, the earlier mixed attacks and the isolated profile.
+
+At 8c870d0, room.gd blade() rotates a fixed length around a stationary offset. stroke() tests the chord of the entire drag, and clash starts from a preset angle. The actor leans separately in rival.gd. A capture at 933 ms showed a 3.8° change at contact.
+
+    Sample a shared body and weapon pose from the current exchange clock.
+    Project the steel and expose a line across its visible length in room coordinates.
+    For one pointer, test consecutive samples against that pose during the crossing window.
+    On first valid crossing, latch the pose, contact and timing. Consume until release.
+    Hold for 90 ms. Recoil from that pose. Signal a defence or a perfect opening.
+    Resolve the next fresh reply against the actual outline and visible cover.
+    On a miss, carry the strike forward from its final angle and award one point.
+
+Check both directions, both layouts and both actor paths. Exercise early, late, failed and repeated attempts, bent strokes, exclusion of the grip, menu and focus cancellation, resizing, duplicate events, no accidental reply and a clean isolated launch. Retain comparison timings and slower play. Physical reach, enjoyment and owner approval remain separate checks.
