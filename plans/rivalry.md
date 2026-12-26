@@ -126,3 +126,11 @@ The horizontal pair should follow the owner's drawn low arc. In 574e97f, _sweep(
     Carry a missed swing through the end of the arc before withdrawing it.
 
 Check the opening, outside bend and low finish of the actual tip, blade clearance and a readable span through the turn. Verify catches, misses and both layouts, including slow play and the flat comparison. Keep the other six cuts, reader, duel timing and scoring unchanged.
+
+#### Low arc comparison
+
+Implemented in 38b7525 for draft #122. The rightward cut in sword.gd uses two joined curves. _low_cut finds the sword orientation that places its clipped tip on the curve while the wrist turns. The second cut mirrors it. The tip clears his lean on the follow-through. The red trace used for review is absent from play.
+
+- The two projected cuts passed the room.gd tip checks, including the opening, bend, low pass, last playable frame and visible span. Both actor paths, both layouts, eight directions, normal and late catches, misses and 30/60/120 Hz input passed. Flat comparison passed. Windows renders covered portrait and landscape. Fast passed 15 suites and 12 scenarios.
+- A late vertical drag missed as the blade rotated under it. A diagonal cross followed by a tap reached 1–0 in both orientations with Chromium mouse and simulated touch. These were scripted inputs. Physical phone timing and comfort remain unverified.
+- Motion review is still open. The screen trace follows the request, but at the turn the blade becomes short, the grip rises away from the body and the guard crosses his eyes. Keep this as a comparison. A body-led swing with a fixed grip in a small 3D scene is a proposal only.
