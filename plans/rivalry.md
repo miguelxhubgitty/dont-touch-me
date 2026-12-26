@@ -1,0 +1,252 @@
+# Rivalry experiment
+
+## Approved revision — original performance
+
+Replace the live silhouette in room.gd with the original blob_animationplayer.gd scene. Stage existing dependencies without companion autoloads. Each tick, advance the original pose clock, overlay defensive motion, and use the displayed outline for taps after prop checks. Keep the decoys artificial. Verify pokes, catches, restart, foreground protection and both layouts. Keep the five encounter rules and save format.
+
+Owner approved R1–R5 separately from Alpha. scripts/blob.gd and the project.godot autoloads normally run companion gameplay. Stage a standalone project under ignored test-output with its own user directory. Preserve all companion code.
+
+On press, resolve protection first, then exposed body. On drag, move props. After four pokes teach a dodge, then allow recovery catches, bait and taunts. Follow with a liftable pot, repairable barricade and two false targets. On success, play a distinct payoff, remember tactic and persist next scene. On return vary a familiar defence from recent wins or time away. Never require leaving. After the notebook repeat with variations.
+
+Acceptance: mouse and single touch, both orientations, cues when muted, adjustable motion, forgiving repeated misses, interrupted puzzle restoration, no player save access. R5 covers playability. Enjoyment and voluntary return require owner playtesting.
+
+## Experiment journal
+
+Implemented on codex/rivalry. Run `pwsh -File rivalry/play.ps1` with optional -Landscape. The three dots pause and offer slower play and sound. Run one player window at a time. -Capture exercises two rounds with separate disposable test records. See [press, step, adapt and verify](../rivalry/room.gd).
+
+R1–R2 use drawn poses and props with existing character cues. R3 retains up to 18 winning tactics. Repeat catches can provoke a feint, repeated lifts can lead to tied protection. Five minutes away enables a variation, four hours expands selection. Solved props stay solved. R4 added squash, tells and the notebook. R5 found a shadow transform that displaced the rendered hit area in landscape. Drawing ellipses in room coordinates fixed it.
+
+Windows mouse completed all five on the guest profile. Rendered portrait and landscape checks passed along with fast (15 suites and 12 scenarios). No physical touch test or long absence study. Art and audio are provisional. Owner enjoyment review pending.
+
+### Restored Alpha performance
+
+The live blob now uses the original body texture, scene, AnimationPlayer, pose blending and hit outline. [Rival](../rivalry/rival.gd) adds defensive motion and calls the original walk shape while approaching the discarded pot. The room advances that actor manually and retains its own encounter audio, tap rules and save profile. Sleep stays disabled. Decoys use the same body texture with staged eye movements.
+
+Use -Fresh for a disposable run through all five from the beginning. Omit it for persistent rivalry play. Both layouts passed rendered scripted cycles with authored and procedural poses, including moving hits, the protected barricade, save reload and the absence of Alpha autoloads. A first run leaked the unused spatial decorations. The adapter now frees them on exit. Physical touch and enjoyment remain owner checks.
+
+## Continuous duel • approved expansion
+Carry the same score and actor across ten defences and rematches. Count real touches, award one point per ten, count successful blocks once per response. After the original five, guard one side, power a field with two relays, time a parry, chase a sliding shutter, then combine relays and shield. On repeated successful tactics, change guard side or relay order. On skill use, throw a toy, shorten repeated distractions and offer duration or rebound upgrades. Never award a touch for casting. Persist counters and purchases in the lab profile. Check both renderers, scoring, counterplay and reload.
+
+### Duel verification and playtest
+Run pwsh -NoProfile -File rivalry/play.ps1 for a persistent match or add -Fresh for a disposable run. Use one window. In room.gd, contact counts touches and block counts deflections. Legacy scores infer nine contacts per completed five-stage lap. Earlier blocks were never recorded. Skills pauses play. Buy the toy, then either upgrade. Cast after the opening pokes, then tap the real target before the arc expires. A recent toy win halves its base window. Rebound grants a second opening after expiry. The score continues after the notebook.
+
+Windows scripted portrait and landscape runs passed both actor paths, including two ten-defence laps per layout, score assertions, reload, skill spending, cooldown, learned resistance and rebound. Fast passed 15 suites and 12 scenarios. Render review moved the hint below the field and hid the heading behind Skills. Physical input, balance and owner enjoyment pending.
+
+## Fight back • approved duel direction
+The current notebook rolls over indefinitely. Replace it with a saved verdict. Ten clears win, seven blocks lose. On rematch reset the board, keep earned skills, remembered tactics, match record and best win streak. When unoccupied, bait a tap with a raised hand. Strike early and get swatted with a short toy jam, wait and punish the follow-through. Vary the tell with learned rushing. Preserve original poses and slow play. Verify results, interruption, rematch and save recovery.
+
+### Match rules and verification
+The HUD counts cleared defences against blocks. Individual touches still earn skill progress. The first ten encounters form one match. A saved result waits for Rematch. Older profiles keep their current encounter and start with no match blocks. Lifetime touch totals are retained.
+
+In room.gd, step starts a raised-hand feint on Quick feet and later unshielded openings in encounters 6, 8, 9 and 10. A premature tap triggers swat and jams the toy for 2.7 seconds. Repeated rushing shortens the lead-in. Waiting out the sweep gives 1.08 seconds to counter. Slower play extends the tell and recovery. The actor adapter uses original side-eye, shake, squish and puffer poses with a temporary arm overlay. The verdict depends on finish and persists before the result screen.
+
+Windows rendered scripted checks passed portrait and landscape, ten clears with six blocks on both renderer paths, seven-block defeat, loss reload, streak retention, jam and rematch. Reviewed result and warning captures. Owner tuning and physical input pending.
+
+## Approved revision: provoke a continuous duel
+Supersedes the ten-stage match above. Start every visit or aftermath in a quiet room without HUD. Cycle original relaxed poses and held props until a body hit. Interrupt, glare, pull back, lead with an attack. During combat rotate swat, slime and charge with visible tells. Resolve an incoming attack before body input. Block for an opening, score only actual hits, first to ten. Mix guards and movement without resetting the room. Show outcome, update streak once and retire HUD. Preserve lifetime contacts, purchases, results and learned tactics. Old board progress is retired. Verify idle immunity, real hit geometry, interrupts, both outcomes, restart and both renderers.
+
+### Playtest journal
+Run pwsh -NoProfile -File rivalry/play.ps1 with optional -Fresh or -Landscape. Start a fight by tapping the visible body. In room.gd, quiet cycles six pastimes. Rival uses original RoomActivities poses and props without the companion scheduler, furniture or receipts. Interrupt to glare and ease the character back to battle size. The first strike is unscored provocation. During attack tap the moving target, then the exposed blob. Missed attacks score for him. During guard he moves, protects his preferred side or uses a field, timed ring or sliding gap. A hit against a guard immediately gives him the next attack. Toy available during guard. A result lasts 3.6 seconds before settling back into the interrupted pastime from its beginning.
+
+Lab profiles retain lifetime totals, skill purchases and match history. Each launch starts in peace with no unfinished score. Fixed puzzles, decoy and pot stages are preserved in 69efba3. No changes to Alpha. Windows rendered checks covered six interruption paths, slow mode, scoring, both verdicts, guard, toy, restore and idle return. Manual mouse check began during knitting, provoked the glare and a swat, and reached 1-1. The attack had already moved by the follow-up click, so tight block timing is verified by scripted checks only. Physical touch and balance pending.
+Leaving the live duel alone from 1-1 produced a 1-10 loss and a return to knitting without HUD. Fast passed 15 suites and 12 scenarios.
+
+## Approved sword exchange
+Default lab run repeats the sword. -Mixed retains the previous attack rotation. Anticipate, swing rapidly, stretch the crossing window, then resolve one hit or one deflection. Compare a physical drag across the visible edge with the blade in room coordinates. Ignore resting taps, short or parallel motion, stale drags and inputs through menus. A late gold block stuns. On an ordinary block show his shield or dodge before the player's response. Preserve original relaxed routine and scoring. Test mirrored swipes, misses, perfect timing, follow-up input and both layouts.
+
+### Sword playtest
+One poke starts the duel. The first 0.18 seconds of the swing lead into a 0.90-second swipe window. The last 0.27 seconds glow gold. Slower play multiplies those durations by 1.6. A 32-unit drag crossing the edge at a sufficient angle deflects it. A 90 ms impact hold precedes recoil. A normal deflection allows a moving guard or dodge. A perfect one leaves a 1.17-second counter. Tap or sweep through the body. If you miss the blade, he scores. First to ten still wins.
+
+Run pwsh -NoProfile -File rivalry/play.ps1 -Fresh. Add -Landscape for a wide room. Use -Mixed for the earlier swat, slime and charge rotation instead. The sword, trail and sparks are provisional Godot geometry. The original actor supplies poses. The test helper now propagates failure to the runner. Render review moved the tip clear of the skill buttons. Scripted mouse events exercised both blade directions, taps, parallel strokes, gold and normal timing, guard, dodge, counter swipe and missed strike in both layouts. Physical swipe comfort and balance need human testing.
+
+## Stage B — approved sword playtest
+
+Keep the experiment on codex/rivalry. A fresh player interrupts the reader, catches a projected sword with a finger or held mouse drag and replies with a new tap or swipe. Give the soft grip a visible wrap and brass guard. Retain the flat comparison, the earlier mixed attacks and the isolated profile.
+
+At 8c870d0, room.gd blade() rotates a fixed length around a stationary offset. stroke() tests the chord of the entire drag, and clash starts from a preset angle. The actor leans separately in rival.gd. A capture at 933 ms showed a 3.8° change at contact.
+
+    Sample a shared body and weapon pose from the current exchange clock.
+    Project the steel and expose a line across its visible length in room coordinates.
+    For one pointer, test consecutive samples against that pose during the crossing window.
+    On first valid crossing, latch the pose, contact and timing. Consume until release.
+    Hold for 90 ms. Recoil from that pose. Signal a defence or a perfect opening.
+    Resolve the next fresh reply against the actual outline and visible cover.
+    On a miss, carry the strike forward from its final angle and award one point.
+
+Check both directions, both layouts and both actor paths. Exercise early, late, failed and repeated attempts, bent strokes, exclusion of the grip, menu and focus cancellation, resizing, duplicate events, no accidental reply and a clean isolated launch. Retain comparison timings and slower play. Physical reach, enjoyment and owner approval remain separate checks.
+
+### Stage B playtest journal
+
+Implemented in cb45bcb on the experimental branch. Draft #122 remains open for playtesting. The lab has its own settings and staging folder. No change to the Alpha project, release presets or save format.
+
+Run `pwsh -NoProfile -File rivalry/play.ps1 -Fresh` for a portrait visit without saves. Add `-Landscape` for a wide window or `-Flat` to compare the same exchange without perspective. The earlier `-Mixed` rotation is still available. In combat, open the three dots to pause, change speed, reduce motion or mute.
+
+On Windows, `pwsh -NoProfile -File rivalry/play.ps1 -Phone` makes a fresh Godot Web lab and serves just that output on a single private LAN address. It needs the Godot Web templates, Python and one active private IPv4 interface. Anyone who can reach that address can open the lab. Use a trusted network, open the printed address on the phone and stop with Ctrl+C. `-Web` builds the same files without starting a server.
+
+Tap to interrupt. As the blade turns broad, drag across the steel in either direction and release. A shield covers a flank. Aim a new tap or stroke at the exposed body. A late block marked by a star gives a longer clear shot. The opening tap and the block never award a point.
+
+- `sword.gd` samples body, grip and blade together, projects both faces and uses their visible span for interception. Edge-on captures exposed a forked tip. Joining the faces along their projected outline fixed it. The weapon withdraws behind the actor as `rival.gd` blends back to the original reactions.
+- `room.gd` tracks one real pointer. Adjacent segments avoid awarding a block to a curve around the tip. A short pending contact lets a subdivided stroke finish its required travel without upgrading the original timing. A new gesture is required to answer.
+- Windows rendered checks passed at 450 × 756 and 900 × 504 with both actor paths, including normal and perfect blocks, dodge, miss, follow-up, and existing duel outcomes and restore. Scripted 60 fps recordings show normal and perfect exchanges through 1–0. The live Windows mouse check reached a shield at 0–0 on slower timing. The follow-up click missed.
+- Gesture checks passed at 30, 60 and 120 Hz, including cancellation, a held pointer, secondary and emulated events, and motion through the grip. Flat comparison checks passed. The project fast tier passed 15 suites and 12 scenarios.
+- Loopback Chromium mouse and simulated touch each reached 1–0 in both orientations. Additional simulated touch runs at 390 × 844 and 844 × 390 with 2× pixel density retained the score after rotation. Actual phone networking, left and right thumb reach, human timing and subjective feel remain unverified.
+
+### Stage B revision — front-facing swings and reading
+
+The requested motion is the travel of the blade across the front of the rival. At 094ef58, sword.gd mirrors a single angled path from the nearer shoulder, so the crossing stays off to one side. The quiet reader and room.gd draw_book() both show the reader's printed spread to the player.
+
+    Begin each duel with a horizontal cut. Commit one direction per wind-up.
+    Alternate left and right travel, then down and up, then four corner-to-corner passes.
+    Shift his weight and sweep the grip along the selected line while rotating the steel.
+    Keep the projected edge in front through the playable window, including over his body.
+    Freeze that pose on contact. Follow its direction on a miss and recoil away on a catch.
+    Show only the outside covers, spine, page edges and bookmark through reading and closing.
+
+Keep existing input, timings, scoring and original actor paths. Verify all eight traversals against the actual projected blade, including the first and last playable frames, catches, misses, rotation and control clearance in both layouts. Inspect the outside of the book during page turns, interruption and closing. Confine changes to the experiment.
+
+#### Front swing playtest journal
+
+Implemented in d8c3cf8 on codex/rivalry for draft #122. The same fresh launcher starts each match with eight repeatable swings. From the player's viewpoint the order is right, left, down, up, down-right, down-left, up-right and up-left. The direction advances once per attack even if the opponent changes sides or a block interrupts the motion. A new duel resets the order.
+
+In sword.gd, _sweep moves the hand and turns the wrist along the selected path. The tip travels farther than the hilt. The steel passes in front of the body, briefly obscuring it. In rival.gd the Book subclass keeps the original gaze and page turns. The player sees the covers and spine. On interruption the prop continues from its held position as the book closes.
+
+- A rendered browser swipe failed in both touch orientations. The finger and blade had passed between two samples and the old test measured distance using the later blade position. A 54 ms regression reproduced the miss. Checking the interpolated contact fixed it while retaining the original hold, timing, and guard rules.
+- Windows rendered checks passed in both orientations. The two actor paths covered all eight sweeps across the silhouette, clearance from the HUD, misses and both block outcomes. The flat comparison also passed. Local Chromium reached 1–0 in portrait and landscape with both mouse and simulated touch after the fix. Physical thumb reach and on-device timing are still open.
+- The fast tier passed 15 suites and 12 scenarios. Intermittent test-only WAV playback warnings stopped after the lab reused the existing test audio drain. Six consecutive verbose headless runs exited cleanly. Runtime audio is unchanged.
+
+### Stage B correction — follow the tip
+
+The horizontal pair should follow the owner's drawn low arc. In 574e97f, _sweep() starts with a near-upright blade and verify_sweeps() measures travel of the middle of its edge. The middle crosses him while the tip stays high overhead.
+
+    Begin the rightward cut one body width to his left near eye height.
+    Scoop out to the left, round the bend and skim across his front just above his feet.
+    Finish beyond his right side. Reflect the whole stroke for the leftward cut.
+    Lift and turn his hand through a shorter arc. Aim the projected tip at the curve.
+    Keep the swipe on the visible steel. Catch and hold where it was intercepted.
+    Carry a missed swing through the end of the arc before withdrawing it.
+
+Check the opening, outside bend and low finish of the actual tip, blade clearance and a readable span through the turn. Verify catches, misses and both layouts, including slow play and the flat comparison. Keep the other six cuts, reader, duel timing and scoring unchanged.
+
+#### Low arc comparison
+
+Implemented in 38b7525 for draft #122. The rightward cut in sword.gd uses two joined curves. _low_cut finds the sword orientation that places its clipped tip on the curve while the wrist turns. The second cut mirrors it. The tip clears his lean on the follow-through. The red trace used for review is absent from play.
+
+- The two projected cuts passed the room.gd tip checks, including the opening, bend, low pass, last playable frame and visible span. Both actor paths, both layouts, eight directions, normal and late catches, misses and 30/60/120 Hz input passed. Flat comparison passed. Windows renders covered portrait and landscape. Fast passed 15 suites and 12 scenarios.
+- A late vertical drag missed as the blade rotated under it. A diagonal cross followed by a tap reached 1–0 in both orientations with Chromium mouse and simulated touch. These were scripted inputs. Physical phone timing and comfort remain unverified.
+- Motion review is still open. The screen trace follows the request, but at the turn the blade becomes short, the grip rises away from the body and the guard crosses his eyes. Keep this as a comparison. A body-led swing with a fixed grip in a small 3D scene is a proposal only.
+
+### Minimalist 3D comparison — first exchange
+
+Approved as a separate, repeatable first exchange. The last trial in 38b7525 fits the sword to a screen curve. At the turn the projected contact span shrinks and the hand can move nearly a body height relative to the shoulder. Here the actor supplies the movement. Keep the player facing the rival at all times.
+
+    Sculpt the charcoal body from the original silhouette. Let him read, breathe and blink.
+    A poke interrupts him. Look up, close the book, brace and draw the practice sword.
+    Turn his body and shoulder. Rotate the rigid weapon at the grip, low across his front.
+    Slow the pass through reach. Project the actual steel into the current viewport.
+    Test consecutive finger or held mouse segments against that moving edge.
+    On contact, hold the pose, show impact there and recoil. Release before a new tap.
+    A tap on the exposed body lands the counter. On a miss he completes the cut.
+    Let the outcome read, then return to the book. No save or match progression.
+
+Keep the original projected and flat trials accessible. Use one fixed perspective camera, warm floor and wall, soft shadows, simple steel and brass, two expressive white eyes and the outside of the book. No side view or player avatar. The 3D launcher is always isolated and fresh. Verify framing in both layouts, stable grip and blade length, a readable target at the turn, holds and misses, clean restart, cancelled and duplicate input, slower play, taps and swipes in the Windows and local browser labs. Record physical-device limitations separately.
+
+#### 3D comparison journal
+
+Implemented in [56111be](https://github.com/miguelxhubgitty/dont-touch-me/commit/56111be) on codex/rivalry, draft #122. This is one repeatable exchange for motion review. No save, match score or progression. The earlier duel stays available without the new flag.
+
+- Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD`. Add `-Landscape` for the wide window. Use `-ThreeD -Phone` for a standalone browser playtest on one trusted private network and stop the foreground server with Ctrl+C. Use `-ThreeD -Check` or `-ThreeD -Capture` for the isolated regression.
+- Tap the reader. When the sword comes forward, drag across the steel with a finger or the left mouse button. Let go, then tap the exposed rival. A missed strike, an expired opening or a successful counter each return him to his book. The three dots during the exchange offer slower timing, sound and resume.
+- In three/model.gd, horizontal slices of the original body texture form an elliptical mesh. The same radii support the body tap. In three/exchange.gd, the grip travels around the shoulder and the rigid blade turns about that grip. The fixed camera projects the swipe segment onto the screen. The earlier sword.gd crossing test compares the pointer with that moving segment. The first wrist roll showed the thin edge. Turning the flat towards the player kept the blade readable. Bringing the spine of the book forward as he closes it cleared the body.
+- The regression caught a repeated-input error. Clearing the last gesture's shared array could erase the current blade edge too. Assigning a new history array fixed it. The test checks taps, short and parallel drags, early, middle and late blocks, a held pointer, cancellation, a second pointer, focus, rotation, misses, counter and replay.
+- Windows Godot renders passed at 450 × 756 and 900 × 504. The live swipe span measured 79–114 and 128–185 pixels respectively. A live Windows mouse trial reached the draw and miss. Successful blocks and counters were verified with scripted events and in the rendered local Web game using Chromium mouse and simulated touch in both orientations. Simulated high-density phone viewports also passed. Two additional Web runs rotated, missed and returned to reading. The earlier projected lab and the project fast tier (15 suites, 12 scenarios) passed.
+- Physical phone networking, thumb comfort, mobile performance and subjective timing still need player verification. The temporary mesh, animation and cues remain experimental.
+
+### Build 1 — 3D sword match
+
+Approved for the experiment. The scene in `three/exchange.gd` returns to reading after one rightward swing. Retain it as a comparison. Use its rig, camera, body test, pointer handling and projected steel in the match. Use the eight directions from `sword.gd` and the score limit and late timing from `room.gd`. Keep the new session in memory.
+
+    Wake the reader with a free tap. Start both scores at zero.
+    Offer each cut on its own before it can appear in a pair or a triple.
+    Decide the next sequence, occasional footwork and predicted cheek before their cues.
+    Load the blade from the last pose and evaluate a fresh crossing at each swing.
+    Miss -> one rival point. Perfect -> break the sequence. Ordinary -> reload or open.
+    Hop only between swings. Settle the feet before a new wind-up.
+    Tap the exposed rival with a new press. A visible guard protects only its own area.
+    Record deliberate replies, forget spent predictions and offer easier singles after misses.
+    Stop at ten for either player, perform the outcome and put the book back.
+
+Acceptance includes matching motion and touch in both orientations, a readable final opening, no repeated score on held input, an exploitable cheek guard, physical continuity at a deflection, safe pause and rotation, slower timing, both endings and an immediate rematch. Keep the optional taunt trial separate. Further weapons and between-visit memory are outside this build.
+
+#### Current playtest and experiment journal
+
+[Build 1](https://github.com/miguelxhubgitty/dont-touch-me/commit/dee05c748e78160062fec23cc45fa5c23803010c) on [draft #122](https://github.com/miguelxhubgitty/dont-touch-me/pull/122) now runs with `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD`. Add `-Landscape` for a wide desktop window. Add `-Phone` for a foreground Web playtest on the same trusted private Wi-Fi. Open the printed address, rotate as desired and stop sharing with Ctrl+C. Use `-ThreeD -Single` for the previous one-swing comparison. The optional desktop `-ThreeD -Taunt` trial gives the player a chance to catch him showing off every third rival point.
+
+Tap the reader. Swipe across the steel with one finger or drag the left mouse button, then release. A raised grip and “Again!” mean another cut is coming. A late block at the tip glint cuts the string short. Tap exposed body when the sword falls away. If he guards a side, poke the other one. First to ten wins, then he returns to his book. The three dots pause play and offer slower timing and sound. Each new fight starts fresh.
+
+- [Swing poses](../rivalry/three/strokes.gd) keep the blade rigid through the eight arcs. An early rising diagonal left about 30 logical pixels to cross. Leading the change of pitch with the wrist opened up the blade. The smallest sampled active segment measured 56.8 logical pixels in portrait and 57.7 in landscape at the tested window sizes. [The scene](../rivalry/three/duel.gd) clears the previous stroke on reload so holding through two cuts cannot block twice.
+- [Match decisions](../rivalry/three/tactics.gd) select a familiar string before it begins. The first pair follows two successful single blocks. A repeat can include a step. Completing two pairs allows a triple. After three of four replies on the same side he can show a buckler on that side. It has a cooldown and he forgets the evidence when he commits. A perfect block always leaves a clean opening.
+- [Checks](../rivalry/three/check_duel.gd) passed with `-ThreeD -Check`, the separate taunt trial and Windows Godot captures at 450 × 756 and 900 × 504. They cover the tip and contact span across three stances, both pointer types, interruptions, scoring, both outcomes and rematches. The earlier single and projected checks passed. The fast tier passed 15 suites and 12 scenarios in a clean staging copy.
+- Local Chromium playbacks reached 3–0 through the first pair with mouse and simulated touch in both orientations. Phone networking, real fingers, mobile performance and the feel of a full uncoached match still need human review. No Alpha profile or gameplay integration.
+
+### Build 1 revision · Variety on every run
+
+The previous tactics script spent turns on familiar strings and repeated horizontal recoveries. The owner requested visible variety even on a shutout.
+
+    Shuffle one cut per family, then their opposites. Vary the rematch opener.
+    Use one guaranteed direction per exchange before any interruptible follow-up.
+    Choose additional familiar cuts, vary the step and plant before attacking.
+    After misses extend the wind-up without spending a turn on a repeated direction.
+
+Check both 10–0 extremes, rotation, early exits from strings and visible paths in both layouts. Retain score, gesture rules, guard and isolated sessions.
+
+Implemented in [1f031cf](https://github.com/miguelxhubgitty/dont-touch-me/commit/1f031cf). Use the same Build 1 commands above and look for **Eight cuts**. This supersedes the old string schedule. The first four exchanges introduce the horizontal, vertical and both diagonal axes. The next four open in the opposite directions in shuffled order. Only the first fight always starts rightward. After two blocks, familiar follow-ups can appear every one or two exchanges. A step can come before a single or between cuts, with short returns to centre and longer hops across the room. A fading trace follows the actual tip. The guard still learns within one match.
+
+Godot rendered checks passed at 450 × 756 and 900 × 504, including uninterrupted 10–0 and 0–10 runs logging eight distinct opening directions. Nine extra randomized two-layout runs passed, alternating the taunt option. The fast tier passed 15 suites and 12 scenarios. Real phone feel and uncoached timing remain open.
+
+### One-cut camera comparison
+
+Approved as an isolated experiment on the rightward cut. In the eight-cut game, Motion.swing drives the weapon around the actor. Its closest pass precedes the impact deadline. Test the camera separately from the path and from contact feedback.
+
+    Select A, B or C and clear the prior attempt, including any active stroke.
+    Start the same horizontal wind-up with the camera closer and near eye height.
+    A uses the match pose. B and C step in and bring the edge to the camera centre at impact.
+    Project the displayed blade and apply the existing crossing and fresh counter rules.
+    On a miss finish the sweep. C alone adds a foreground slash or a stronger parry accent.
+    Settle for a replay. Preserve sound and speed across switches.
+
+Keep the regular match, scores, saves and progression outside the comparison. Verify keyboard and pointer selection, replay, pause, rotation, gesture cancellation, actual edge alignment, a common timing window, identical B/C geometry, physical clearance and rendered portrait and landscape views. No other attack changes until the owner chooses.
+
+#### Comparison controls and evidence
+
+[Implemented in fdfcb62](https://github.com/miguelxhubgitty/dont-touch-me/commit/fdfcb62b52c754b3d1c94e31af8c1ad760c80f34) for [draft #122](https://github.com/miguelxhubgitty/dont-touch-me/pull/122). Run `pwsh -NoProfile -File rivalry/play.ps1 -Compare`. Add `-Landscape` for a wide desktop window or `-Phone` to use the temporary private Wi-Fi launcher. Normal `-ThreeD` still runs the eight-cut duel.
+
+Press A, B or C or tap its button. Each plays one rightward cut immediately. Space or a new tap on the waiting blob repeats it. The three dots offer slower play and sound. Let each cut land first, then cross the visible steel, release and tap him during recovery. Compare the sense of being attacked and how easily the player can find the blade.
+
+- A uses the original stroke at the new camera height and distance. B advances the actor and grip together, moving the closest pass to the end of the same 0.90-second window. C renders the same stroke and adds a warm sweep across the foreground on a miss or a ring around a deflection. See [incoming, follow_through and foreground](../rivalry/three/compare.gd).
+- [Rendered checks](../rivalry/three/check_compare.gd) passed on Windows at 450 × 756 and 900 × 504. The last sampled edge in portrait passed about 4 pixels from centre for B and C and 73 for A. The blade transforms matched between B and C across 55 samples. A first landscape pass obscured the hint, so all three share wider vertical framing in that layout.
+- Scripted Chromium mouse and simulated touch trials covered selection, misses, a deflection and counter. A high-density simulated phone also rotated mid-swing and completed the next attempt. The previous duel and single-exchange checks passed alongside 15 fast suites and 12 scenarios. Physical phone control, subjective timing and the choice of treatment remain open.
+
+### Build 1 · Impact on all eight cuts
+
+The owner selected C in the one-cut trial and requested it throughout the moving match before Build 2. At 52199f4, [compare.gd](../rivalry/three/compare.gd) steps toward the player on the rightward cut and paints the deflection or miss at contact. [duel.gd](../rivalry/three/duel.gd) still uses a high, distant camera and rotates each stroke around the current lane.
+
+    Keep C's low, fixed camera. Commit the existing lead, follow-ups, steps and guard.
+    Wind up in the current stance. Swing toward the viewer along the chosen axis.
+    Carry the body, grip and shadow forward together. Aim from either flank toward centre.
+    Test the displayed steel against the same finger or held mouse stroke.
+    On a catch, hold that pose, flare at contact and recoil to the original lane.
+    On a miss, slash through the contact along the cut, follow through and recover.
+    Finish or continue the string under the existing rules. Release before each new action.
+
+Verify C's original rightward strike, both vertical and all four diagonal passes plus the return horizontal. Check that every cut reaches the player at the deadline with visible, swipeable steel, room to respond, no floor penetration and no jump after a catch. Check the effects against the blade, first-to-ten outcomes, adaptive guard, hops, pairs and triples, held input, pause, rotation and both layouts. Retain -Compare and -Single as controls. No new weapons, scoring changes, cross-session memory or Alpha integration.
+
+#### Impact C playtest and journal
+
+[Implemented in 785bf45](https://github.com/miguelxhubgitty/dont-touch-me/commit/785bf451ef3265e95e10a69bc5bc371108843058) on [draft #122](https://github.com/miguelxhubgitty/dont-touch-me/pull/122). Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD` and look for **Eight cuts - Impact C**. Add `-Landscape` or use `-ThreeD -Phone` on a trusted private network. The earlier comparison is still available through `-Compare`.
+
+Tap the reader to provoke him. Drag across the blade and release. On “Again!” get ready to swipe a second or third time, even if he hops first. A late catch breaks the string. Tap the exposed side when he recovers. Each of the first eight exchanges opens with a different direction even when one player wins every point.
+
+- [Motion.swing and finish](../rivalry/three/strokes.gd) bring his hand forward along each chosen arc. The approach converges from any lane. Vertical strokes need less forward travel because the outstretched grip is already closer to the viewer. The rightward stroke still reaches the same place at the same time as C. The blade now follows through past the viewer after the block deadline. On a catch he pulls back before swinging the blade aside.
+- [Duel.pose and foreground](../rivalry/three/duel.gd) move the actor, shoulder and shadow together and place the parry ring at the swipe. A miss sweeps along the attack direction. The first vertical follow-through crossed the score in landscape, and the low draw put the guard below the floor. Adjusted the reach and height and attached the glint and trace to the centre of the clipped tip on the [mesh](../rivalry/three/model.gd).
+- [Match checks](../rivalry/three/check_duel.gd) passed headless and in the Windows renderer at 450 × 756 and 900 × 504. Across eight directions and three stances the tip was closest on the final sample in each 55-sample pass. The projected swipe segment came within 7.1 logical pixels of centre on each pass and stayed at least 73 logical pixels long. Pairs, triples, footwork, both shutouts, guard, replay, slower play, cancellation, held input and both pointer types passed. The optional taunt, comparison and original single exchange checks also passed.
+- The fast tier passed 15 suites and 12 scenarios. Scripted local Chromium mouse and simulated touch each reached 3–0 through the first moving pair in portrait and landscape. Physical phone timing and player comfort still need review. No changes to the match schedule, score, Alpha data or Build 2.
