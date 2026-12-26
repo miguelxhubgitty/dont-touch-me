@@ -1,13 +1,16 @@
-param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed,[switch]$Flat,[switch]$Web,[switch]$Phone)
+param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed,[switch]$Flat,[switch]$Web,[switch]$Phone,[switch]$ThreeD)
 $ErrorActionPreference = 'Stop'
 if (($Web -or $Phone) -and ($Check -or $Capture -or $Mixed -or $Flat)) {
     throw 'The touch browser lab is a fresh projected sword session.'
 }
-$stage = Join-Path $PSScriptRoot $(if ($Web -or $Phone) {'../test-output/rivalry-browser-source'} else {'../test-output/rivalry-b'})
+if ($ThreeD -and ($Flat -or $Mixed)) { throw 'The 3D exchange uses its own actor and sword.' }
+$lab = if ($ThreeD) {'rivalry-3d'} else {'rivalry'}
+$stage = Join-Path $PSScriptRoot "../test-output/$lab-$(if ($Web -or $Phone) {'browser-source'} else {'b'})"
 New-Item -ItemType Directory -Force $stage | Out-Null
 # Share the real animation sources and their preload dependencies, without
 # Alpha's project settings, save autoloads or private audio.
-foreach ($folder in 'scripts','assets/ui','assets/blob','scenes/blob') {
+$sources = if ($ThreeD) {'assets/blob'} else {'scripts','assets/ui','assets/blob','scenes/blob'}
+foreach ($folder in $sources) {
     $source = (Resolve-Path "$PSScriptRoot/../$folder").Path
     Get-ChildItem $source -Recurse -File -Include *.gd,*.tscn,*.png,*.svg | ForEach-Object {
         $dest = Join-Path "$stage/$folder" ([IO.Path]::GetRelativePath($source,$_.FullName))
@@ -20,15 +23,19 @@ foreach ($folder in 'scripts','assets/ui','assets/blob','scenes/blob') {
 New-Item -ItemType Directory -Force "$stage/audio" | Out-Null
 '{"events":{}}' | Set-Content "$stage/audio/blob_events.json"
 New-Item -ItemType Directory -Force "$stage/rivalry" | Out-Null
-foreach ($script in 'rival.gd','sword.gd') {
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $script) -Destination "$stage/rivalry"
+Copy-Item "$PSScriptRoot/sword.gd" "$stage/rivalry"
+if ($ThreeD) {
+    New-Item -ItemType Directory -Force "$stage/three" | Out-Null
+    Copy-Item "$PSScriptRoot/three/*.gd","$PSScriptRoot/three/*.tscn" "$stage/three"
+    Copy-Item "$PSScriptRoot/three/experiment.cfg" "$stage/project.godot"
+} else {
+    Copy-Item "$PSScriptRoot/rival.gd" "$stage/rivalry"
+    Copy-Item "$PSScriptRoot/room.gd","$PSScriptRoot/room.tscn" $stage
+    Copy-Item "$PSScriptRoot/experiment.cfg" "$stage/project.godot"
 }
 if ($Check -or $Capture) {
     Copy-Item -LiteralPath "$PSScriptRoot/../tests/audio_test_cleanup.gd" -Destination $stage
 }
-Copy-Item "$PSScriptRoot/room.gd" $stage
-Copy-Item "$PSScriptRoot/room.tscn" $stage
-Copy-Item "$PSScriptRoot/experiment.cfg" "$stage/project.godot"
 Copy-Item "$PSScriptRoot/../audio/candidate_sfx/character/*.wav" $stage
 Copy-Item "$PSScriptRoot/../audio/candidate_sfx/user/*.wav" $stage
 $engine = (Get-Command godot).Source
@@ -41,7 +48,7 @@ $size = if ($Landscape) {'900x504'} else {'450x756'}
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 if ($Web -or $Phone) {
     # Export only the standalone lab. Never run a web server in the project or staging directory.
-    $output = Join-Path $PSScriptRoot '../test-output/rivalry-web'
+    $output = Join-Path $PSScriptRoot "../test-output/$lab-web"
     New-Item -ItemType Directory -Force -Path $output | Out-Null
     $output = (Resolve-Path -LiteralPath $output).Path
     Copy-Item -LiteralPath "$PSScriptRoot/web.cfg" -Destination "$stage/export_presets.cfg"
