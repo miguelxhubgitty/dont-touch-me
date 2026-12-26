@@ -215,3 +215,13 @@ Approved as an isolated experiment on the rightward cut. In the eight-cut game, 
     Settle for a replay. Preserve sound and speed across switches.
 
 Keep the regular match, scores, saves and progression outside the comparison. Verify keyboard and pointer selection, replay, pause, rotation, gesture cancellation, actual edge alignment, a common timing window, identical B/C geometry, physical clearance and rendered portrait and landscape views. No other attack changes until the owner chooses.
+
+#### Comparison controls and evidence
+
+[Implemented in fdfcb62](https://github.com/miguelxhubgitty/dont-touch-me/commit/fdfcb62b52c754b3d1c94e31af8c1ad760c80f34) for [draft #122](https://github.com/miguelxhubgitty/dont-touch-me/pull/122). Run `pwsh -NoProfile -File rivalry/play.ps1 -Compare`. Add `-Landscape` for a wide desktop window or `-Phone` to use the temporary private Wi-Fi launcher. Normal `-ThreeD` still runs the eight-cut duel.
+
+Press A, B or C or tap its button. Each plays one rightward cut immediately. Space or a new tap on the waiting blob repeats it. The three dots offer slower play and sound. Let each cut land first, then cross the visible steel, release and tap him during recovery. Compare the sense of being attacked and how easily the player can find the blade.
+
+- A uses the original stroke at the new camera height and distance. B advances the actor and grip together, moving the closest pass to the end of the same 0.90-second window. C renders the same stroke and adds a warm sweep across the foreground on a miss or a ring around a deflection. See [incoming, follow_through and foreground](../rivalry/three/compare.gd).
+- [Rendered checks](../rivalry/three/check_compare.gd) passed on Windows at 450 × 756 and 900 × 504. The last sampled edge in portrait passed about 4 pixels from centre for B and C and 73 for A. The blade transforms matched between B and C across 55 samples. A first landscape pass obscured the hint, so all three share wider vertical framing in that layout.
+- Scripted Chromium mouse and simulated touch trials covered selection, misses, a deflection and counter. A high-density simulated phone also rotated mid-swing and completed the next attempt. The previous duel and single-exchange checks passed alongside 15 fast suites and 12 scenarios. Physical phone control, subjective timing and the choice of treatment remain open.
