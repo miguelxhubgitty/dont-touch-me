@@ -113,3 +113,16 @@ In sword.gd, _sweep moves the hand and turns the wrist along the selected path. 
 - A rendered browser swipe failed in both touch orientations. The finger and blade had passed between two samples and the old test measured distance using the later blade position. A 54 ms regression reproduced the miss. Checking the interpolated contact fixed it while retaining the original hold, timing, and guard rules.
 - Windows rendered checks passed in both orientations. The two actor paths covered all eight sweeps across the silhouette, clearance from the HUD, misses and both block outcomes. The flat comparison also passed. Local Chromium reached 1–0 in portrait and landscape with both mouse and simulated touch after the fix. Physical thumb reach and on-device timing are still open.
 - The fast tier passed 15 suites and 12 scenarios. Intermittent test-only WAV playback warnings stopped after the lab reused the existing test audio drain. Six consecutive verbose headless runs exited cleanly. Runtime audio is unchanged.
+
+### Stage B correction — follow the tip
+
+The horizontal pair should follow the owner's drawn low arc. In 574e97f, _sweep() starts with a near-upright blade and verify_sweeps() measures travel of the middle of its edge. The middle crosses him while the tip stays high overhead.
+
+    Begin the rightward cut one body width to his left near eye height.
+    Scoop out to the left, round the bend and skim across his front just above his feet.
+    Finish beyond his right side. Reflect the whole stroke for the leftward cut.
+    Lift and turn his hand through a shorter arc. Aim the projected tip at the curve.
+    Keep the swipe on the visible steel. Catch and hold where it was intercepted.
+    Carry a missed swing through the end of the arc before withdrawing it.
+
+Check the opening, outside bend and low finish of the actual tip, blade clearance and a readable span through the turn. Verify catches, misses and both layouts, including slow play and the flat comparison. Keep the other six cuts, reader, duel timing and scoring unchanged.
