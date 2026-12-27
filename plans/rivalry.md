@@ -1,6 +1,6 @@
 # Rivalry experiment
 
-**Current playtest** · [Build 5 · The Living Duel](#build-5-playtest-journal). Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD` for the combined sword, boxing and water balloon match. The earlier entries below describe prior checkpoints.
+**Current playtest** · [Build 5.5 · Read the return](#build-55-playtest-journal). Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD` for the combined sword, boxing and water balloon match. Add `-Fresh` for practice or `-Landscape` to start wide. Keep one persistent duel open at a time.
 
 ## Approved revision — original performance
 
@@ -457,3 +457,36 @@ Keep his points earned through real contact. Let him read the return poke, make 
     settle just once, ease off after misses and reclaim the eight leads
 
 Preserve all eight camera-relative sword paths, the full 0.90-second live interval, the first honest boxing lesson, at least one throw and close exchange even in a shutout, the separate drills, scores, skill prices and existing saves. No reading a live finger, invisible cover, automatic point for a prediction, or pressure spiral on a struggling player. Preserve delayed and reduced effects, focus, resize, pause, fresh gestures and deliberate changes of tactic. Check the defensive answer on the actual projected body. Measure guards, committed follow-ups and points for predictable, responsive, hesitant and expert play. Compare both orientations on screen and separate scripted evidence from manual evaluation. Keep Alpha, releases and M4 out of scope.
+
+### Build 5.5 playtest journal
+
+Implemented in [a217663](https://github.com/miguelxhubgitty/dont-touch-me/commit/a217663046c29362b55ae95deb310db2a18e5b8c). Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD -Fresh` for a disposable session. Add `-Landscape` to start wide. Omit `-Fresh` for the existing duel record and keep a single persistent instance open.
+
+**Try it.** Poke him to start. Tap a jab, swipe sideways through an uppercut or vertically through a hook. Cross the moving blade and release between strokes. Bat the water balloon through its ring, then tap the exposed blob. Try tapping the middle on each opening. When he guards, switch cheeks for a point or deliberately hit the shield. The shield itself is worth nothing. Watch for a counter with the glove on that side. A late gold parry still ends the combination before he can put on the gloves.
+
+**How he decides.** [Tactics](../rivalry/three/tactics.gd) looks at four completed attempts relative to the moving body. He can bet on three consistent cheek taps, a strict left-right pattern or repeated centre taps. He can be wrong. The centre read lasts only for the match. The existing save can still carry one prediction into a new visit. The visible disc covers the predicted side as he leans. Tapping his other cheek still works.
+
+[The duel](../rivalry/three/duel.gd) commits the follow-up before the sword lifts. After two landed pokes he can close in after the parry. A horizontal habit suggests a hook, a vertical habit suggests an uppercut and an unclear stroke suggests a jab. Repeated early blocks can draw a false start. A shield catch after a sword can buy him a one-two when the score leaves enough room for the remaining leads. He changes the order on a later catch. A struggling player gets longer, simpler openings after two lost exchanges or a three-point deficit. Blocking only the first part of a pair no longer clears that relief. Each live strike still gives 0.90 s on normal speed.
+
+**Refinement.** Direct mouse play showed the instruction could lead the target. Action prompts now appear with the live guides. A new failing rotation check caught a sword reappearing in a counter. [The gloves](../rivalry/three/boxing.gd) now pull back from the current pose with the same hand and the sword stays put away. [Regression checks](../rivalry/three/check_duel.gd) cover both parry timings, visible guard geometry at all three positions, delayed input, interruption, score and relief.
+
+**Measured comparisons.** Each row used the same 18 seeds per revision. The isolated Godot driver knew the simulation state and sent timed gestures. The numbers describe those strategies only.
+
+| Strategy and measurement | Build 5 · 1138544 | Build 5.5 · a217663 |
+| --- | ---: | ---: |
+| Always tap centre · pokes stopped by the shield | 12 | 36 |
+| Strictly alternate cheeks · pokes stopped | 0 | 36 |
+| Block on a fixed rhythm and fail to wait for a delayed wind-up · points the blob scored | 0 | 33 |
+| Read the guard and switch to the opening · pokes stopped | 0 | 0 |
+| Always parry perfectly · player shutouts | 18 | 18 |
+| Deliberately miss most attacks and all follow-ups · player hits | 31 | 59 |
+
+Even the fixed-rhythm player still won all 18 matches. A precise defender can still shut him out. How much pressure feels fun on a real phone remains an open question.
+
+**Windows verification.** Godot 4.7.2. The combined checks, taunt, barricade, original 3D, comparison and earlier flat checks passed. The committed schedule test covered 60 matches in 792 exchanges. A separate local stress run covered 18,000 schedules, 281,692 decisions and 6,022 distinct range sequences. Every match included all eight sword leads, gloves and a throw. The project fast tier passed 15 suites and 12 scenarios on an isolated copy.
+
+- Direct mouse play on an intermediate revision at 0.09× simulation speed accommodated desktop control latency. The shield caught a poke at 4–0. Blocking his jab and hook, alternating cheeks and then breaking that pattern earned the Wrong side sketch on the way to 10–0. This verifies control flow only.
+- At normal speed, scripted Chrome mouse and emulated touch read the rendered frames. Both directions of a mid-jab orientation switch preserved the score and lead glove. Both runs finished 10–0, reloaded their progress and used the duck. A previous portrait attempt finished 10–1.
+- Separate Godot recordings used scripted input at 60 fps. The same four centre taps led to a catch and a deliberately missed hook in landscape (10–1), or a successful change of cheek in portrait (10–0). The recordings stay local. A separate rendered upgrade from 1138544 in landscape to a217663 in portrait recovered ten hits, a win, sketches and the duck, then recorded one normal poke and one distracted poke.
+- The first accelerated upgrade harness expected the duck on turn one. The rematch opened with a sword, so the returning record correctly ended at twelve hits. An accelerated exit on the old revision also reported the reward WAV still active. The rendered upgrade was clean. Two headless repeats passed with the test helper watching the playbacks and enough time for the dummy mixer to retire them. Gameplay audio is unchanged.
+- Physical touch, human difficulty, non-Windows platforms and long-term replay appeal remain unverified. No new weapon, Alpha changes, merge or release.
