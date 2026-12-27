@@ -304,3 +304,18 @@ Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD` with optional `-Landscape`.
 The glove rig in boxing.gd projects its pad into the active camera. duel.gd routes inputs, scores and schedules. scraps.gd draws prototype sketches and handles purchases only between live actions or in pause. memory.gd accepts prior records, banks progress on losses and tracks unacknowledged point offers. Ten hits earn a point, the duck costs one, and both optional upgrades cost one each. Numbers above thirty remain banked. Optional challenges have no expiry.
 
 Windows native rendered checks in both layouts covered both shutouts, all eight leads, perfect and regular blocks, the two-punch reply, result, scrapbook, tenth point, restart and both upgrades. Local Web mouse and simulated touch in each layout scored from the uppercut, crossed into sword range and visited the pause scrapbook. Single, taunt, comparison and project fast checks passed (15 suites and 12 scenarios). The comparison now opts out of reward intermissions. No physical phone, newcomer study, production export or release. The sketches, visiting props and sound cues remain provisional.
+
+## Build 3.5 · approved combat and replay pass
+
+In Build 3 duel.gd accepts the same shallow sweep against all three punches and offers the duck after an opening already exists. A repeated fixed sweep and centre tap won 10–4. scraps.gd collapses additional earns into a count. Keep the sword paths and timing, eight distinct leads, existing save and prices, ready comparison and original isolated exchange.
+
+    tell rise / hook / jab with stance and directional marks
+    meet the live glove sideways / vertically / with a short tap
+    check sword contact across the projected edge in mixed play
+    after repeated early sweeps, commit a false start before a real swing
+    keep real timing readable and reward restraint with an exposed reply
+    offer duck during boxing preparation, follow-ups or a guarded reply
+    signal suspicion before use, let a rebound catch the second look
+    resolve once, show each new sketch and perform a returning gag
+
+Test cancellation, repeat inputs, first match and varied rematches, both orientations, reduced effects, saved achievements, interrupted combinations and avoiding double awards. Compare aimed play and the original fixed input against rendered frames. Keep later combat families outside this experiment.
