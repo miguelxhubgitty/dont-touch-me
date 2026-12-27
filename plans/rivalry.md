@@ -283,3 +283,16 @@ Tap him once to start. Cross the moving blade, release and either block the next
 - [Duel.cast](../rivalry/three/duel.gd) spends one earned point with explicit input or throws the owned toy. Pause also offers the unlock and shows the record. Each ten real hits earn one point across fights. The [wind-up duck](../rivalry/three/pastime.gd) draws his eyes and drops the shield during an ordinary opening. Tap him separately. It takes 8.1 seconds to recharge. Existing Longer lure and Rebound purchases still work. Further skill choices and weapons remain outside this build.
 - The [match regression](../rivalry/three/check_duel.gd) caught a saved-number validation error during reload and a slow-play test inheriting the previous fight's hesitation. The reader accepts JSON numeric types and tests both isolated first attempts and deliberate rematches. Checks passed for both pointer types, both shutouts, steps, pairs, triples, perfect interruption, slower play, predictions, toy use, recovery, stale saves and replay. Windows Godot captures at 450 × 756 and 900 × 504 preserved the previous measured edge span and centre approach. The taunt, single-swing and A/B/C checks passed. Fast passed 15 suites and 12 scenarios.
 - Local rendered Chromium trials with scripted mouse and simulated touch covered both orientations. A restart after four left replies produced a left guard, beaten by tapping right. A fixed-interval swipe fell for the delayed wind-up. Reading the cue instead allowed the run to continue. An ordinary mouse run earned a point across two visits, used the toy against the guard, scored and showed the purchase and eleven hits after another reload. Windows desktop launch and earlier record import were checked separately. The original record files retained their hashes. Human timing, real touch hardware and phone networking remain open.
+
+## Build 3 · approved experiment
+
+The 3D duel currently presents only steel contacts. Its record prices one toy and reads two legacy modifiers. Retain those outcomes, user directory and the entire camera-relative sword deck. Add a rising glove then lateral and straight punches, an optional double and a visible return to sword distance. Show lifetime progress apart from match score and let both losers and winners revisit illustrated feats and spend points.
+
+    choose two early close exchanges independently of the sword deck
+    project the active mitt, accept a fresh crossing during its attack
+    deflect into another punch or a body opening, then withdraw
+    settle once, persist points and earned illustrations with the result
+    between exchanges offer eligible upgrades, or resume unchanged
+    show a result, a replayable sketch and a rematch cue
+
+Verify both orientations, held inputs, interruptions, variety even in a shutout, legacy records, unspent points, interrupted reveals, pause and alternate scenes. Newcomer enjoyment and phone ergonomics require human review.
