@@ -496,7 +496,10 @@ func combined(win: bool):
 					if game.gloves.punch==game.gloves.RISE: await snapshot("bop")
 					advance(0.252)
 					if game.mode=="brace": advance(game.wind)
-			else: parry(id,true)
+			else:
+				if turn==2: assert(game.plan.has("finish"))
+				parry(id,true)
+				if turn==2: assert(not game.boxing and game.record.data.feats & 8)
 			assert(game.mode=="reply")
 			if turn==2:
 				advance(0.207)
@@ -718,7 +721,7 @@ func distance_choices():
 	var events := 0
 	var strings := {}
 	for visit in 6:
-		for style in 9:
+		for style in 10:
 			var rival := Tactics.new()
 			var pattern := ""
 			var seen := {}
@@ -737,6 +740,7 @@ func distance_choices():
 				var outcome := "miss" if style==0 or (style>1 and steps%style==0) else "hit"
 				if style==7 and steps%3==0: outcome = "escape"
 				if style==8 and choice==Tactics.FAR: outcome = "away"
+				if style==9 and choice==Tactics.SWORD and steps%3==0: outcome = "guarded"
 				rival.remember(outcome,0,outcome=="hit" and choice==Tactics.FAR)
 				rival.resolve(outcome)
 			assert(seen.size()==8 and rival.throws>=1 and rival.gloves>=1)
@@ -745,7 +749,7 @@ func distance_choices():
 			strings[pattern] = true
 			events += steps
 	assert(strings.size()>=9)
-	print("Checked 54 complete range schedules, ",events," exchanges and ",strings.size()," distinct patterns")
+	print("Checked 60 complete range schedules, ",events," exchanges and ",strings.size()," distinct patterns")
 
 func learned_swipe():
 	game.mixed = true
@@ -838,8 +842,10 @@ func read_fakes():
 		var id := 3 if i%2==1 else -1
 		tap(game.screen/2,id)
 		game.exchanges = maxi(0,2*i-1)
+		if i==0: game.tactics.observe(0)
 		advance(1.36)
 		assert(game.feinting() and game.trick==i+1)
+		assert(absi(game.plan.bait_guard)==1)
 		assert(is_equal_approx(game.wind,F.RESET+F.RELOAD))
 		advance(0.765)
 		await snapshot("bait-"+str(i))
@@ -902,6 +908,166 @@ func read_fakes():
 	game.pose()
 	print("Checked five decoys, wink, held gesture, fresh counter, guard, perfect, reload and rotation")
 
+func pressure_reads():
+	# Count only prior attempts. A switch of side beats a settled bet.
+	for pattern in [[-1,1,-1,1],[1,-1,1,-1],[0,0,0,0]]:
+		var read := Tactics.new()
+		read.real_turn = 5
+		read.recent_hits = 2
+		for side in pattern: read.observe(side)
+		var choice := read.decide(0)
+		if pattern[0]==0:
+			assert(absi(choice.guard)==1 and read.hunch()==0)
+		else: assert(choice.guard==pattern[0])
+		read.reveal_guard(choice.guard)
+		assert(read.hunch()==0)
+		assert(read.decide(0).answer==0)
+	var uncertain := Tactics.new()
+	uncertain.real_turn = 5
+	for side in [-1,1,1,-1]: uncertain.observe(side)
+	assert(uncertain.hunch()==0)
+	# A block on the first blow of a pair cannot erase a losing streak.
+	var relief := Tactics.new()
+	relief.real_turn = 4
+	relief.resolve("miss")
+	relief.blocked(false)
+	relief.resolve("miss")
+	assert(relief.relief() and relief.decide(0).easy)
+	relief.resolve("hit")
+	assert(not relief.relief())
+
+func glove_response(id: int,when := 0.54):
+	advance(when)
+	var target: Vector2 = game.gloves.center
+	if game.gloves.punch==game.gloves.JAB: tap(target,id)
+	else:
+		var axis := Vector2.DOWN if game.gloves.punch==game.gloves.HOOK else Vector2.RIGHT
+		var span: Vector2 = axis*72*game.unit
+		send(id,"down",target-span)
+		send(id,"drag",target+span)
+		send(id,"up",target+span)
+	assert(game.mode=="block")
+	advance(game.gloves.RECOVER+0.009)
+
+func check_cover():
+	var lane: float = game.x
+	var side: int = game.guard
+	for x in [-0.54,0.0,0.54]:
+		game.x = x
+		for sign_x in [-1,1]:
+			game.guard = sign_x
+			game.pose()
+			assert(game.behind_guard(body(0)) and game.behind_guard(body(sign_x)))
+			assert(game.on_body(body(-sign_x)) and not game.behind_guard(body(-sign_x)))
+	game.x = lane
+	game.guard = side
+	game.pose()
+
+func pressure_test():
+	game.mixed = true
+	game.record = Memory.new()
+	game.slow = false
+	game.paused = false
+	game.x = 0
+	game.change("reading")
+	game.pose()
+	# Deflect two attacks cleanly. An opening sword plus a new follow-up
+	# is a single exchange. A held stroke cannot meet the second object.
+	begin(3)
+	assert(game.boxing and game.gloves.punch==game.gloves.RISE)
+	glove_response(3)
+	tap(body(0),3)
+	advance(0.81)
+	land()
+	advance(game.wind)
+	parry(3)
+	tap(body(0),3)
+	advance(0.81)
+	assert(game.exchanges==3 and game.tactics.you==2 and game.plan.has("finish"))
+	var punch: int = game.plan.finish
+	# Check the three responses, then leave a different read in memory.
+	# Changing it now must not change the punch already in this combination.
+	for pair in [[0,game.gloves.JAB],[Tactics.CHOP,game.gloves.RISE],[Tactics.SWEEP,game.gloves.HOOK]]:
+		game.tactics.last_stroke = pair[0]
+		assert(game.switch_punch()==pair[1])
+	if punch==game.gloves.HOOK: game.tactics.last_stroke = Tactics.CHOP
+	advance(game.wind)
+	parry(3,false,true)
+	assert(game.mode=="brace" and game.boxing and game.gloves.punch==punch)
+	assert(game.exchanges==3 and game.cut==0 and game.tactics.you==2)
+	advance(0.45)
+	await snapshot("press-close")
+	advance(game.wind)
+	send(3,"up",game.gloves.center)
+	assert(game.mode=="cut")
+	glove_response(3)
+	assert(game.mode=="reply" and game.tactics.you==2)
+	tap(body(0),3)
+	advance(0.81)
+	assert(game.ranged and game.exchanges==4)
+	advance(game.wind)
+	advance(1.08)
+	var at: Vector2 = game.shot.centre
+	send(3,"down",at-Vector2.RIGHT*99*game.unit)
+	send(3,"drag",at+Vector2.RIGHT*99*game.unit)
+	send(3,"up",at)
+	advance(1.269)
+	tap(body(0),3)
+	assert(game.mode=="hit" and game.tactics.you==4)
+	advance(0.81)
+	var prediction: int = game.plan.guard
+	assert(absi(prediction)==1)
+	while game.mode!="reply":
+		land()
+		advance(game.wind)
+		parry(3)
+	assert(game.disc.visible and game.behind_guard(body(0)) and game.guard==prediction)
+	check_cover()
+	await snapshot("read-middle")
+	var press: Vector2 = body(0)
+	send(3,"down",press)
+	assert(game.mode=="guarded" and game.record.data.touches==4)
+	advance(0.81)
+	assert(game.exchanges==6 and game.boxing and game.plan.counter)
+	var sequence: Array = game.plan.cuts.duplicate()
+	assert(sequence[0]==game.gloves.JAB and sequence.size()==2)
+	game.tactics.catches += 1
+	assert(game.choose_gloves().cuts==[sequence[1],sequence[0]])
+	game.tactics.catches -= 1
+	assert(game.gloves.hand==prediction)
+	assert(game.tactics.blob==0 and game.tactics.you==4)
+	advance(0.54)
+	await snapshot("counter")
+	advance(game.wind)
+	send(3,"up",game.gloves.center)
+	assert(game.mode=="cut")
+	advance(0.45)
+	var fist: int = 1 if prediction>0 else 0
+	var pad: Vector3 = game.gloves.gloves[fist].position
+	var depth: float = game.current.depth
+	game.layout()
+	assert(game.mode=="brace" and game.plan.cuts==sequence and game.exchanges==6)
+	assert(game.gloves.hand==prediction)
+	assert(not game.rig.fist.visible, "Re-cueing a counter must not draw the stowed sword.")
+	assert(game.gloves.gloves[fist].visible and game.gloves.gloves[fist].position.is_equal_approx(pad))
+	assert(is_equal_approx(game.current.depth,depth))
+	await snapshot("counter-recue")
+	advance(game.wind)
+	glove_response(3)
+	assert(game.mode=="brace" and game.cut==1 and game.gloves.hand==-prediction)
+	advance(game.wind)
+	advance(game.IMPACT-0.009)
+	assert(game.mode=="cut" and game.tactics.blob==0)
+	advance(0.018)
+	assert(game.mode=="miss" and game.tactics.blob==1 and game.record.data.touches==4)
+	game.boxing = false
+	game.mixed = false
+	game.record = Memory.new()
+	game.x = 0
+	game.change("reading")
+	game.pose()
+	print("Checked repeated centre, committed glove change, counter rush and score")
+
 func check_sound():
 	var fx = game.effects
 	assert(game.muted)
@@ -946,6 +1112,7 @@ func run(room):
 	assert(not get_node_or_null("/root/SaveStore"))
 	assert(game.record.prefix.is_empty())
 	predictions()
+	pressure_reads()
 	distance_choices()
 	var sizes := [get_window().size] if picture else [Vector2i(450,756),Vector2i(900,504)]
 	for size in sizes:
@@ -976,6 +1143,7 @@ func run(room):
 		await replay_choices()
 		learned_swipe()
 		await read_fakes()
+		await pressure_test()
 		game.taunt_trial = trial
 	print("Checked learning, tea, rematch guard, backing up, earned toy, cooldown, upgrades, settings and timing")
 	print("Checked match directions, pairs, triples, step, guard, perfect break, touch, mouse, pause, both outcomes and replay")

@@ -145,7 +145,8 @@ func pose(d,p):
 	var out: bool = d.mode in ["miss","hit","escape","guarded"]
 	var pull := smoothstep(0,0.54,f) if out else 0.0
 	var load_t := smoothstep(0,d.wind,f) if brace else 1.0
-	var rush := smoothstep(0,0.54,f) if brace and d.cut==0 else 1.0
+	var entering: bool = brace and d.cut==0 and not d.plan.get("recue",false)
+	var rush := smoothstep(0,0.54,f) if entering else 1.0
 	var fake: bool = brace and d.trick!=Feint.NONE
 	var bait := Feint.bait(f) if fake else 0.0
 	if fake: load_t = smoothstep(Feint.RESET,d.wind,f)
@@ -156,7 +157,7 @@ func pose(d,p):
 	d.x = from_lane*(1-rush)
 	var return_depth := 0.216 if d.perfect else 0.90
 	p.depth = lerpf(1.08,return_depth,recoil)*reach
-	if brace and d.cut>0: p.depth = lerpf(0.90,1.08,load_t)
+	if brace and not entering: p.depth = lerpf(d.start.depth,1.08,load_t)
 	if d.mode=="cut": p.depth += 0.27*smoothstep(0,0.81,u)
 	if d.mode=="block":
 		p.depth = lerpf(stored_depth,return_depth,recoil)
@@ -190,6 +191,11 @@ func pose(d,p):
 		p.rise += (0.225 if punch==RISE else 0.063)*sin(PI*u)
 		p.squash -= 0.09*sin(PI*u)
 		p.gaze = -hand*0.081*u
+	if brace and d.plan.get("recue",false):
+		var recover := smoothstep(0,0.54,load_t)
+		p.rise = lerpf(d.start.rise,p.rise,recover)
+		p.squash = lerpf(d.start.squash,p.squash,recover)
+		p.lean = lerpf(d.start.lean,p.lean,recover)
 	if out:
 		p.lean += stored_lean*(1-pull) if d.mode!="hit" else 0.0
 		p.rise += stored_rise*(1-pull)
@@ -212,7 +218,7 @@ func pose(d,p):
 		var pos := launch[i]
 		if brace:
 			var guard := Vector3(0.342*side,0.99,2.16)
-			var entry := Vector3(from_lane+side*0.495,0.675,0.405) if d.cut==0 else saved[i]
+			var entry := Vector3(from_lane+side*0.495,0.675,0.405) if entering else saved[i]
 			if fake:
 				guard = Vector3(0.675*side,0.81,2.07)
 				pos = entry.lerp(guard,rush).lerp(decoy(d.trick,side,guard),bait).lerp(pos,load_t)
@@ -237,7 +243,7 @@ func pose(d,p):
 		g.rotation.x = -0.72*(1-recoil)*u if active else 0.0
 		if active and out: g.rotation.x = stored_pitch*(1-pull)
 		if fake and d.trick==Feint.JAB and not active: g.rotation.x = -0.504*bait
-		var size := smoothstep(0,0.27,f) if brace and d.cut==0 else 1.0
+		var size := smoothstep(0,0.27,f) if entering else 1.0
 		if out: size = 1.0-smoothstep(0.18,0.54,f)
 		if d.mode=="toy": size = lerpf(stored_scale,1.0,smoothstep(0,0.36,f))
 		var arm := arms[i]

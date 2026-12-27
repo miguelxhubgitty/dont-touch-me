@@ -25,6 +25,11 @@ var last_throw := -9
 var last_return := false
 var last_close_hit := false
 var recent_hits := 0
+var last_stroke := 0
+var counter := false
+var catches := 0
+var covered_side := 1
+var next_change := 0
 var last_outcome := ""
 var real_turn := 0
 var next_trick := 0
@@ -66,11 +71,21 @@ func hunch() -> int:
 	if replies.size()==4:
 		for side in [-1,1]:
 			if replies.count(side)>=3: return side
+		# Alternation is a prediction, too. Do not promote an ambiguous
+		# centre tap to a preference for one cheek on the next visit.
+		if real_turn>0 and 0 not in replies and replies[0]==replies[2] and replies[1]==replies[3]:
+			return replies[0]
 	if gestures.size()==4:
 		for axis in [SWEEP,CHOP]:
 			if gestures.count(axis)>=3: return axis
 	if early.size()==4 and early.count(true)>=3: return HESITATE
 	return 0
+
+func pressing() -> bool:
+	return real_turn>0 and recent_hits>=2 and you>=blob
+
+func relief() -> bool:
+	return misses>=2 or (real_turn>0 and blob-you>=3)
 
 func spend(answer: int):
 	last_answer = turns
@@ -87,6 +102,7 @@ func spend(answer: int):
 # a neutral result gives him room to make a second choice of range.
 func distance(exchange: int, visit: int) -> int:
 	real_turn = exchange
+	counter = false
 	var chosen := _choose(exchange,visit)
 	if chosen==CLOSE:
 		gloves += 1
@@ -102,6 +118,12 @@ func _choose(exchange: int, visit: int) -> int:
 	var first := 2 if visit%3==1 else 1
 	if gloves==0 and exchange>=first: return CLOSE
 	if exchange<4 or previous_range!=SWORD: return SWORD
+	var free := GOAL-maxi(you,blob)-maxi(0,8-turns)-int(throws==0)
+	# A catch left the score unchanged, so he has room for a reply.
+	# Reserve a sword between the rush and a still-mandatory first throw.
+	if last_outcome=="guarded" and free>0 and (throws>0 or turns<8) and you>=blob:
+		counter = true
+		return CLOSE
 	# After being poked twice he wants cover. When he's winning he
 	# prefers to keep pressing for another couple of attacks.
 	if throws==0:
@@ -109,11 +131,10 @@ func _choose(exchange: int, visit: int) -> int:
 		if recent_hits>=2: due = 4+visit%2
 		elif misses>=2: due = 7
 		if exchange>=due: return FAR
-	var free := GOAL-maxi(you,blob)-maxi(0,8-turns)-int(throws==0)
 	if free<=0: return SWORD
 	var close_ok := exchange-last_close>=3
 	var far_ok := throws>0 and exchange-last_throw>=6 and not last_return
-	if misses>=2: return SWORD
+	if relief(): return SWORD
 	if far_ok and (last_close_hit or recent_hits>=2): return FAR
 	if close_ok and (guess in [SWEEP,CHOP] or last_return or last_outcome=="escape"): return CLOSE
 	if close_ok and (exchange-last_close>=5 or exchange==5): return CLOSE
@@ -122,6 +143,8 @@ func _choose(exchange: int, visit: int) -> int:
 
 func remember(outcome: String, gesture: int, wet: bool):
 	last_outcome = outcome
+	if outcome=="guarded": catches += 1
+	last_stroke = gesture
 	recent_hits = mini(3,recent_hits+1) if outcome=="hit" else 0
 	if previous_range==FAR: last_return = wet
 	if previous_range==CLOSE:
@@ -142,15 +165,20 @@ func decide(x: float) -> Dictionary:
 		lead = options.pick_random()
 	turns += 1
 	var cuts := [lead]
-	var easier := misses>=2
-	var answer := hunch() if turns-last_answer>2 and (real_turn==0 or real_turn>=next_trick) and not easier else 0
+	var easier := relief()
+	var ready := turns-last_answer>2 if real_turn==0 else real_turn>=next_trick
+	var answer := hunch() if ready and not easier else 0
+	# The centre is a short-term read. Pick the shield side from his
+	# committed stance and leave the opposite cheek clear.
+	if not easier and pressing() and ready and replies.size()==4 and replies.count(0)>=3 and answer!=SINGLE:
+		answer = 1 if lead%2==0 else -1
 	# The repeated swipe is countered with the next pair of gloves.
 	if answer in [SWEEP,CHOP]: answer = 0
 	# Preserve the eight leads, even if an unfamiliar wind-up must go first.
 	if answer==HESITATE and (known & (1<<lead))==0: answer = 0
 	if answer==SINGLE and lead==last_pair: answer = 0
 	if easier:
-		misses = 0
+		if real_turn==0: misses = 0
 	elif answer in [HESITATE,SINGLE]:
 		spend(answer)
 	elif turns>=next_combo and blocks>=2:
@@ -180,6 +208,7 @@ func decide(x: float) -> Dictionary:
 	return {"cuts":cuts, "hop":hop, "goal":goal, "guard":prediction, "easy":easier, "answer":answer}
 
 func reveal_guard(side: int):
+	covered_side = side
 	spend(side)
 
 func observe(side: int):
@@ -195,10 +224,12 @@ func intercept(time: float, pair_lead: int, perfect: bool):
 
 func blocked(pair_finished: bool):
 	blocks += 1
-	misses = 0
+	# In mixed play, losing the second blow still loses the exchange.
+	if real_turn==0: misses = 0
 	if pair_finished: finished_pairs += 1
 
 func resolve(outcome: String):
+	if real_turn>0 and outcome!="miss": misses = 0
 	if outcome=="miss":
 		blob += 1
 		misses += 1

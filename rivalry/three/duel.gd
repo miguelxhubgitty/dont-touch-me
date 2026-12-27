@@ -80,7 +80,7 @@ func _ready():
 		var title := "Balloon practice" if practice_return else "The Living Duel"
 		if practice_feints: title = "Feint practice"
 		elif mixed and record.prefix.is_empty(): title += " · Practice"
-		get_window().title = "DTM · Build 5 · "+title
+		get_window().title = "DTM · Build 5.5 · "+title
 	effects.build(self)
 	shot.build(self)
 	gloves.build(self,rig)
@@ -148,6 +148,11 @@ func restart_cut():
 		return
 	if mode=="cut":
 		plan.erase("fake")
+		# The weapon change is over. Replaying it would flash a sword
+		# during a punch or pull the gloves back into the floor.
+		stowing_sword = false
+		drawing_sword = false
+		if boxing: plan.recue = true
 		brace()
 		pose()
 	elif feinting():
@@ -179,7 +184,7 @@ func prepare():
 	more = false
 	perfect = false
 	if ranged:
-		plan = {"easy":not practice_return and tactics.misses>=2,"cuts":[],"hop":-1,"guard":0,"answer":0}
+		plan = {"easy":not practice_return and tactics.relief(),"cuts":[],"hop":-1,"guard":0,"answer":0}
 		feedback = ""
 		shot.begin(self,1 if visit%2==0 else -1)
 		return
@@ -194,21 +199,50 @@ func prepare():
 			plan.answer = 0
 			plan.guard = 0
 			plan.fake = Feint.BLADE
-		elif mixed and early_swings>=2 and plan.answer==0 and not plan.easy and tactics.turns-tactics.last_answer>2 and exchanges>=tactics.next_trick:
-			plan.fake = Feint.BLADE
-			early_swings = 0
-			tactics.last_answer = tactics.turns
-			tactics.next_trick = exchanges+3
+		elif mixed:
+			read_defence()
 	if plan.has("fake"):
-		plan.bait_guard = tactics.replies.back() if not tactics.replies.is_empty() else 1
+		# A remembered centre tap must still produce a visible shield.
+		plan.bait_guard = -1 if not tactics.replies.is_empty() and tactics.replies.back()<0 else 1
 	if plan.answer in [Tactics.HESITATE,Tactics.SINGLE,Tactics.SWEEP,Tactics.CHOP]: checkpoint()
 	if plan.hop==0:
 		begin_step()
 	else: brace()
 
+# Commit before the sword lifts. A range change always finishes a pair,
+# and a perfect first parry can break it just like a second cut.
+func read_defence():
+	if plan.easy: return
+	if plan.answer==Tactics.SINGLE and tactics.pressing():
+		plan.fake = Feint.BLADE
+		return
+	if plan.answer!=0 or exchanges<tactics.next_trick: return
+	# Once he's tried a guard, test a predictable block rhythm instead
+	# of guarding the same spot for the rest of the match.
+	var rhythm := tactics.pressing() and tactics.last_answer>=0 and tactics.early.count(true)>=3
+	if rhythm or (early_swings>=2 and tactics.turns-tactics.last_answer>2):
+		plan.fake = Feint.BLADE
+		plan.cuts.resize(1)
+		plan.hop = -1
+		early_swings = 0
+		tactics.spend(Tactics.HESITATE)
+		if rhythm: tactics.next_trick = exchanges+2
+	elif tactics.pressing() and plan.cuts.size()<=2 and exchanges>=tactics.next_change and exchanges-tactics.last_close>=2:
+		plan.finish = switch_punch()
+		plan.cuts.resize(1)
+		plan.hop = -1
+		tactics.next_change = exchanges+5
+		tactics.next_trick = exchanges+2
+
+func switch_punch() -> int:
+	match tactics.last_stroke:
+		Tactics.SWEEP: return gloves.HOOK
+		Tactics.CHOP: return gloves.RISE
+	return gloves.JAB
+
 func choose_gloves() -> Dictionary:
 	var first := tactics.gloves==1
-	var easy := tactics.misses>=2
+	var easy := tactics.relief()
 	var lead := gloves.HOOK if visit%3==2 else gloves.RISE
 	var punches: Array = [lead] if first else [gloves.JAB,gloves.HOOK]
 	if not first and (visit+tactics.gloves)%2==1: punches = [gloves.JAB,gloves.RISE]
@@ -217,6 +251,13 @@ func choose_gloves() -> Dictionary:
 	elif tactics.gloves>2 and tactics.blocks>=2:
 		punches = [[gloves.HOOK,gloves.RISE],[gloves.JAB,gloves.JAB],[gloves.RISE]].pick_random()
 	var chosen := {"cuts":punches,"hop":-1,"guard":0,"easy":easy,"answer":0}
+	if tactics.counter and not easy and not practice_feints:
+		# Use the other axis, then swap the rhythm on the next catch.
+		var cross := gloves.RISE if tactics.last_stroke==Tactics.CHOP else gloves.HOOK
+		chosen.cuts = [gloves.JAB,cross] if tactics.catches%2 else [cross,gloves.JAB]
+		chosen.counter = true
+		chosen.hand = tactics.covered_side
+		return chosen
 	var guess := tactics.hunch()
 	var ready := not easy and exchanges>=tactics.next_trick
 	# Commit the response before the first glove lifts. A player can
@@ -249,6 +290,7 @@ func brace():
 	# Keep a held pointer captured until release, but consume its old stroke.
 	trace.clear()
 	trail.clear()
+	gesture = 0
 	jab_ready = false
 	rushed = false
 	trick = plan.get("fake",Feint.NONE) if cut==0 else Feint.NONE
@@ -260,8 +302,9 @@ func brace():
 	more = false
 	if boxing:
 		var beat := floori(exchanges/2.0) if practice_feints else exchanges
-		gloves.windup(plan.cuts[cut],(1 if (beat+visit)%2 else -1)*(1 if cut==0 else -1),x)
-		if cut==0: wind += 0.36
+		var hand: int = plan.get("hand",1 if (beat+visit)%2 else -1)
+		gloves.windup(plan.cuts[cut],hand if cut==0 else -hand,x)
+		if cut==0 and not plan.get("rush",false) and not plan.get("counter",false): wind += 0.36
 	if trick!=Feint.NONE: wind = Feint.RESET+Feint.RELOAD
 	change("brace")
 	if not paused: cue("equip",0.9+0.09*cut)
@@ -334,18 +377,19 @@ func deflect():
 			advise("Swipe across the blade")
 			return
 	perfect = caught>=PERFECT
-	more = not perfect and cut+1<plan.cuts.size()
+	var switch_range := plan.has("finish")
+	more = not perfect and (switch_range or cut+1<plan.cuts.size())
 	tactics.blocked(not boxing and cut==1 and plan.cuts.size()==2)
 	guard = plan.guard if not more and not perfect else 0
 	if took_bait and not more and not perfect:
 		guard = plan.bait_guard
 	if guard: tactics.reveal_guard(guard)
-	var pair_lead: int = plan.cuts[0] if cut==0 and plan.cuts.size()==2 else -1
+	var pair_lead: int = plan.cuts[0] if cut==0 and (switch_range or plan.cuts.size()==2) else -1
 	if boxing: gloves.hold(current)
 	else: tactics.intercept(caught,pair_lead,perfect)
 	if mixed:
 		scraps.earn(self,0)
-		if not boxing and perfect and cut==0 and plan.cuts.size()>1: scraps.earn(self,3)
+		if not boxing and perfect and cut==0 and (switch_range or plan.cuts.size()>1): scraps.earn(self,3)
 	record.data.blocks += 1
 	checkpoint()
 	start = current
@@ -363,7 +407,7 @@ func resolve(outcome: String):
 		var hit := Geometry2D.get_closest_point_to_segment(screen/2,steel.edge[0],steel.edge[1])
 		contact = (hit-screen/2)/unit
 	start = current
-	if not ranged and not boxing and outcome=="miss" and cut==0 and plan.cuts.size()==2: tactics.broken = 0
+	if not ranged and not boxing and outcome=="miss" and cut==0 and (plan.has("finish") or plan.cuts.size()==2): tactics.broken = 0
 	if mode=="toy":
 		toy_end = clock
 		exit_x = toy_x()
@@ -481,7 +525,9 @@ func press(p: Vector2):
 		if not covered and not on_body(p): return
 		var centre := camera.unproject_position(rig.actor.to_global(Vector3(0,0.90,0.72)))
 		last_poke = (p-screen/2)/unit
-		tactics.observe(1 if p.x>=centre.x else -1)
+		var band := camera.unproject_position(rig.actor.to_global(Vector3(0.225,0.90,0.72)))
+		var middle := mixed and absf(p.x-centre.x)<absf(band.x-centre.x)
+		tactics.observe(0 if middle else (1 if p.x>=centre.x else -1))
 		resolve("guarded" if covered else "hit")
 		return
 	if mode=="brace":
@@ -534,7 +580,10 @@ func step(delta: float):
 				if mixed:
 					early_swings = mini(3,early_swings+1) if rushed else maxi(0,early_swings-1)
 					trace.clear()
-				if not boxing: tactics.known |= 1<<int(plan.cuts[cut])
+				if not boxing:
+					tactics.known |= 1<<int(plan.cuts[cut])
+					# A parry or a glove change can replace the planned last cut.
+					if mixed: tactics.previous_tail = plan.cuts[cut]
 				change("cut")
 				cue("jab" if boxing else "slice",1.08+0.045*cut)
 		"cut":
@@ -546,10 +595,12 @@ func step(delta: float):
 		"block":
 			if phase>=(gloves.RECOVER if boxing else RECOVER):
 				if more:
-					cut += 1
-					if plan.hop==cut:
-						begin_step()
-					else: brace()
+					if plan.has("finish"):
+						close_in()
+					else:
+						cut += 1
+						if plan.hop==cut: begin_step()
+						else: brace()
 				else: change("reply")
 		"hop":
 			if phase>=STEP:
@@ -602,6 +653,16 @@ func step(delta: float):
 					if record.data.news: scraps.offer(self,false)
 					else: scraps.show(self,"result")
 	if mode!=before: pose()
+
+func close_in():
+	# Keep this exchange's score, pointer and cooldown. Wind up from
+	# the real recoil and use the same close-range lead as an ordinary punch.
+	plan = {"cuts":[plan.finish],"hop":-1,"guard":0,"easy":false,"answer":0,"rush":true}
+	boxing = true
+	drawing_sword = false
+	stowing_sword = true
+	tactics.last_close = exchanges
+	brace()
 
 func training_visit() -> bool:
 	return mixed and record.data.blocks>0 and (record.data.streak>=3 or (record.data.victories+record.data.losses)%3==2)
@@ -838,7 +899,11 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 	disc.visible = guard!=0 and shield>0
 	if disc.visible:
 		var radius := RIM*shield
-		var pos := origin+Vector3(guard*(0.477+0.36*(1-shield)),0.90*height,1.08)
+		var cheek := guard*0.477
+		if mixed and not practice_feints:
+			# Tuck the inner rim past his centre line even when he leans.
+			cheek = p.lean*0.90+guard*0.324
+		var pos := origin+Vector3(cheek+guard*0.36*(1-shield),0.90*height,1.08)
 		disc.transform = Transform3D(camera.basis.scaled(Vector3.ONE*radius),pos)
 	hud.queue_redraw()
 
@@ -954,9 +1019,10 @@ func draw_hud():
 	match mode:
 		"notice": hint = remark(greeting)
 		"brace","cut":
-			# Identical quiet preparations. Name the gesture once the attack commits.
-			if cut>0: hint = "Again!"
-			if mode=="cut":
+			# Name the gesture when the target accepts it, in sync with the guide.
+			if cut>0 or plan.get("rush",false): hint = "Again!"
+			elif plan.get("counter",false): hint = "He counters!"
+			if mode=="cut" and phase>=OPEN:
 				if boxing: hint = gloves.HELP[gloves.punch]
 				elif tactics.blocks<3 or tactics.misses>0 or plan.easy: hint = "Swipe across the blade"
 			if boxing and mode=="cut" and phase>=OPEN:
