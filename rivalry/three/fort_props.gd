@@ -118,8 +118,9 @@ func hand(point: Vector3, amount: float):
 	fist.visible = amount>0.01
 	arm.visible = fist.visible
 	if not fist.visible: return
-	var shoulder := Vector3(0.45,0.9,-1.26)
-	fist.position = shoulder.lerp(point-Vector3(0.045,0.27,0.018),amount)
+	var side := signf(point.x)
+	var shoulder := Vector3(0.45*side,0.9,-1.26)
+	fist.position = shoulder.lerp(point-Vector3(0.045*side,0.27,0.018),amount)
 	fist.scale = Vector3.ONE*amount
 	var z := shoulder.direction_to(fist.position)
 	var x := Vector3.UP.cross(z).normalized()
@@ -129,7 +130,8 @@ func toss(at: Vector3, spin: float, size: float, squash: float):
 	ball.visible = size>0.01
 	shade.visible = ball.visible and at.z<2.7
 	shade.position = Vector3(at.x,0.018,at.z)
-	shade.scale = Vector3.ONE*maxf(0.01,size*(1.0-smoothstep(2.16,2.7,at.z)))
+	var spread := 1.0+0.27*maxf(0.0,at.y-1.0)
+	shade.scale = Vector3.ONE*maxf(0.01,size*spread*(1.0-smoothstep(2.16,2.7,at.z)))
 	ball.position = at
 	ball.rotation.z = spin
 	ball.scale = Vector3(1.0+squash,1.0-squash,1.0+0.36*squash)*maxf(size,0.01)

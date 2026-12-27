@@ -43,15 +43,15 @@ func offer(d,during: bool):
 	mid_round = during
 	back = "continue" if during else "result"
 	show(d,"reward")
-	d.cue("sign_settle",1.26)
+	d.cue("wind",1.08)
 
 func tick(d,dt: float):
 	var old := elapsed
 	if page=="result" and not d.record.data.calm and revealed<stamps.size() and elapsed>=revealed*0.45:
-		d.cue("sign_settle",0.99+revealed*0.09)
+		d.cue("stamp",0.99+revealed*0.09)
 		revealed += 1
 	elapsed += dt
-	if page=="reward" and old<0.54 and elapsed>=0.54: d.cue("tap_success",1.44)
+	if page=="reward" and old<0.54 and elapsed>=0.54: d.cue("prize",1.26)
 	d.hud.queue_redraw()
 
 func press(d,p: Vector2):
@@ -101,7 +101,7 @@ func press(d,p: Vector2):
 			if d.record.unlock(key):
 				prize = key
 				show(d,"demo")
-				d.cue("sign_settle")
+				d.cue("wind")
 		_:
 			if key.is_valid_int():
 				selected = int(key)

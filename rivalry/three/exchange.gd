@@ -361,12 +361,12 @@ func draw_hud():
 		label(Vector2(screen.x/2, maxf(36*unit,screen.y/2-171*unit)),hint,Model.INK)
 	draw_contact()
 
-func draw_contact():
+func draw_contact(glint := true):
 	if trace.size()>=2 and clock-sample_time<0.18:
 		var fade := 1.0-smoothstep(0.045,0.18,clock-sample_time)
 		hud.draw_polyline(trace,Color(Color("36776f"),fade),7*unit,true)
 		hud.draw_polyline(trace,Color(Model.IVORY,fade),2*unit,true)
-	if mode=="block":
+	if mode=="block" and glint:
 		var spark := anchor
 		var rise := phase/RECOVER
 		if phase<Steel.HOLD:

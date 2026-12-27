@@ -94,6 +94,14 @@ if ($Web -or $Phone) {
     python -m http.server 8019 --bind $ip --directory $output
     exit $LASTEXITCODE
 }
+# Never copy optional private takes inside a Godot project or the browser export.
+$env:DTM_RIVALRY_SFX = ''
+if ($ThreeD -and !$Single -and !$Compare) {
+    $cache = Join-Path $PSScriptRoot '../test-output/rivalry-sfx'
+    if (Test-Path -LiteralPath "$cache/takes.json" -PathType Leaf) {
+        $env:DTM_RIVALRY_SFX = (Resolve-Path -LiteralPath $cache).Path
+    }
+}
 $options = @('--path', $stage, '--resolution', $size)
 if ($Check) { $options += '--headless' }
 if ($Check -or $Capture) { $options += @('--','--verify') }

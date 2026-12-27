@@ -878,8 +878,44 @@ func read_fakes():
 	game.pose()
 	print("Checked five decoys, wink, held gesture, fresh counter, guard, perfect, reload and rotation")
 
+func check_sound():
+	var fx = game.effects
+	assert(game.muted)
+	game.cue("cover")
+	assert(not game.voice.playing)
+	for key in fx.PUBLIC:
+		assert(ResourceLoader.exists("res://"+fx.PUBLIC[key]+".wav"))
+	game.muted = false
+	game.cue("water")
+	var wet = game.voice.stream
+	game.cue("drip")
+	assert(game.voice.playing and fx.tail.playing and game.voice.stream==wet)
+	if fx.samples.has("drip") and fx.samples.drip.size()>1:
+		var first = fx.tail.stream
+		game.cue("drip")
+		assert(fx.tail.stream!=first)
+	game.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	assert(not game.voice.playing and not fx.tail.playing)
+	game.paused = false
+	game.change("notice")
+	game.cue("book")
+	game.cue("touch")
+	tap(game.menu_at())
+	assert(game.paused and not fx.tail.playing and not game.voice.playing)
+	tap(game.button(1).get_center())
+	assert(game.muted)
+	game.cue("stamp")
+	assert(not fx.tail.playing)
+	tap(game.button(2).get_center())
+	assert(not game.paused)
+	game.change("reading")
+	game.record = Memory.new()
+	game.pose()
+	print("Checked desktop or fallback cues, water tail, focus, pause and mute")
+
 func run(room):
 	game = room
+	if DisplayServer.get_name()=="headless": check_sound()
 	game.mixed = false
 	picture = DisplayServer.get_name()!="headless"
 	get_tree().create_timer(36).timeout.connect(func(): get_tree().quit(1))

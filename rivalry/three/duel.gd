@@ -17,6 +17,7 @@ var scraps := preload("res://three/scraps.gd").new()
 var gloves := preload("res://three/boxing.gd").new()
 var mixed := true
 var boxing := false
+var effects := preload("res://three/duel_sound.gd").new()
 var shot := preload("res://three/return_shot.gd").new()
 var ranged := false
 var practice_return := false
@@ -80,6 +81,7 @@ func _ready():
 		if practice_feints: title = "Feint practice"
 		elif mixed and record.prefix.is_empty(): title += " · Practice"
 		get_window().title = "DTM · Build 5 · "+title
+	effects.build(self)
 	shot.build(self)
 	gloves.build(self,rig)
 	disc = rig.buckler(self)
@@ -90,6 +92,12 @@ func _ready():
 		scraps.offer(self,true)
 		scraps.mid_round = false
 	pose()
+
+func cue(sound: String,pitch := 1.0):
+	if not mixed and not practice_return:
+		super.cue(effects.PUBLIC.get(sound,sound),pitch)
+		return
+	effects.play(self,"touch" if sound=="tap_success" else sound,pitch)
 
 func start_visit():
 	pastime = Pastime.new()
@@ -129,6 +137,7 @@ func layout():
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
+		effects.stop(self)
 		restart_cut()
 
 func restart_cut():
@@ -255,7 +264,7 @@ func brace():
 		if cut==0: wind += 0.36
 	if trick!=Feint.NONE: wind = Feint.RESET+Feint.RELOAD
 	change("brace")
-	if not paused: cue("box_raise",0.9+0.09*cut)
+	if not paused: cue("equip",0.9+0.09*cut)
 
 func advise(message: String):
 	feedback = message
@@ -343,7 +352,8 @@ func deflect():
 	var side := 1.0 if current.twist>=0 else -1.0
 	recoil = Motion.recoil(side,more,perfect)
 	change("block")
-	cue("jump_land",1.53 if perfect else 1.26)
+	var strike := "mitt" if boxing else "parry"
+	cue("perfect" if perfect else strike,1.35 if perfect else 1.08)
 
 func resolve(outcome: String):
 	if boxing:
@@ -365,7 +375,8 @@ func resolve(outcome: String):
 	tactics.resolve(outcome)
 	if practice_return:
 		change(outcome)
-		cue("squish" if outcome in ["hit","miss"] else "slide",1.17 if outcome=="hit" else 0.81)
+		if outcome=="hit": cue("touch",1.17)
+		elif outcome=="miss": cue("glass",0.9)
 		return
 	record.record(outcome=="hit",tactics.over())
 	if mixed and outcome=="hit":
@@ -378,9 +389,9 @@ func resolve(outcome: String):
 			scraps.earn(self,7)
 	checkpoint()
 	change(outcome)
-	if outcome=="hit": cue("squish",1.17)
-	if outcome=="miss": cue("squish" if ranged else "jump_land",0.81)
-	if outcome=="guarded": cue("box_raise",1.44)
+	if outcome=="hit": cue("touch",1.17)
+	if outcome=="miss": cue("glass" if ranged else "thud",0.90)
+	if outcome=="guarded": cue("thud",1.26)
 
 func offer_toy() -> bool:
 	if ranged or practice_return: return false
@@ -410,7 +421,7 @@ func cast():
 	toy_cooldown = 8.1
 	start = current
 	change("toy")
-	cue("box_raise" if sent_back else "slide",1.44)
+	cue("duck",0.81 if sent_back else 1.35)
 
 func press(p: Vector2):
 	if scraps.page!="":
@@ -429,6 +440,7 @@ func press(p: Vector2):
 			return
 		super.press(p)
 		if paused:
+			effects.stop(self)
 			scraps.buttons.clear()
 			restart_cut()
 		if record.data.muted!=muted or record.data.slow!=slow:
@@ -510,19 +522,20 @@ func step(delta: float):
 		return
 	match mode:
 		"notice":
+			if prev<0.54 and phase>=0.54 and mixed and not has_cup(): cue("book")
 			if phase>=1.35: prepare()
 		"brace":
 			if trick!=Feint.NONE:
-				if prev<Feint.START and phase>=Feint.START: cue("slide",1.62)
+				if prev<Feint.START and phase>=Feint.START: cue("bait",1.44)
 				if prev<Feint.STOP and phase>=Feint.STOP: voice.stop()
-				if prev<Feint.RESET and phase>=Feint.RESET: cue("box_raise",1.17)
+				if prev<Feint.RESET and phase>=Feint.RESET: cue("equip",1.17)
 			if phase>=wind:
 				if mixed:
 					early_swings = mini(3,early_swings+1) if rushed else maxi(0,early_swings-1)
 					trace.clear()
 				if not boxing: tactics.known |= 1<<int(plan.cuts[cut])
 				change("cut")
-				cue("slide",1.18+0.045*cut)
+				cue("jab" if boxing else "slice",1.08+0.045*cut)
 		"cut":
 			if not boxing and phase>=OPEN and (trail.is_empty() or phase-trail_start>=0.015):
 				trail_start = phase
@@ -540,7 +553,7 @@ func step(delta: float):
 		"hop":
 			if phase>=STEP:
 				x = plan.goal
-				cue("jump_land",1.08)
+				cue("step",1.08)
 				brace()
 		"reply":
 			if phase>=COUNTER: resolve("escape")
@@ -553,7 +566,7 @@ func step(delta: float):
 					if sent_back and Memory.LONGER in record.data.skills: lure += 0.90
 					sent_back = false
 					phase = 0
-					cue("jump_land")
+					cue("duck",1.17)
 				else: resolve("escape")
 		"miss","hit","escape","guarded","away":
 			if phase>=SETTLE:
@@ -994,7 +1007,7 @@ func draw_hud():
 				hint += "   +1 skill point"
 	if ranged:
 		var water_hint := shot.draw(self)
-		if water_hint!="": hint = water_hint
+		if water_hint!="" or mode in ["brace","cut"]: hint = water_hint
 		shot.dripping(self)
 	elif practice_return and mode=="ready":
 		hint = "Tap him for another throw"
@@ -1006,7 +1019,7 @@ func draw_hud():
 		pastime.duck(hud,screen/2+Vector2(run,99*unit),unit,clock,travel_back)
 	if hint!="":
 		label(Vector2(mid,minf(screen.y-26*unit,screen.y/2+216*unit)),hint,color,22 if mode=="result" else 18)
-	if mode!="block" or phase<RECOVER: draw_contact()
+	if mode!="block" or phase<RECOVER: draw_contact(not ranged and not record.data.calm)
 
 func visible_tip() -> Vector2:
 	return camera.unproject_position(rig.sword.to_global(Model.TIP))

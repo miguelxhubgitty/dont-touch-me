@@ -94,28 +94,29 @@ func drag(d,p: Vector2):
 			d.record.data.blocks += 1
 			d.checkpoint()
 	d.change("block" if clean else "glance")
-	d.cue("jump_land",1.44 if clean else 0.99)
+	d.cue("bat",1.17 if clean else 0.90)
 	d.pose()
 
 func step(d,prev: float):
 	var f: float = d.phase
 	match d.mode:
 		"brace":
-			if prev<0.72 and f>=0.72: d.cue("box_raise",0.81)
+			if prev<0.72 and f>=0.72: d.cue("cover",0.90)
 			if f>=WIND:
 				d.change("cut")
 				fresh = false
 				d.trace.clear()
-				d.cue("slide",0.99)
+				d.cue("toss",0.99)
 		"cut":
-			if prev<REACH and f>=REACH: d.cue("sign_settle",1.53)
+			if prev<REACH and f>=REACH: d.cue("drip",1.35)
 			if f>=END:
 				fresh = false
 				d.resolve("miss")
 		"block":
 			if prev<RETURN and f>=RETURN:
 				soaked = true
-				d.cue("squish",0.81)
+				d.cue("water",0.99)
+			if prev<RETURN+0.54 and f>=RETURN+0.54: d.cue("drip",0.90)
 			if f>=RETURN+SPLIT: d.change("reply")
 		"glance":
 			if f>=0.63: d.resolve("away")
@@ -262,48 +263,93 @@ func draw(d) -> String:
 		_splash(d,d.screen/2,f/d.SETTLE,true)
 		return "He got you!"
 	if d.mode=="block":
-		if f>=RETURN: _splash(d,d.camera.unproject_position(TARGET),(f-RETURN)/SPLIT,false)
+		if f>=RETURN:
+			_splash(d,d.camera.unproject_position(TARGET),(f-RETURN)/SPLIT,false)
+		elif f<0.225 and not d.record.data.calm:
+			var u := f/0.225
+			for i in [-1,1]:
+				var normal: Vector2 = stroke.orthogonal()*i
+				var pt: Vector2 = d.anchor+(normal*(9+36*u)+stroke*27*u)*d.unit
+				drop(h,pt,5*d.unit*(1-u*u),0.90,normal.angle()-PI/2)
 		return "Right back!"
 	return ""
 
 func drop(h,at: Vector2,size: float,alpha: float,angle: float):
 	if size<0.5 or alpha<=0.0: return
 	var down := Vector2.DOWN.rotated(angle)
-	var ink := Color("3488ad",alpha)
+	var side_y := down.orthogonal()
+	var ink := Color("267d9f",alpha)
 	var light := Color("75def4",alpha)
-	h.draw_line(at-down*size,at,light,size*1.08,true)
+	var crest := at-down*size*1.62
+	h.draw_colored_polygon(PackedVector2Array([crest,at-side_y*size,at+side_y*size]),ink)
 	h.draw_circle(at,size,ink,true,-1,true)
-	h.draw_circle(at-down*size*0.18,size*0.87,light,true,-1,true)
-	h.draw_circle(at-Vector2(0.31,0.36)*size,size*0.27,Color("f3fdff",alpha),true,-1,true)
+	h.draw_colored_polygon(PackedVector2Array([crest+down*size*0.27,at-side_y*size*0.81,at+side_y*size*0.81]),light)
+	h.draw_circle(at,size*0.81,light,true,-1,true)
+	h.draw_circle(at-Vector2(0.27,0.27)*size,size*0.27,Color("f3fdff",alpha),true,-1,true)
+
+# Two loose crests fall away to the sides, leaving his face in view.
+func _wave(d,at: Vector2,t: float,lens: bool):
+	var bloom := smoothstep(-0.09,0.45,t)
+	var opacity := 0.90*(1.0-smoothstep(0.27,0.72,t))
+	if opacity<=0: return
+	var size: float = d.unit*(1.89 if lens else 1.0)
+	for i in [-1,1]:
+		var rim := PackedVector2Array()
+		var edge := PackedVector2Array()
+		for k in 28:
+			var u := float(k)/27
+			var x := 9.0+u*81.0+36*t
+			if lens: x += 18.0
+			var y := (9.0-42*u-18*sin(PI*u)-9*sin(PI*3*u)*u)*bloom
+			y += 108*t*t*(0.45+u)+i*9.0*u
+			var top := at+Vector2(i*x*bloom,y)*size
+			rim.append(top)
+			edge.append(top+Vector2.DOWN*(2+27*sin(PI*u))*size*(1-t))
+		edge.reverse()
+		var sheet := rim+edge
+		d.hud.draw_colored_polygon(sheet,Color("4cbcdf",opacity))
+		d.hud.draw_polyline(rim,Color("267d9f",opacity),6*size,true)
+		d.hud.draw_polyline(rim,Color("bcf7fa",opacity),3.6*size,true)
+		d.hud.draw_circle(rim[-1],6.3*size,Color("77d9ed",opacity),true,-1,true)
 
 func _splash(d,at: Vector2,t: float,lens: bool):
-	var r := 171.0 if lens else 99.0
-	var fade := 1.0-smoothstep(0.36,0.99,t)
+	var fade := 1.0-smoothstep(0.54,0.99,t)
 	if d.record.data.calm:
-		drop(d.hud,at+Vector2(0,72*d.unit),12*d.unit,fade,0)
+		for i in [-1,1]: drop(d.hud,at+Vector2(81*i,18)*d.unit,12*d.unit,fade,0)
 		return
-	for i in (27 if lens else 18):
-		var angle := TAU*i/(27.0 if lens else 18.0)
-		var dir := Vector2.from_angle(angle)
-		var spread := r*(0.54+0.117*(i%5))*smoothstep(-0.18,0.72,t)
-		var pos: Vector2 = at+(dir*spread+Vector2.DOWN*81*t*t)*d.unit
-		var size: float = (5+(i%4)*2.7)*d.unit*(1.35 if lens else 0.81)
-		if pos.y>60*d.unit and pos.y<d.screen.y-48*d.unit:
-			drop(d.hud,pos,size,fade*0.90,angle-PI/2)
-	if not lens:
-		for i in 2:
-			var pt: Vector2 = at+Vector2((i*2-1)*27,18)*d.unit
-			d.hud.draw_arc(pt,54*d.unit*smoothstep(-0.09,0.45,t),PI,TAU,24,Color("74cce7",fade),6*d.unit,true)
+	_wave(d,at,t,lens)
+	for i in (18 if lens else 12):
+		var u := clampf(t-0.027*(i%5),0,1)
+		var mag := 1.71 if lens else 1.0
+		var sign_x := 1 if i%2 else -1
+		var speed_x := 45.0+(i*37%72)
+		var speed_y := 36.0+(i*27%90)
+		var x := (18.0+speed_x*smoothstep(0,0.81,u))*sign_x
+		var y := -speed_y*2.16*u+189*u*u+9*(i%4)
+		var pos: Vector2 = at+Vector2(x,y)*mag*d.unit
+		var size: float = (2.7+(i%4)*1.35)*d.unit*mag*smoothstep(0,0.09,u)
+		var angle := Vector2(sign_x*speed_x,-speed_y*2.16+378*u).angle()-PI/2
+		if pos.y>72*d.unit and pos.y<d.screen.y-54*d.unit:
+			drop(d.hud,pos,size,fade,angle)
 
 func dripping(d):
-	if not soaked or d.mode not in ["reply","hit","escape"]: return
-	var fade := 1.0 if d.mode=="reply" else 1.0-smoothstep(0.0,0.45,d.phase)
+	if not soaked or d.mode not in ["block","reply","hit","escape"]: return
+	var age: float = (d.phase-RETURN)/SPLIT if d.mode=="block" else 1.0
+	var fade := smoothstep(0.27,0.81,age)
+	if d.mode in ["hit","escape"]: fade *= 1.0-smoothstep(0.0,0.45,d.phase)
+	if fade<=0.0: return
 	var still: bool = d.record.data.calm
 	var h: Node2D = d.hud
+	var floor_at: Vector2 = d.camera.unproject_position(Vector3(0,0,0))
+	for i in [-1,1]:
+		h.draw_set_transform(floor_at+Vector2(i*54,9+6*i)*d.unit,0,Vector2(1,0.18))
+		h.draw_circle(Vector2.ZERO,27*d.unit,Color("52bcdb",0.54*fade),true,-1,true)
+		h.draw_arc(Vector2.ZERO,22*d.unit,0,PI*0.54,15,Color("ffffff",fade),2*d.unit,true)
+		h.draw_set_transform(Vector2.ZERO)
 	for i in 5:
-		var u := 0.45 if still else fmod(d.clock*1.53+i*0.387,1.0)
-		var x: float = [-0.81,-0.54,-0.108,0.54,0.81][i]
-		var top := 1.77-absf(x)*0.72
-		var y := top-u*u*(top+0.09)*(0.54 if i==2 else 1.0)
+		var u := 0.45 if still else fmod(d.clock*1.17+i*0.387,1.0)
+		var x: float = [-0.81,-0.58,-0.108,0.58,0.81][i]
+		var top := 1.71-absf(x)*0.63
+		var y := top-u*u*(top+0.09)*(0.45 if i==2 else 1.0)
 		var pos: Vector2 = d.camera.unproject_position(d.rig.actor.to_global(Vector3(x,y,0.774)))
 		drop(h,pos,(2.7+1.35*sin(PI*u))*d.unit,fade*(1-smoothstep(0.81,1,u)),0)
