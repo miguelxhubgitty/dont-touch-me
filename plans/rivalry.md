@@ -327,3 +327,16 @@ Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD`. Append `-Landscape` for wi
 Follow the arrows on a rising glove (sideways) or hook (up or down). Tap and release the ring on a jab. Lift between moves. The sword uses the previous poses with an across-edge cue and a stricter crossing angle in mixed play. Repeated wind-up sweeps invite a false start and a predicted guard. Read the actual strike. Close-range counters now hold for 0.45 s and rebound off his cheek. Use a purchased duck in boxing preparation, a later combo wind-up or against his shield. A normal poke disarms suspicion. Rebound defeats the kick. The score slip stamps each new sketch. Tap stamps to inspect conditions. Later visits include sparring and a training band.
 
 Two runs of the prior fixed mouse sweep and centre tap lost 2–10 each. Two screen-guided runs won 10–0 each, bought the duck and scored during a rematch distraction. These are automated inputs against the rendered local Web game, not human balance data. Native Godot checks and captures in both orientations passed, including gesture rejection, both shutouts, restart, feint, interruption, kick and rebound. Single, comparison, taunt and fast (15 suites, 12 scenarios) passed. The last headband alignment was rechecked in native captures. No physical touchscreen or uncoached player validation. Build 4 remains pending review.
+
+## Build 3.5 · read the opponent
+
+Owner requested physical fakes with a readable reset, four close tricks and a visible reaction when fooled. In duel.gd the sword barely loads, the HUD gives away the feint and boxing.gd shows the named punch during preparation. Retain the live strokes, timing, existing score, contact and skill rules. Show the real gesture at commitment. Use a short swish that cuts off as he pulls back. Keep the introductory prompts on genuine attacks.
+
+    choose a trick once from prior play, spare a struggling player
+    load a false direction or jab, dip, cover both cheeks or step away
+    let an early swipe or a tap at the glove provoke a wink and cheeky tilt
+    pull back into guard, load the real strike faster, preserve its full contact time
+    show only the live target and require a fresh gesture
+    on interruption re-cue the committed strike, never replay a trick or grant a point
+
+Offer a temporary -ThreeD -Feints session to try them in order regardless of prior results. Verify the fake never scores, a held input cannot block the real attack, a perfect answer still beats the guard and a regular answer still allows a poke. Check quiet and slower play, reduced effects, interruptions, return visits, both orientations, mouse and touch events. Keep the default match and eight lead guarantee. Record the playable checkpoint before the separate first ranged experiment.
