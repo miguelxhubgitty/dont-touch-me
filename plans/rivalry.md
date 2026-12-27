@@ -296,3 +296,11 @@ The 3D duel currently presents only steel contacts. Its record prices one toy an
     show a result, a replayable sketch and a rematch cue
 
 Verify both orientations, held inputs, interruptions, variety even in a shutout, legacy records, unspent points, interrupted reveals, pause and alternate scenes. Newcomer enjoyment and phone ergonomics require human review.
+
+### Build 3 journal · ea4fd54
+
+Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD` with optional `-Landscape`. Use one persistent session. The old rematch directory holds the two saves. Use `-Fresh` for temporary practice. Poke, sweep horizontally across the rising red glove, release and tap the body. At exchange five a jab can continue into a hook. Perfect timing cancels the follow-up. Later exchanges rotate additional pairs. Only sword turns consume sword leads. See the ellipsis during play for scrapbook, tricks and comfort options.
+
+The glove rig in boxing.gd projects its pad into the active camera. duel.gd routes inputs, scores and schedules. scraps.gd draws prototype sketches and handles purchases only between live actions or in pause. memory.gd accepts prior records, banks progress on losses and tracks unacknowledged point offers. Ten hits earn a point, the duck costs one, and both optional upgrades cost one each. Numbers above thirty remain banked. Optional challenges have no expiry.
+
+Windows native rendered checks in both layouts covered both shutouts, all eight leads, perfect and regular blocks, the two-punch reply, result, scrapbook, tenth point, restart and both upgrades. Local Web mouse and simulated touch in each layout scored from the uppercut, crossed into sword range and visited the pause scrapbook. Single, taunt, comparison and project fast checks passed (15 suites and 12 scenarios). The comparison now opts out of reward intermissions. No physical phone, newcomer study, production export or release. The sketches, visiting props and sound cues remain provisional.
