@@ -417,8 +417,131 @@ func timing():
 	game.pose()
 	game.record = Memory.new()
 
+func page_tap(key: String):
+	if picture: await RenderingServer.frame_post_draw
+	else: await get_tree().process_frame
+	assert(game.scraps.buttons.has(key),key)
+	tap(game.scraps.buttons[key].get_center(),3)
+
+func combined(win: bool):
+	game.record = Memory.new()
+	game.mixed = true
+	game.taunt_trial = false
+	game.slow = false
+	game.paused = false
+	game.change("reading")
+	game.pose()
+	var id := 3 if win else -1
+	tap(game.screen/2,id)
+	advance(1.36)
+	var leads := []
+	for turn in 10:
+		land()
+		assert(game.mode=="brace")
+		assert(game.boxing==(turn in [0,4]))
+		if not game.boxing: leads.append(game.direction())
+		advance(game.wind)
+		assert(game.mode=="cut")
+		if not win: advance(1.17)
+		else:
+			if game.boxing:
+				while game.mode=="cut":
+					advance(0.63)
+					var center: Vector2 = game.gloves.center
+					assert(game.gloves.radius>24*game.unit and not game.rig.fist.visible)
+					var offset: Vector2 = Vector2.RIGHT*81*game.unit
+					await snapshot("punch-"+str(game.gloves.punch))
+					send(id,"down",center-offset)
+					send(id,"drag",center+offset)
+					assert(game.mode=="block")
+					send(id,"up",center+offset)
+					advance(0.28)
+					if game.mode=="brace": advance(game.wind)
+			else: parry(id,true)
+			assert(game.mode=="reply")
+			tap(body(1),id)
+			assert(game.mode=="hit")
+		advance(0.81)
+	assert(game.mode=="result" and leads.size()==8 and game.record.data.known==255)
+	advance(2.7)
+	if win:
+		assert(game.scraps.page=="reward" and game.record.points()==1)
+		advance(1.17)
+		await snapshot("prize")
+		await page_tap(Memory.TOY)
+		assert(game.scraps.page=="demo" and game.record.points()==0)
+		await page_tap("result")
+		assert(game.record.data.feats & 128 and game.record.data.feats & 4)
+	assert(game.scraps.page=="result")
+	await snapshot("summary-"+str(win))
+	await page_tap("album")
+	await snapshot("album-"+str(win))
+	await page_tap("result")
+	await page_tap("rest")
+	assert(game.mode=="reading" and game.scraps.page=="")
+	game.mixed = false
+	print("Mixed match win=",win," sword leads=",leads)
+
+func carry_over():
+	var base := "res://test-round-build3-%s-" % Time.get_ticks_usec()
+	var m := Memory.new()
+	m.restore(base)
+	for i in 6: m.record(true,false)
+	m.record(false,true)
+	m.save()
+	m = saved_record(base)
+	assert(m.data.losses==1 and m.points()==0)
+	for i in 3: m.record(true,false)
+	game.record = m
+	game.mixed = true
+	game.scraps.show(game,"")
+	tap(game.screen/2)
+	advance(1.36)
+	advance(game.wind)
+	advance(0.90)
+	var center: Vector2 = game.gloves.center
+	send(-1,"down",center-Vector2.UP*54)
+	send(-1,"drag",center+Vector2.UP*54)
+	send(-1,"up",center)
+	assert(game.mode=="cut")
+	send(-1,"down",center-Vector2.RIGHT*72)
+	send(-1,"drag",center+Vector2.RIGHT*72)
+	send(-1,"up",center)
+	assert(game.mode=="block" and game.perfect)
+	advance(0.28)
+	tap(body(1))
+	advance(0.81)
+	assert(game.scraps.page=="reward" and game.tactics.you==1)
+	var restored := saved_record(base)
+	assert(restored.data.news and restored.data.feats & 4 and restored.points()==1)
+	game.record = restored
+	advance(1.26)
+	await page_tap(Memory.TOY)
+	await page_tap("continue")
+	assert(game.scraps.page=="" and game.tactics.you==1 and not game.boxing)
+	assert(not saved_record(base).data.news and not restored.unlock())
+	for skill in [Memory.REBOUND,Memory.LONGER]:
+		for i in 10: restored.record(true,false)
+		restored.save()
+		game.scraps.offer(game,true)
+		advance(1.26)
+		await snapshot("upgrade-"+skill)
+		await page_tap(skill)
+		assert(not restored.unlock(skill))
+		restored = saved_record(base)
+		assert(skill in restored.data.skills and restored.points()==0)
+		game.record = restored
+		game.scraps.show(game,"")
+	game.mixed = false
+	game.x = 0
+	game.change("reading")
+	game.pose()
+	game.record = Memory.new()
+	print("Verified carry-over after loss, pending point, purchase, upgrades and perfect uppercut")
+
 func run(room):
 	game = room
+	game.mixed = false
 	picture = DisplayServer.get_name()!="headless"
 	get_tree().create_timer(36).timeout.connect(func(): get_tree().quit(1))
 	assert(not get_node_or_null("/root/SaveStore"))
@@ -447,6 +570,9 @@ func run(room):
 		assert(not game.record.tea())
 		await rematch()
 		await timing()
+		await combined(false)
+		await combined(true)
+		await carry_over()
 		game.taunt_trial = trial
 	print("Checked learning, tea, rematch guard, backing up, earned toy, cooldown, upgrades, settings and timing")
 	print("Checked match directions, pairs, triples, step, guard, perfect break, touch, mouse, pause, both outcomes and replay")

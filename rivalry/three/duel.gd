@@ -12,6 +12,14 @@ const PASS := 0.36
 const RIM := 0.477
 const TEAL := Color("296b66")
 const RUST := Color("964322")
+var scraps := preload("res://three/scraps.gd").new()
+var gloves := preload("res://three/boxing.gd").new()
+var mixed := true
+var boxing := false
+var exchanges := 0
+var drawing_sword := false
+var ended_boxing := false
+var last_poke := Vector2.ZERO
 var record := Memory.new()
 var pastime: Pastime
 var greeting := 0
@@ -44,10 +52,17 @@ var taunt_trial := "--taunt" in OS.get_cmdline_user_args()
 
 func _ready():
 	start_visit()
+	mixed = pastime!=null
+	if mixed and not OS.has_feature("web"):
+		get_window().title = "DTM · Build 3 · One More Round"+(" · Practice" if record.prefix.is_empty() else "")
+	gloves.build(self,rig)
 	disc = rig.buckler(self)
 	super._ready()
 	camera.position = Vector3(0,1.27,4.86)
 	camera.look_at(Vector3(0,1,0))
+	if record.data.news and record.points()>0:
+		scraps.offer(self,true)
+		scraps.mid_round = false
 	pose()
 
 func start_visit():
@@ -62,6 +77,7 @@ func start_visit():
 	opening = record.data.opening
 	slow = record.data.slow
 	muted = record.data.muted
+
 
 func checkpoint():
 	if not pastime: return
@@ -100,7 +116,16 @@ func direction() -> Vector2:
 	return Steel.CUTS[plan.cuts[cut]]
 
 func prepare():
-	plan = tactics.decide(x)
+	var was_boxing := boxing
+	exchanges += 1
+	boxing = mixed and (exchanges in [1,5] or (exchanges>10 and exchanges%3==2))
+	drawing_sword = was_boxing and not boxing
+	if boxing:
+		var punches := [gloves.RISE] if exchanges==1 else [gloves.JAB,gloves.HOOK]
+		if exchanges>10: punches = [[gloves.HOOK,gloves.RISE],[gloves.JAB,gloves.JAB],[gloves.RISE]].pick_random()
+		plan = {"cuts":punches,"hop":-1,"guard":0,"easy":tactics.misses>=2,"answer":0}
+	else:
+		plan = tactics.decide(x)
 	if plan.answer in [Tactics.HESITATE,Tactics.SINGLE]: checkpoint()
 	guard = 0
 	cut = 0
@@ -124,17 +149,47 @@ func brace():
 	if plan.get("answer",0)==Tactics.HESITATE: wind += CHECK_BEAT
 	perfect = false
 	more = false
+	if boxing:
+		gloves.windup(plan.cuts[cut],(1 if exchanges%2 else -1)*(1 if cut==0 else -1),x)
+		if cut==0: wind += 0.36
 	change("brace")
 	if not paused: cue("box_raise",0.9+0.09*cut)
+
+func drag(p: Vector2):
+	if not boxing:
+		super.drag(p)
+		return
+	if paused or trace.is_empty() or trace[-1].is_equal_approx(p): return
+	var a := trace[-1]
+	if mode!="cut" or phase<OPEN:
+		trace[0] = p
+		return
+	if clock-sample_time>0.12:
+		trace = PackedVector2Array([a])
+	trace.append(p)
+	if trace.size()>24: trace.remove_at(0)
+	sample_time = clock
+	var delta := p-trace[0]
+	if delta.length()<32*unit: return
+	if gloves.punch==gloves.RISE and absf(delta.x)<absf(delta.y): return
+	var nearest := Geometry2D.get_closest_point_to_segment(gloves.center,a,p)
+	if nearest.distance_to(gloves.center)<gloves.radius*0.96:
+		anchor = nearest
+		caught = phase
+		deflect()
 
 func deflect():
 	perfect = caught>=PERFECT
 	more = not perfect and cut+1<plan.cuts.size()
-	tactics.blocked(cut==1 and plan.cuts.size()==2)
+	tactics.blocked(not boxing and cut==1 and plan.cuts.size()==2)
 	guard = plan.guard if not more and not perfect else 0
 	if guard: tactics.reveal_guard(guard)
 	var pair_lead: int = plan.cuts[0] if cut==0 and plan.cuts.size()==2 else -1
-	tactics.intercept(caught,pair_lead,perfect)
+	if boxing: gloves.remember()
+	else: tactics.intercept(caught,pair_lead,perfect)
+	if mixed:
+		scraps.earn(self,0)
+		if not boxing and perfect and cut==0 and plan.cuts.size()>1: scraps.earn(self,3)
 	record.data.blocks += 1
 	checkpoint()
 	start = current
@@ -144,11 +199,14 @@ func deflect():
 	cue("jump_land",1.53 if perfect else 1.26)
 
 func resolve(outcome: String):
-	if outcome=="miss":
+	if boxing:
+		gloves.remember()
+		contact = (gloves.center-screen/2)/unit
+	elif outcome=="miss":
 		var hit := Geometry2D.get_closest_point_to_segment(screen/2,steel.edge[0],steel.edge[1])
 		contact = (hit-screen/2)/unit
 	start = current
-	if outcome=="miss" and cut==0 and plan.cuts.size()==2: tactics.broken = 0
+	if not boxing and outcome=="miss" and cut==0 and plan.cuts.size()==2: tactics.broken = 0
 	if mode=="toy":
 		toy_end = clock
 		exit_x = toy_x()
@@ -156,6 +214,14 @@ func resolve(outcome: String):
 	if outcome=="hit": record.data.tricked = mode=="toy"
 	tactics.resolve(outcome)
 	record.record(outcome=="hit",tactics.over())
+	if mixed and outcome=="hit":
+		scraps.earn(self,1)
+		if boxing and gloves.punch==gloves.RISE: scraps.earn(self,2)
+		if guard and mode=="reply": scraps.earn(self,4)
+		if mode=="toy": scraps.earn(self,5)
+		if tactics.over():
+			if tactics.blob==9: scraps.earn(self,6)
+			scraps.earn(self,7)
 	checkpoint()
 	change(outcome)
 	if outcome=="hit": cue("squish",1.17)
@@ -180,19 +246,33 @@ func cast():
 	cue("slide",1.44)
 
 func press(p: Vector2):
+	if scraps.page!="":
+		scraps.press(self,p)
+		return
+	if mixed and paused:
+		for key in scraps.buttons:
+			if scraps.buttons[key].has_point(p):
+				scraps.press(self,p)
+				hud.queue_redraw()
+				return
 	if paused or (mode!="reading" and p.distance_to(menu_at())<=27*unit):
-		if paused and can_unlock() and toy_button(true).has_point(p):
+		if not mixed and paused and can_unlock() and toy_button(true).has_point(p):
 			if record.unlock(): cue("sign_settle")
 			hud.queue_redraw()
 			return
 		super.press(p)
-		if paused: restart_cut()
+		if paused:
+			scraps.buttons.clear()
+			restart_cut()
 		if record.data.muted!=muted or record.data.slow!=slow:
 			record.data.muted = muted
 			record.data.slow = slow
 			record.save()
 		return
 	if mode=="reading" and on_body(p):
+		exchanges = 0
+		scraps.latest = -1
+		scraps.count = 0
 		greeting = record.data.bet
 		tactics = Tactics.new(opening,record.data.known,greeting,record.data.pair)
 		toy_cooldown = 0.0
@@ -205,6 +285,7 @@ func press(p: Vector2):
 		var covered := mode!="toy" and behind_guard(p)
 		if not covered and not on_body(p): return
 		var centre := camera.unproject_position(rig.actor.to_global(Vector3(0,0.90,0.72)))
+		last_poke = (p-screen/2)/unit
 		tactics.observe(1 if p.x>=centre.x else -1)
 		resolve("guarded" if covered else "hit")
 		return
@@ -216,7 +297,14 @@ func behind_guard(p: Vector2) -> bool:
 	var rim := camera.unproject_position(disc.to_global(Vector3.RIGHT))
 	return p.distance_squared_to(centre)<=centre.distance_squared_to(rim)
 
+func _process(delta: float):
+	if paused and scraps.page!="": scraps.tick(self,delta)
+	else: super._process(delta)
+
 func step(delta: float):
+	if scraps.page!="":
+		scraps.tick(self,delta)
+		return
 	if paused: return
 	clock += delta
 	toy_cooldown = maxf(0.0,toy_cooldown-delta)
@@ -229,11 +317,11 @@ func step(delta: float):
 			if phase>=1.35: prepare()
 		"brace":
 			if phase>=wind:
-				tactics.known |= 1<<int(plan.cuts[cut])
+				if not boxing: tactics.known |= 1<<int(plan.cuts[cut])
 				change("cut")
 				cue("slide",1.18+0.045*cut)
 		"cut":
-			if phase>=OPEN and (trail.is_empty() or phase-trail_start>=0.015):
+			if not boxing and phase>=OPEN and (trail.is_empty() or phase-trail_start>=0.015):
 				trail_start = phase
 				trail.append(visible_tip())
 				if trail.size()>21: trail.remove_at(0)
@@ -267,9 +355,13 @@ func step(delta: float):
 				start = current
 				guard = 0
 				if tactics.over():
+					ended_boxing = boxing
+					boxing = false
 					launch_x = x
 					change("result")
-				elif taunt_trial and mode=="miss" and tactics.blob%3==0:
+				elif mixed and record.data.news:
+					scraps.offer(self,true)
+				elif not boxing and taunt_trial and mode=="miss" and tactics.blob%3==0:
 					change("taunt")
 				else: prepare()
 		"taunt":
@@ -280,12 +372,18 @@ func step(delta: float):
 				x = 0
 				clear_pointer()
 				change("reading")
+				if mixed:
+					if record.data.news: scraps.offer(self,false)
+					else: scraps.show(self,"result")
 	if mode!=before: pose()
 
 func pose():
 	if mode in ["reading","notice"]:
 		disc.visible = false
 		super.pose()
+		if mixed:
+			rig.fist.visible = false
+			rig.blade_shadow.visible = false
 		if mode=="notice":
 			# Make room for an eventual sidestep towards the book.
 			place_book(smoothstep(0.57,0.99,phase))
@@ -359,7 +457,7 @@ func pose():
 			target.glare = 1.0
 			target.squash = 0.0
 			target.dip = -0.972
-			if mode=="miss" and aimed():
+			if mode=="miss" and aimed() and not boxing:
 				var sweep := 1.0-pow(1.0-clampf(phase/PASS,0,1),2)
 				var follow := start.toward(Motion.finish(direction(),x),sweep)
 				p = follow.toward(target,smoothstep(PASS,SETTLE,phase))
@@ -396,6 +494,12 @@ func pose():
 			var bounce := sin(PI*stow)
 			x = launch_x*(1-stow)
 			p.rise = absf(launch_x)*0.36*bounce
+			if mixed and not record.data.calm:
+				if tactics.blob>=10:
+					p.rise += absf(sin(TAU*phase/0.72))*0.27*(1-stow)
+					p.lean += 0.18*sin(TAU*phase/0.72)*(1-stow)
+				else:
+					p.squash += 0.36*sin(PI*clampf(phase/1.53,0,1))
 			p.glare = 1.0-smoothstep(1.08,1.89,phase)
 			if tactics.you>=Tactics.GOAL:
 				p.dip += 0.135*sin(phase*27)*(1.0-stow)
@@ -405,6 +509,13 @@ func pose():
 				p.dip -= 0.54*sin(PI*clampf(phase/0.81,0,1))
 				p.squash -= 0.09*sin(PI*clampf(phase/1.08,0,1))
 			p.gaze += reset*0.054*sin(clock*2.7)
+	if boxing:
+		p.shift = 0
+		p.rise = 0 if mode!="hit" else 0.18*sin(PI*clampf(phase/0.36,0,1))
+		if mode not in ["toy","hit"]:
+			p.squash = 0
+			p.lean = 0
+		gloves.pose(self,p)
 	current = p
 	apply_pose(p,shield,stow,reset)
 	if pastime:
@@ -445,7 +556,12 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 	rig.shoulder.rotation.y = p.twist
 	rig.fist.position = Vector3(0,0,1.026*wide)
 	rig.sword.rotation = Vector3(p.dip,p.yaw-p.twist,p.roll)
-	rig.fist.visible = stow<1.0
+	rig.fist.visible = not boxing and stow<1.0 and not (mode=="result" and ended_boxing)
+	if drawing_sword and mode=="hop" and cut==0:
+		rig.fist.scale = Vector3.ONE*maxf(0.01,smoothstep(0,0.18,phase))
+	elif drawing_sword and mode=="brace" and cut==0 and plan.hop!=0:
+		rig.fist.scale = Vector3.ONE*maxf(0.01,smoothstep(0,0.18,phase))
+	else: rig.fist.scale = Vector3.ONE
 	rig.flash.visible = mode=="cut" or (mode=="block" and phase<Steel.HOLD)
 	var t := phase if mode=="cut" else caught
 	rig.flash.position.z = lerpf(0.45,1.62,clampf(t/IMPACT,0,1))
@@ -492,11 +608,20 @@ func remark(bet: int) -> String:
 	return "First to 10"
 
 func draw_hud():
+	if scraps.page!="":
+		scraps.draw(self)
+		return
 	if paused:
 		super.draw_hud()
-		var stats := "Wins %d  ·  Losses %d  ·  Hits %d" % [record.data.victories,record.data.losses,record.data.touches]
-		label(screen/2-Vector2(0,135*unit),stats,Model.INK,16)
-		if can_unlock(): draw_offer(true)
+		var stats := "Wins  %d  ·  Losses  %d  ·  Hits  %d" % [record.data.victories,record.data.losses,record.data.touches]
+		label(screen/2-Vector2(0,153*unit),stats,Model.INK,16)
+		if mixed:
+			scraps.buttons.clear()
+			scraps.button(self,"album","Scrapbook",-81,108,153)
+			scraps.button(self,"shop","Tricks",81,108,153,true)
+			scraps.button(self,"calm","Effects · "+("still" if record.data.calm else "full"),0,-106,189)
+			if record.warning.begins_with("Unable"): scraps.button(self,"retry","Retry save",144,-106,99)
+		elif can_unlock(): draw_offer(true)
 		else:
 			var note := "%d / 10 hits toward a point" % (record.data.touches%10)
 			if Memory.TOY in record.data.skills:
@@ -509,13 +634,28 @@ func draw_hud():
 		label(screen/2+Vector2(0,144*unit),status,RUST,15)
 		return
 	if mode=="reading":
+		if mixed and record.data.souvenir in range(8):
+			scraps.visit(self,record.data.souvenir)
 		# A short aside on arrival. Let the quiet room go quiet again.
 		if record.data.bet and phase<4.5:
 			var fade := 1.0-smoothstep(3.6,4.5,phase)
 			label(screen/2-Vector2(0,99*unit),remark(record.data.bet),Color(Model.INK,fade),18)
 		return
 	draw_trail()
-	foreground()
+	if not record.data.calm: foreground()
+	if mixed:
+		if mode=="result" and tactics.you==10:
+			scraps.visit(self,7)
+		if mode=="hit":
+			var value: int = record.data.touches%10
+			label(Vector2(screen.x/2,69*unit),"%d / 10 toward a point" % (10 if value==0 else value),TEAL,15)
+			for i in 10:
+				var pip := Vector2(screen.x/2+(i-4.5)*12*unit,84*unit)
+				hud.draw_circle(pip,4*unit,Model.BRASS if i<value or value==0 else Color("e4d7c7"),true,-1,true)
+		if scraps.preview_time>clock and mode in ["hit","block","result"]:
+			label(Vector2(screen.x/2,screen.y-54*unit),"New sketch · "+scraps.preview,TEAL,15)
+		if mode=="miss" and tactics.misses>=2:
+			label(Vector2(screen.x/2,69*unit),"Try Slower play in the … menu",RUST,15)
 	var mid := screen.x/2
 	var bar := Vector2(mid,33*unit)
 	for i in [-1,0,1]:
@@ -539,8 +679,17 @@ func draw_hud():
 			elif mode=="brace" and plan.get("answer",0)==Tactics.SINGLE: hint = "Just one this time."
 			elif cut>0: hint = "Again!"
 			elif tactics.blocks<3 or tactics.misses>0 or plan.easy: hint = "Swipe across the blade"
+			if boxing:
+				hint = gloves.NAMES[gloves.punch]+" · "+("Swipe sideways" if gloves.punch==gloves.RISE else "Swipe the glove")
+				if mode=="cut" and phase>=OPEN:
+					var r := gloves.radius+6*unit
+					hud.draw_arc(gloves.center,r,0,TAU,64,Model.BRASS if phase>=PERFECT else Model.IVORY,4*unit,true)
+					if gloves.punch==gloves.RISE and record.data.blocks==0:
+						var end := gloves.center+Vector2.RIGHT*r*lerpf(-1.26,1.26,smoothstep(OPEN,0.72,phase))
+						hud.draw_line(gloves.center-Vector2.RIGHT*r*1.26,end,Model.IVORY,4*unit,true)
+						hud.draw_circle(end,8*unit,Model.IVORY)
 			if mode=="cut" and phase>=PERFECT:
-				var tip := visible_tip()
+				var tip := gloves.center-Vector2.UP*gloves.radius if boxing else visible_tip()
 				for i in 4:
 					var ray := Vector2.from_angle(PI*i/2)*unit
 					hud.draw_line(tip+ray*3,tip+ray*12,Color("b26b27"),2.7*unit,true)
@@ -588,13 +737,16 @@ func visible_tip() -> Vector2:
 	return camera.unproject_position(rig.sword.to_global(Model.TIP))
 
 func draw_trail():
-	if mode=="cut":
+	if mode=="cut" and not record.data.calm:
 		for i in range(1,trail.size()):
 			var fade := float(i)/trail.size()
 			hud.draw_line(trail[i-1],trail[i],Color(0.22,0.42,0.52,0.48*fade),unit*(1+3*fade),true)
 
 # Effects use the actual hit position, never feed back into picking or timing.
 func foreground():
+	if mode=="hit" and phase<0.27:
+		var at := screen/2+last_poke*unit
+		hud.draw_arc(at,(9+phase*216)*unit,0,TAU,36,Color(Model.BRASS,1-phase/0.27),4*unit,true)
 	if mode=="block":
 		var u := clampf(phase/RECOVER,0,1)
 		var ring := 18+90*(1.0-pow(1.0-u,3))
@@ -610,6 +762,9 @@ func foreground():
 		var point := screen/2+contact*unit
 		var u := phase/PASS
 		var fade := 1.0-smoothstep(0.18,1,u)
+		if boxing:
+			hud.draw_arc(point,(45+u*126)*unit,0,TAU,54,Color(RUST,fade),18*unit,true)
+			return
 		var axis := direction().normalized()
 		var across := Vector2(-axis.y,axis.x)
 		if axis.x<0: across = -across

@@ -4,6 +4,7 @@ const TOY := "Wind-up toy"
 const LONGER := "Longer lure"
 const REBOUND := "Rebound"
 var data := {
+	"feats":0, "news":false, "souvenir":-1, "calm":false,
 	"touches":0, "blocks":0, "victories":0, "losses":0, "streak":0, "best":0,
 	"skills":[], "tricked":false, "muted":false, "slow":false,
 	"known":0, "bet":0, "opening":-1, "pair":-1
@@ -15,17 +16,27 @@ var warning := ""
 func points() -> int:
 	return maxi(0, floori(data.touches/10.0)-data.skills.size())
 
-func unlock() -> bool:
-	if TOY in data.skills or points()==0: return false
-	data.skills.append(TOY)
+func unlock(item := TOY) -> bool:
+	if item not in [TOY,LONGER,REBOUND] or item in data.skills or points()==0: return false
+	if item!=TOY and TOY not in data.skills: return false
+	if not warning.is_empty(): return false
+	var pending: bool = data.news
+	data.skills.append(item)
+	data.news = false
 	save()
+	if not warning.is_empty():
+		data.news = pending
+		data.skills.erase(item)
+		return false
 	return true
 
 func tea() -> bool:
 	return (data.victories+data.losses)%2==1
 
 func record(hit: bool, finished: bool):
-	if hit: data.touches += 1
+	if hit:
+		data.touches += 1
+		if data.touches%10==0 and data.skills.size()<3: data.news = true
 	if not finished: return
 	if hit:
 		data.victories += 1
@@ -50,6 +61,7 @@ func _latest(base: String, legacy := false) -> Dictionary:
 		if not legacy:
 			var valid := true
 			for key in data:
+				if key in ["news","feats","souvenir","calm"] and not m.has(key): continue
 				if data[key] is int:
 					if typeof(m.get(key)) not in [TYPE_INT,TYPE_FLOAT]: valid = false
 				elif typeof(m.get(key))!=typeof(data[key]): valid = false
@@ -79,6 +91,10 @@ func restore(base: String, old := ""):
 		if not m.has(key): continue
 		if data[key] is int: data[key] = int(m[key])
 		elif typeof(m[key])==typeof(data[key]): data[key] = m[key]
+	if not m.has("feats"):
+		if data.blocks>0: data.feats |= 1
+		if data.touches>0: data.feats |= 2
+		if data.victories>0: data.feats |= 128
 	if generation==0: save()
 
 func save():
