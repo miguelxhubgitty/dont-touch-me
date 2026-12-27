@@ -250,3 +250,24 @@ Tap the reader to provoke him. Drag across the blade and release. On “Again!�
 - [Duel.pose and foreground](../rivalry/three/duel.gd) move the actor, shoulder and shadow together and place the parry ring at the swipe. A miss sweeps along the attack direction. The first vertical follow-through crossed the score in landscape, and the low draw put the guard below the floor. Adjusted the reach and height and attached the glint and trace to the centre of the clipped tip on the [mesh](../rivalry/three/model.gd).
 - [Match checks](../rivalry/three/check_duel.gd) passed headless and in the Windows renderer at 450 × 756 and 900 × 504. Across eight directions and three stances the tip was closest on the final sample in each 55-sample pass. The projected swipe segment came within 7.1 logical pixels of centre on each pass and stayed at least 73 logical pixels long. Pairs, triples, footwork, both shutouts, guard, replay, slower play, cancellation, held input and both pointer types passed. The optional taunt, comparison and original single exchange checks also passed.
 - The fast tier passed 15 suites and 12 scenarios. Scripted local Chromium mouse and simulated touch each reached 3–0 through the first moving pair in portrait and landscape. Physical phone timing and player comfort still need review. No changes to the match schedule, score, Alpha data or Build 2.
+
+### Build 2 · Rematch
+
+Approved for the experimental duel. At b6faf7b [duel.gd](../rivalry/three/duel.gd) resets every match to the book. [Tactics](../rivalry/three/tactics.gd) can call a cheek within that match. The earlier [room](../rivalry/room.gd) holds the practice record and distraction toy. Keep the fixed camera, Impact C strikes, steps, blade picking and combination rules. Make the rematch feel personal.
+
+    Read the newest valid isolated record, or start empty for a disposable trial.
+    Take forward earlier lab totals and bought toys once. Leave that lab intact.
+    Read or sip tea. Hint at a single remembered guess. A free poke starts a new score.
+    Commit one answer before his tell, with two ordinary turns between attempts.
+        Same cheek on three of four replies -> cover that cheek on an ordinary opening.
+        Three early catches in four -> check a familiar wind-up, then swing normally.
+        Two pairs cut short on their first stroke -> try a different single without stepping.
+    Spend the evidence when shown. Perfect parries still clear every defence.
+    Offer the wind-up toy on regular openings. Unlock for one point or use it if owned.
+    He follows it and drops his guard. Score only a separate, real body tap.
+    Save earned hits, skills, outcomes, known cuts and one unspent guess, never a gesture.
+    Count every tenth hit toward skill credit, even across defeats and restarts.
+    At ten on either side save the result once. Retire an unused inherited hunch.
+    Return to the other pastime. A relaunch also starts quietly with no partial score.
+
+Check rematches, switching cheeks, familiar and unfamiliar cuts, perfect overrides, controlled delays, toy cooldown and upgrades, repeated input, both verdicts, interrupted and stale saves, fallback and disposable runs. Exercise normal and slow timings in both layouts with both pointer types. Keep the previous comparison scenes isolated. No additional weapons, Alpha changes or release work.
