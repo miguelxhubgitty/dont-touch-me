@@ -437,3 +437,23 @@ The lab works without private files. With the licensed Cozy SFX Complete WAV arc
 - Desktop Windows OpenGL captures at 450 × 756 and 900 × 504. A scripted match earned the duck and an umbrella in landscape. A separate portrait launch restored ten hits, one victory, the duck and the same sketch bits, then used the distraction to score. A fresh portrait fight also covered a miss on the player's side. An eight-second sampled muted interval contained no audible samples. The desktop recordings are private. They use scripted input and the game mix.
 - Desktop Chrome with scripted mouse and emulated touch, reading only the rendered picture. Repeated swipes lost 6–10 and 3–10. A later, deliberate strategy won 10–5. Repeated right-cheek taps met two correct guards. Focused runs in both orientations won, returned the balloon, bought the duck, reloaded, inspected settings and used the duck. These examples do not estimate human difficulty. Direct Windows mouse inspection covered opening, pause, slower play and a locked hint. The desktop tool's latency precluded manual reaction timing.
 - Review question. The return and embarrassed blink give the player a distinct payoff. The opponent can deny a predictable poke, yet a very accurate defender can keep him scoreless. Assess the challenge and desire for a rematch before changing scoring. Physical fingers, acoustic listening, human enjoyment, other platforms and production packaging are unverified. No merge or release.
+
+## Build 5.5 · Read the return
+
+The owner approved a more challenging opponent in the combined experiment before another weapon. In [Build 5's chooser](../rivalry/three/tactics.gd) a cheek gets three votes out of four and a centre poke falls on either side of a single pixel. Every neutral shield catch then goes back through the regular schedule. In [the duel](../rivalry/three/duel.gd), all hits of a combination share one range. A perfectly timed parry ends the sequence, while an accurate but repetitive defender can answer the same way all match. Both new Windows browser baselines at 1138544 won 10–0 using the picture to block and a fixed relative poke.
+
+Keep his points earned through real contact. Let him read the return poke, make a visible bet and press after a correct catch. Use the existing sword, buckler, feint, boxing and balloon performances. Give a successful defender a change of rhythm and sometimes a change of range within the same combination.
+
+    after a settled reply, remember the body-relative lane of the poke
+    before the next attack, consider repetition or a clear alternation
+        commit a visible guard before the player acts, allow an exposed cheek
+        if a player breaks pairs on a fixed beat, vary a familiar preparation
+    on a tap into the visible shield, deny the poke without scoring
+        use that extra turn for a counterpunch when the range budget allows
+        telegraph the actual blow, keep a perfect block and the duck useful
+    after sustained success, occasionally finish a sword pair with the gloves
+        choose the follow-up from prior strokes, reserve a clean attack between tricks
+        reward a perfect opening parry by cancelling the whole sequence
+    settle just once, ease off after misses and reclaim the eight leads
+
+Preserve all eight camera-relative sword paths, the full 0.90-second live interval, the first honest boxing lesson, at least one throw and close exchange even in a shutout, the separate drills, scores, skill prices and existing saves. No reading a live finger, invisible cover, automatic point for a prediction, or pressure spiral on a struggling player. Preserve delayed and reduced effects, focus, resize, pause, fresh gestures and deliberate changes of tactic. Check the defensive answer on the actual projected body. Measure guards, committed follow-ups and points for predictable, responsive, hesitant and expert play. Compare both orientations on screen and separate scripted evidence from manual evaluation. Keep Alpha, releases and M4 out of scope.
