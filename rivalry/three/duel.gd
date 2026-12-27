@@ -877,7 +877,7 @@ func remark(bet: int) -> String:
 		1: return "Right again?"
 		Tactics.HESITATE,Tactics.SWEEP,Tactics.CHOP: return "Ready?"
 		Tactics.SINGLE: return "You keep breaking my pairs."
-	return "First to 10"
+	return "First to 10 · Block, then tap him" if mixed else "First to 10"
 
 func draw_hud():
 	if scraps.page!="":
@@ -928,13 +928,11 @@ func draw_hud():
 			elif phase<1.62:
 				scraps.victory_sign(self)
 		if mode=="hit" and record.data.skills.size()<3:
-			var value: int = record.data.touches%10
+			var value: int = 0 if record.points()>0 else record.data.touches%10
 			label(Vector2(screen.x/2,69*unit),scraps.goal(self),TEAL,15)
 			for i in 10:
 				var pip := Vector2(screen.x/2+(i-4.5)*12*unit,84*unit)
 				hud.draw_circle(pip,4*unit,Model.BRASS if i<value or value==0 else Color("e4d7c7"),true,-1,true)
-		if scraps.preview_time>clock and mode in ["hit","block","result"]:
-			label(Vector2(screen.x/2,screen.y-54*unit),"New sketch · "+scraps.preview,TEAL,15)
 		if mode=="miss" and tactics.misses>=2:
 			label(Vector2(screen.x/2,69*unit),"Try Slower play in the … menu",RUST,15)
 	var mid := screen.x/2
@@ -1031,7 +1029,8 @@ func draw_hud():
 		pastime.duck(hud,screen/2+Vector2(run,99*unit),unit,clock,travel_back)
 	if hint!="":
 		label(Vector2(mid,minf(screen.y-26*unit,screen.y/2+216*unit)),hint,color,22 if mode=="result" else 18)
-	if mode!="block" or phase<RECOVER: draw_contact(not ranged and not record.data.calm)
+	if mode!="block" or phase<RECOVER: draw_contact(not ranged and not boxing and not record.data.calm)
+	if mixed: scraps.notice(self)
 
 func visible_tip() -> Vector2:
 	return camera.unproject_position(rig.sword.to_global(Model.TIP))
@@ -1054,15 +1053,16 @@ func foreground():
 			for side in [-1,0,1]:
 				var dir := Vector2.from_angle(-PI/2+0.81*side)*unit
 				hud.draw_line(pop+dir*27,pop+dir*(27+54*(1-u)),RUST,4*unit,true)
-		var ring := 18+90*(1.0-pow(1.0-u,3))
+		var ring := 18+(54 if boxing else 90)*(1.0-pow(1.0-u,3))
 		for i in 2:
 			var radius := (ring-12*i)*unit
 			var ink := Color("bf762d") if i==0 else Model.IVORY
 			hud.draw_arc(anchor,radius,0,TAU,72,Color(ink,1-u),unit*(5-3*u),true)
 		for i in 12:
 			var ray := Vector2.from_angle(TAU*i/12+0.27)*unit
+			if boxing and i%2!=0: continue
 			var tail := anchor+ray*ring
-			hud.draw_line(tail,tail+ray*(45 if i%3 else 81)*(1-u),Color(Model.BRASS,1-u),3*unit,true)
+			hud.draw_line(tail,tail+ray*(27 if boxing else (45 if i%3 else 81))*(1-u),Color(Model.BRASS,1-u),3*unit,true)
 	elif mode=="miss" and phase<PASS:
 		var point := screen/2+contact*unit
 		var u := phase/PASS

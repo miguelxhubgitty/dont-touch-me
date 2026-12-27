@@ -135,15 +135,15 @@ func goal(d) -> String:
 	if m.skills.size()==3: return "All tricks learned · %d hits" % m.touches
 	var next := "Wind-up Duck"
 	if M.TOY in m.skills:
-		next = "a duck upgrade" if m.skills.size()==1 else ("Rebound" if M.LONGER in m.skills else "Longer lure")
-	if d.record.points()>0: return "Ready to learn · "+next
+		next = "Duck upgrade" if m.skills.size()==1 else ("Rebound" if M.LONGER in m.skills else "Longer lure")
+	if d.record.points()>0: return "Ready in Tricks · "+next
 	var need: int = 10-m.touches%10
-	return "%d more %s for %s" % [need,"hit" if need==1 else "hits",next]
+	return "%d more %s for %s" % [need,"hit" if need==1 else "hits","a duck upgrade" if next=="Duck upgrade" else next]
 
 func progress(d,y: float,animated: bool):
 	if d.record.data.skills.size()==3: return
 	var total: int = d.record.data.touches%10
-	if d.record.points()>0 and total==0: total = 10
+	if d.record.points()>0: total = 10
 	var live: float = elapsed if animated and not d.record.data.calm else 1.8
 	for i in 10:
 		var pressed := smoothstep(0.045*i,0.045*i+0.18,live) if i<total else 0.0
@@ -151,6 +151,23 @@ func progress(d,y: float,animated: bool):
 		d.hud.draw_circle(point,4.0*d.unit,Color("d9cbb5"),true,-1,true)
 		if pressed>0:
 			d.hud.draw_circle(point,4.5*d.unit*pressed,GREEN,true,-1,true)
+
+# Keep the first parry reward above the contact flash. A successful
+# poke already has its next goal under the score, so use the free lower row.
+func notice(d):
+	if preview_time<=d.clock or d.mode not in ["block","reply","hit","result"]: return
+	var text := "New sketch · "+preview
+	var unit: float = d.unit
+	var y: float = unit*69
+	if d.mode in ["hit","result"]: y = minf(d.screen.y-unit*57,d.screen.y/2+unit*144)
+	var center := Vector2(d.screen.x/2,y)
+	var width := ThemeDB.fallback_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,maxi(12,roundi(15*unit))).x
+	var box := StyleBoxFlat.new()
+	box.set_corner_radius_all(roundi(12*unit))
+	box.bg_color = PAPER
+	var size := Vector2(width+36*unit,25*unit)
+	d.hud.draw_style_box(box,Rect2(center-size/2,size))
+	d.label(center,text,GREEN,15)
 
 func draw(d):
 	var m: Dictionary = d.record.data
