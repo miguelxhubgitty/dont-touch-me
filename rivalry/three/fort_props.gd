@@ -35,20 +35,12 @@ func build(room, rig):
 	for side in [-1,1]:
 		rig._ball(plank,Vector3(1.287*side,0.036,0.117),Vector3(0.063,0.063,0.027),TRIM)
 		rig._box(plank,Vector3(0.756*side,-0.054,0.117),Vector3(0.405,0.018,0.009),TRIM)
-	# Oversized cloth popper. A striped seam and curled ribbon show its spin.
 	room.add_child(arm)
 	room.add_child(fist)
 	rig._ball(arm,Vector3.ZERO,Vector3.ONE,rig.INK)
 	rig._ball(fist,Vector3.ZERO,Vector3(0.207,0.194,0.195),rig.INK)
 	room.add_child(ball)
-	rig._ball(ball,Vector3.ZERO,Vector3.ONE*RADIUS,Color("803635"))
-	rig._ball(ball,Vector3(0,0.018,0.009),Vector3.ONE*0.252,Color("d9513c"))
-	rig._ball(ball,Vector3.ZERO,Vector3(0.27,0.09,0.27),GOLD)
-	rig._ball(ball,Vector3(-0.081,0.153,0.18),Vector3(0.063,0.027,0.036),Color("ffaf84"))
-	rig._box(ball,Vector3(0,0.27,0),Vector3(0.135,0.09,0.162),TRIM)
-	for j in 3:
-		var tail = rig._box(ball,Vector3(0.027*j,0.324+0.054*j,0),Vector3(0.09,0.045,0.045),GOLD)
-		tail.rotation.z = -0.63 if j==1 else 0.63
+	_balloon(rig)
 	# Local +Y runs down the bat toward the hand. Its origin is the barrel.
 	room.add_child(bat)
 	var offset := -0.225
@@ -66,6 +58,44 @@ func build(room, rig):
 		stripe.bottom_radius = 0.117
 		stripe.height = 0.036
 		rig._solid(bat,stripe,Vector3(0,y,0),GOLD)
+
+# Bottom-heavy latex, a tied neck and glints. Rotate and deform the entire
+# shape together. Keep the widest part at the radius used for bat contact.
+func _balloon(rig):
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SIDES := 36
+	const RINGS := 27
+	for row in RINGS+1:
+		var h := float(row)/RINGS
+		var y := -cos(h*PI)
+		var radius := sin(h*PI)*(1.0-0.42*maxf(0,y))
+		for i in SIDES:
+			var angle := TAU*i/SIDES
+			var x := radius*cos(angle)
+			var z := radius*sin(angle)
+			var light := clampf(0.51+0.36*y-0.27*x,0,1)
+			var tint := Color("146496").lerp(Color("50d6ee"),light)
+			var rim := smoothstep(0.0,0.45,absf(z))
+			tint = Color("19516d").lerp(tint,0.27+0.73*rim)
+			if y<0.0: tint = tint.lerp(Color("76e0f1"),0.36*smoothstep(0.63,1.0,-y))
+			mesh.set_color(tint)
+			mesh.add_vertex(Vector3(x,y*(1.26 if y>0 else 1.0),z)*RADIUS)
+			if row>0:
+				var a := row*SIDES+i
+				var b := row*SIDES+(i+1)%SIDES
+				for k in [a,b,b-SIDES,a,b-SIDES,a-SIDES]: mesh.add_index(k)
+	mesh.set_material(rig.paint)
+	rig._attach(ball,mesh.commit(),Vector3.ZERO)
+	var tie := CylinderMesh.new()
+	tie.top_radius = 0.09
+	tie.bottom_radius = 0.036
+	tie.height = 0.099
+	rig._solid(ball,tie,Vector3(0.027,0.378,0),Color("3fc3e5")).rotation.z = -0.54
+	rig._ball(ball,Vector3(0,0.324,0),Vector3(0.072,0.045,0.072),Color("165d87"))
+	rig._ball(ball,Vector3(-0.09,0.117,0.171),Vector3(0.063,0.031,0.027),Color("e0faff"))
+	rig._ball(ball,Vector3(-0.018,0.171,0.153),Vector3.ONE*0.018,Color("dcfffd"))
+	rig._ball(ball,Vector3(0.108,-0.117,0.207),Vector3(0.036,0.018,0.018),Color("90e3f5"))
 
 func cover(amount: float, burst: float, scatter: float):
 	shadow.visible = amount>0 and scatter<1
@@ -102,7 +132,7 @@ func toss(at: Vector3, spin: float, size: float, squash: float):
 	shade.scale = Vector3.ONE*maxf(0.01,size*(1.0-smoothstep(2.16,2.7,at.z)))
 	ball.position = at
 	ball.rotation.z = spin
-	ball.scale = Vector3(1.0+squash,1.0-squash,1)*maxf(size,0.01)
+	ball.scale = Vector3(1.0+squash,1.0-squash,1.0+0.36*squash)*maxf(size,0.01)
 
 func swing(camera: Camera3D, tip: Vector2, handle: Vector2, amount: float):
 	bat.visible = amount>0.01

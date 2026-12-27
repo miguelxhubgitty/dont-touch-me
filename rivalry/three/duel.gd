@@ -16,6 +16,10 @@ var scraps := preload("res://three/scraps.gd").new()
 var gloves := preload("res://three/boxing.gd").new()
 var mixed := true
 var boxing := false
+var shot := preload("res://three/return_shot.gd").new()
+var ranged := false
+var practice_return := false
+var drill_outcome := ""
 var exchanges := 0
 var jab_ready := false
 var jab_time := 0.0
@@ -69,8 +73,12 @@ var taunt_trial := "--taunt" in OS.get_cmdline_user_args()
 func _ready():
 	start_visit()
 	mixed = pastime!=null
-	if mixed and not OS.has_feature("web"):
-		get_window().title = "DTM · Build 3.5 · "+("Feint practice" if practice_feints else "Read the room"+(" · Practice" if record.prefix.is_empty() else ""))
+	if not OS.has_feature("web") and (mixed or practice_return):
+		var title := "Balloon practice" if practice_return else "The Living Duel"
+		if practice_feints: title = "Feint practice"
+		elif mixed and record.prefix.is_empty(): title += " · Practice"
+		get_window().title = "DTM · Build 5 · "+title
+	shot.build(self)
 	gloves.build(self,rig)
 	disc = rig.buckler(self)
 	super._ready()
@@ -124,6 +132,9 @@ func _notification(what):
 func restart_cut():
 	# A pause or rotation can eat a swipe. Re-cue this same cut, including
 	# its original guard decision, without rolling a new turn.
+	if ranged:
+		shot.recue(self)
+		return
 	if mode=="cut":
 		plan.erase("fake")
 		brace()
@@ -139,14 +150,25 @@ func direction() -> Vector2:
 
 func prepare():
 	sent_back = false
-	var was_boxing := boxing
+	var putting_away := boxing or ranged
+	shot.root.visible = false
 	exchanges += 1
 	var first := 2 if visit%3==1 else 1
 	var next := 5+visit%3
-	boxing = mixed and (exchanges in [first,next] or (exchanges>10 and exchanges%3==2))
+	ranged = practice_return or (mixed and not practice_feints and exchanges==next)
+	boxing = mixed and (exchanges==first or (exchanges>10 and exchanges%3==2))
 	if practice_feints: boxing = exchanges%2==0
 	took_bait = false
-	drawing_sword = was_boxing and not boxing
+	drawing_sword = putting_away and not boxing and not ranged
+	guard = 0
+	cut = 0
+	more = false
+	perfect = false
+	if ranged:
+		plan = {"easy":not practice_return and tactics.misses>=2,"cuts":[],"hop":-1,"guard":0,"answer":0}
+		feedback = ""
+		shot.begin(self,1 if visit%2==0 else -1)
+		return
 	if boxing:
 		var punches := [gloves.RISE] if exchanges==first else [gloves.JAB,gloves.HOOK]
 		if visit%3==2:
@@ -176,10 +198,6 @@ func prepare():
 			early_swings = 0
 			tactics.last_answer = tactics.turns
 	if plan.answer in [Tactics.HESITATE,Tactics.SINGLE]: checkpoint()
-	guard = 0
-	cut = 0
-	more = false
-	perfect = false
 	if plan.hop==0:
 		begin_step()
 	else: brace()
@@ -234,6 +252,9 @@ func _input(event):
 	super._input(event)
 
 func drag(p: Vector2):
+	if ranged:
+		shot.drag(self,p)
+		return
 	if mixed and not paused and mode=="brace" and not trace.is_empty() and p.distance_to(wind_origin)>=36*unit:
 		if phase<wind-0.18: rushed = true
 		if bait_live(): took_bait = true
@@ -300,11 +321,11 @@ func resolve(outcome: String):
 	if boxing:
 		gloves.hold(current)
 		contact = (gloves.center-screen/2)/unit
-	elif outcome=="miss":
+	elif not ranged and outcome=="miss":
 		var hit := Geometry2D.get_closest_point_to_segment(screen/2,steel.edge[0],steel.edge[1])
 		contact = (hit-screen/2)/unit
 	start = current
-	if not boxing and outcome=="miss" and cut==0 and plan.cuts.size()==2: tactics.broken = 0
+	if not ranged and not boxing and outcome=="miss" and cut==0 and plan.cuts.size()==2: tactics.broken = 0
 	if mode=="toy":
 		toy_end = clock
 		exit_x = toy_x()
@@ -313,6 +334,11 @@ func resolve(outcome: String):
 		record.data.tricked = mode=="toy"
 		if mode!="toy": wary = false
 	tactics.resolve(outcome)
+	if practice_return:
+		drill_outcome = outcome
+		change(outcome)
+		cue("squish" if outcome in ["hit","miss"] else "slide",1.17 if outcome=="hit" else 0.81)
+		return
 	record.record(outcome=="hit",tactics.over())
 	if mixed and outcome=="hit":
 		scraps.earn(self,1)
@@ -325,10 +351,11 @@ func resolve(outcome: String):
 	checkpoint()
 	change(outcome)
 	if outcome=="hit": cue("squish",1.17)
-	if outcome=="miss": cue("jump_land",0.81)
+	if outcome=="miss": cue("squish" if ranged else "jump_land",0.81)
 	if outcome=="guarded": cue("box_raise",1.44)
 
 func offer_toy() -> bool:
+	if ranged or practice_return: return false
 	if mixed:
 		if toy_cooldown>0 or toy_turn==exchanges or Memory.TOY not in record.data.skills: return false
 		# Every sword lead still plays. A duck can interrupt the next cut.
@@ -380,6 +407,14 @@ func press(p: Vector2):
 			record.data.muted = muted
 			record.data.slow = slow
 			record.save()
+		return
+	if mode=="ready" and practice_return:
+		if on_body(p):
+			prepare()
+			cue("tap_success")
+		return
+	if ranged and mode in ["brace","cut"]:
+		shot.press(self,p)
 		return
 	if mode=="reading" and on_body(p):
 		exchanges = 0
@@ -436,10 +471,15 @@ func step(delta: float):
 	clock += delta
 	toy_cooldown = maxf(0.0,toy_cooldown-delta)
 	var prev := phase
-	phase += delta * (0.625 if slow and mode in ["brace","cut","reply","hop","taunt","toy"] else 1.0)
+	var timed := mode in ["brace","cut","reply","hop","taunt","toy"] or (ranged and mode in ["block","glance"])
+	phase += delta*(0.625 if slow and timed else 1.0)*(shot.speed if ranged and mode=="cut" else 1.0)
 	# Evaluate the outgoing pose up to the boundary before changing states.
 	var before := mode
 	pose()
+	if ranged and mode in ["brace","cut","block","glance"]:
+		shot.step(self,prev)
+		if mode!=before: pose()
+		return
 	match mode:
 		"notice":
 			if phase>=1.35: prepare()
@@ -487,18 +527,25 @@ func step(delta: float):
 					phase = 0
 					cue("jump_land")
 				else: resolve("escape")
-		"miss","hit","escape","guarded":
+		"miss","hit","escape","guarded","away":
 			if phase>=SETTLE:
 				start = current
 				guard = 0
-				if tactics.over():
-					ended_boxing = boxing
+				if practice_return:
+					ranged = false
+					shot.root.visible = false
+					clear_pointer()
+					change("ready")
+				elif tactics.over():
+					ended_boxing = boxing or ranged
 					boxing = false
+					ranged = false
+					shot.root.visible = false
 					launch_x = x
 					change("result")
 				elif mixed and record.data.news:
 					scraps.offer(self,true)
-				elif not boxing and taunt_trial and mode=="miss" and tactics.blob%3==0:
+				elif not ranged and not boxing and taunt_trial and mode=="miss" and tactics.blob%3==0:
 					change("taunt")
 				else: prepare()
 		"taunt":
@@ -518,10 +565,20 @@ func training_visit() -> bool:
 	return mixed and record.data.blocks>0 and (record.data.streak>=3 or (record.data.victories+record.data.losses)%3==2)
 
 func pose():
+	if ranged or (practice_return and mode=="ready"):
+		var shot_pose := shot.pose(self) if ranged else Motion.drawn()
+		if mode=="ready":
+			shot_pose.squash = 0.012*sin(clock*2.07)
+			shot_pose.lid = 0.1+0.9*smoothstep(0,0.09,absf(fmod(clock,3.87)-2.43))
+		current = shot_pose
+		wink = 0
+		apply_pose(current,0,0,0)
+		if pastime: pastime.place(rig,record.tea(),has_cup(),0,0,record.data.bet,clock)
+		return
 	if mode in ["reading","notice"]:
 		disc.visible = false
 		super.pose()
-		if mixed and (mode=="reading" or visit%3!=1):
+		if practice_return or (mixed and (mode=="reading" or visit%3!=1)):
 			rig.fist.visible = false
 			rig.blade_shadow.visible = false
 		if mode=="notice":
@@ -709,7 +766,7 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 	rig.shoulder.rotation.y = p.twist
 	rig.fist.position = Vector3(0,0,1.026*wide)
 	rig.sword.rotation = Vector3(p.dip,p.yaw-p.twist,p.roll)
-	rig.fist.visible = not boxing and stow<1.0 and not (mode=="result" and ended_boxing)
+	rig.fist.visible = not ranged and not practice_return and not boxing and stow<1.0 and not (mode=="result" and ended_boxing)
 	if drawing_sword and mode=="hop" and cut==0:
 		rig.fist.scale = Vector3.ONE*maxf(0.01,smoothstep(0,0.18,phase))
 	elif drawing_sword and mode=="brace" and cut==0 and plan.hop!=0:
@@ -804,8 +861,8 @@ func draw_hud():
 			var fade := 1.0-smoothstep(3.6,4.5,phase)
 			label(screen/2-Vector2(0,99*unit),remark(record.data.bet),Color(Model.INK,fade),18)
 		return
-	draw_trail()
-	if not record.data.calm: foreground()
+	if not ranged: draw_trail()
+	if not record.data.calm and (not ranged or mode=="hit"): foreground()
 	if mixed:
 		if mode=="result":
 			if tactics.you==10:
@@ -848,7 +905,7 @@ func draw_hud():
 				elif tactics.blocks<3 or tactics.misses>0 or plan.easy: hint = "Swipe across the blade"
 			if boxing and mode=="cut" and phase>=OPEN:
 				gloves.guide(self)
-			elif mixed and mode=="cut" and phase>=OPEN:
+			elif not ranged and mixed and mode=="cut" and phase>=OPEN:
 				var center := steel.edge[0].lerp(steel.edge[1],0.54)
 				var normal := steel.edge[0].direction_to(steel.edge[1]).orthogonal()
 				for side in [-1,1]:
@@ -857,7 +914,7 @@ func draw_hud():
 						hud.draw_line(arrow,arrow+(-side*normal+normal.orthogonal()*tip)*8*unit,TEAL,3*unit,true)
 			if feedback!="" and feedback_until>clock: hint = feedback
 			if mixed and offer_toy(): draw_offer()
-			if mode=="cut" and phase>=PERFECT:
+			if not ranged and mode=="cut" and phase>=PERFECT:
 				var tip := gloves.center-Vector2.UP*gloves.radius if boxing else visible_tip()
 				for i in 4:
 					var ray := Vector2.from_angle(PI*i/2)*unit
@@ -895,6 +952,12 @@ func draw_hud():
 			hint = "You win!" if tactics.you>=Tactics.GOAL else "He wins!"
 			if tactics.you==Tactics.GOAL and record.data.touches%10==0:
 				hint += "   +1 skill point"
+	if ranged:
+		var water_hint := shot.draw(self)
+		if water_hint!="": hint = water_hint
+		shot.dripping(self)
+	elif practice_return and mode=="ready":
+		hint = "Tap him for another throw"
 	if clock-toy_end<0.27:
 		var u := (clock-toy_end)/0.27
 		var away := -1 if travel_back else 1
@@ -903,7 +966,7 @@ func draw_hud():
 		pastime.duck(hud,screen/2+Vector2(run,99*unit),unit,clock,travel_back)
 	if hint!="":
 		label(Vector2(mid,minf(screen.y-26*unit,screen.y/2+216*unit)),hint,color,22 if mode=="result" else 18)
-	draw_contact()
+	if mode!="block" or phase<RECOVER: draw_contact()
 
 func visible_tip() -> Vector2:
 	return camera.unproject_position(rig.sword.to_global(Model.TIP))

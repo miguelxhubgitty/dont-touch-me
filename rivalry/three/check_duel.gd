@@ -438,11 +438,32 @@ func combined(win: bool):
 	for turn in 10:
 		land()
 		assert(game.mode=="brace")
-		assert(game.boxing==(turn in [0,4]))
-		if not game.boxing: leads.append(game.direction())
+		assert(game.boxing==(turn==0))
+		if not game.boxing and not game.ranged: leads.append(game.direction())
 		advance(game.wind)
 		assert(game.mode=="cut")
-		if not win: advance(1.17)
+		if game.ranged:
+			assert(turn>=3 and turn<=8 and game.shot.root.visible)
+			assert(not game.rig.fist.visible and not game.gloves.gloves[0].visible)
+			var before: int = game.record.data.touches
+			if win:
+				advance(1.08)
+				await snapshot("duel-water")
+				var at: Vector2 = game.shot.centre
+				send(id,"down",at-Vector2.RIGHT*99*game.unit)
+				send(id,"drag",at+Vector2.RIGHT*99*game.unit)
+				assert(game.mode=="block")
+				advance(0.81)
+				await snapshot("duel-splash")
+				advance(0.459)
+				send(id,"up",body(1))
+				assert(game.mode=="reply" and game.record.data.touches==before)
+				tap(body(1),id)
+				assert(game.mode=="hit" and game.record.data.touches==before+1)
+			else:
+				advance(2.25)
+				assert(game.mode=="miss" and game.record.data.touches==before)
+		elif not win: advance(1.17)
 		else:
 			if game.boxing:
 				while game.mode=="cut":
@@ -670,11 +691,11 @@ func read_fakes():
 			game.tactics = Tactics.new()
 			game.tactics.misses = 2 if struggles else 0
 			game.visit = visit
-			game.exchanges = 4+visit%3
+			game.exchanges = 10
 			game.early_swings = 0
 			game.prepare()
-			assert(game.boxing and game.feinting()==(visit>0 and not struggles))
-			if not game.feinting() and visit==0: assert(game.plan.cuts==[game.gloves.JAB,game.gloves.HOOK])
+			assert(game.boxing and game.feinting()==(not struggles))
+			if struggles: assert(not game.feinting())
 	# Use the interactive drill's scheduler, then exercise each gesture on
 	# the real projection. Nothing can bank a contact before the reload.
 	game.practice_feints = true
