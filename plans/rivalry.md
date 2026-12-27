@@ -361,3 +361,11 @@ Continue the agreed sequence with a separately selectable disposable drill. The 
     return to an unhurried ready state and wait for another deliberate attempt
 
 Prove that a held pointer, background stroke, stale gesture, menu input, rotation or pause cannot return a ball or score. Exercise both directions, both outcomes, a glance, timeout, slow timing and a repeat via mouse and touch in both orientations. Check that the ball, impact and bat agree in rendered play. No aiming puzzle, permanent awards or mixed-range scheduler in the first test.
+
+### First barricade journal · cb572d5
+
+Run `pwsh -NoProfile -File rivalry/play.ps1 -Barricade` with optional `-Landscape`. Tap the reader. Once the ring appears, sweep through the middle, lift, then tap the exposed blob. Clip the rim for a neutral deflection. After a miss he gets a point. Tap again for a new attempt. The score is local to the drill, which waits between throws. The ordinary duel and the feint drill remain separate.
+
+The standalone exchange reuses the camera projection, pointer handling, profile-free controls, gaze and body ray. The barrel meets the stroke at contact. A return starts along the swipe, then bends toward the board. An initial tall arc intersected the score on wide displays. Scaling the height with available space keeps the whole streamer clear. A check now samples 46 positions on each arc. The fort, bat, ribbon and confetti use temporary geometry.
+
+Windows captures passed in portrait and landscape. Headless mouse and touch-event checks passed at 450×756, 900×504, 390×844 and 844×390 for clean returns, rim clips, misses, repeated inputs, background motion, held input, pausing, loss of focus, resize and timeouts. Scripted real-time mouse in landscape and emulated touch in portrait both returned and scored, missed and then clipped the rim to finish 1–1. Project fast passed on staged files (15 suites, 12 scenarios). No physical phone, uncoached evaluation or production build. Keep this one-throw prototype independent while assessing how frequently it belongs in a duel.
