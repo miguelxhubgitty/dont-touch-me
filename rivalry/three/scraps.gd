@@ -6,8 +6,8 @@ const PAPER := Color("fff8ea")
 const GREEN := Color("266861")
 const GOLD := Color("f1bd64")
 const RED := Color("b54235")
-const TITLES := ["Hands off!","Gotcha!","Return to sender","Cut short","Wrong side","Look over there!","Squeaked by","First victory"]
-const TASKS := ["Deflect a live attack","Land a counter poke","Block an uppercut, then poke","Perfect the first cut of a combo","Beat his cheek prediction","Poke during a duck distraction","Win from nine apiece","Win a duel"]
+const TITLES := ["Hands off!","Gotcha!","Return to sender","Cut short","Wrong side","Look over there!","Squeaked by","First victory","All washed up"]
+const TASKS := ["Deflect a live attack","Land a counter poke","Block an uppercut, then poke","Perfect the first cut of a combo","Beat his cheek prediction","Poke during a duck distraction","Win from nine apiece","Win a duel","Return the balloon, then poke"]
 var page := ""
 var back := ""
 var elapsed := 0.0
@@ -27,7 +27,8 @@ func earn(d,id: int):
 	m.feats |= 1<<id
 	latest = id
 	stamps.append(id)
-	m.souvenir = id
+	# A first soaking is worth remembering even if he also lost this duel.
+	if id==8 or 8 not in stamps: m.souvenir = id
 	preview = TITLES[id]
 	preview_time = d.clock+1.17
 
@@ -52,6 +53,7 @@ func tick(d,dt: float):
 		revealed += 1
 	elapsed += dt
 	if page=="reward" and old<0.54 and elapsed>=0.54: d.cue("prize",1.26)
+	if page=="demo" and prize==M.REBOUND and old<1.35 and elapsed>=1.35: d.cue("duck",0.99)
 	d.hud.queue_redraw()
 
 func press(d,p: Vector2):
@@ -105,7 +107,9 @@ func press(d,p: Vector2):
 		_:
 			if key.is_valid_int():
 				selected = int(key)
-				if page=="album": elapsed = 0
+				if page=="album":
+					elapsed = 0
+					d.hud.queue_redraw()
 				else: d.cue("tap_success")
 
 func at(d,x,y) -> Vector2:
@@ -121,10 +125,32 @@ func button(d,key: String,text: String,x,y,w,active := false):
 	d.label(rect.get_center(),text,PAPER if active else INK,16)
 
 func dare(m: Dictionary) -> String:
-	for i in [0,1,2,3,5,7,4,6]:
+	for i in [0,1,8,2,3,5,7,4,6]:
 		if i==5 and M.TOY not in m.skills: continue
 		if not (m.feats & (1<<i)): return "Try · "+TASKS[i]
-	return "All eight sketches earned!"
+	return "All nine sketches earned!"
+
+func goal(d) -> String:
+	var m: Dictionary = d.record.data
+	if m.skills.size()==3: return "All tricks learned · %d hits" % m.touches
+	var next := "Wind-up Duck"
+	if M.TOY in m.skills:
+		next = "a duck upgrade" if m.skills.size()==1 else ("Rebound" if M.LONGER in m.skills else "Longer lure")
+	if d.record.points()>0: return "Ready to learn · "+next
+	var need: int = 10-m.touches%10
+	return "%d more %s for %s" % [need,"hit" if need==1 else "hits",next]
+
+func progress(d,y: float,animated: bool):
+	if d.record.data.skills.size()==3: return
+	var total: int = d.record.data.touches%10
+	if d.record.points()>0 and total==0: total = 10
+	var live: float = elapsed if animated and not d.record.data.calm else 1.8
+	for i in 10:
+		var pressed := smoothstep(0.045*i,0.045*i+0.18,live) if i<total else 0.0
+		var point := at(d,(i-4.5)*13.5,y)
+		d.hud.draw_circle(point,4.0*d.unit,Color("d9cbb5"),true,-1,true)
+		if pressed>0:
+			d.hud.draw_circle(point,4.5*d.unit*pressed,GREEN,true,-1,true)
 
 func draw(d):
 	var m: Dictionary = d.record.data
@@ -134,18 +160,21 @@ func draw(d):
 	d.hud.draw_rect(Rect2(Vector2.ZERO,d.screen),PAPER)
 	if page=="album":
 		d.label(at(d,0,-149),"Rivalry scrapbook",INK,24)
-		for i in 8:
-			var loc := at(d,(i%4-1.5)*81,-91+int(i/4)*63)
-			var rect := Rect2(loc-Vector2(36,28)*d.unit,Vector2(72,56)*d.unit)
+		for i in TITLES.size():
+			var loc := at(d,(i-2)*72 if i<5 else (i-6.5)*72,-91 if i<5 else -28)
+			var rect := Rect2(loc-Vector2(32,28)*d.unit,Vector2(64,56)*d.unit)
 			d.hud.draw_rect(rect,GOLD if selected==i else Color("f1e5d3"))
+			buttons[str(i)] = rect
 			if m.feats & (1<<i):
-				buttons[str(i)] = rect
 				icon(d,loc,i,0.72,t if i==selected else 0.0)
 			else: d.label(loc,"?",INK,20)
-		if selected in range(8) and m.feats & (1<<selected):
+		if selected in range(TITLES.size()) and m.feats & (1<<selected):
 			icon(d,at(d,-135,51),selected,1.17,t)
 			d.label(at(d,36,32),TITLES[selected],GREEN,20)
 			d.label(at(d,36,60),TASKS[selected],INK,15)
+		elif selected in range(TITLES.size()):
+			d.label(at(d,0,30),"To earn this sketch",GREEN,18)
+			d.label(at(d,0,57),TASKS[selected],INK,16)
 		else: d.label(at(d,0,36),dare(m),GREEN,16)
 		d.label(at(d,0,94),"Best streak  %d  ·  Blocks  %d  ·  Hits  %d" % [m.best,m.blocks,m.touches],INK,15)
 		button(d,back,"Back",0,141,180,true)
@@ -157,10 +186,11 @@ func draw(d):
 			d.label(at(d,0,-12),"Another round?" if win else "He looks pleased.",GREEN,19)
 		else:
 			draw_stamps(d,t)
-		d.label(at(d,0,16),"Lifetime hits  %d  ·  %d to next point" % [m.touches,10-m.touches%10],INK,16)
-		d.label(at(d,0,46),dare(m),GREEN,16)
+		d.label(at(d,0,14),goal(d),INK,16)
+		progress(d,32,true)
+		d.label(at(d,0,52),dare(m),GREEN,15)
 		button(d,"album","Scrapbook",-85,91,162)
-		button(d,"shop","Tricks · %d pts"%points,85,91,162)
+		button(d,"shop",("Tricks · %d pt"%points if points==1 else "Tricks · %d pts"%points) if m.skills.size()<3 else "Your tricks",85,91,162,points>0 and m.skills.size()<3)
 		button(d,"rest","Let him rest",-85,143,162)
 		button(d,"play","Rematch",85,143,162,true)
 	else:
@@ -168,40 +198,26 @@ func draw(d):
 		var reveal := page=="reward"
 		var heading := ("Wind-up Duck" if prize==M.TOY else prize) if demo else ("+1 skill point!" if reveal else "Your tricks")
 		d.label(at(d,0,-144),heading,INK,27)
-		var bounce := sin(PI*clampf((t-0.18)/0.36,0,1))
-		var run := smoothstep(0.18,1.08,t)
+		show_trick(d,t,demo,reveal)
 		if demo:
-			run = fmod(t,2.7)/2.7
-			if prize==M.REBOUND: run = 1-absf(2*run-1)
-			if prize==M.LONGER: run = fmod(t,3.6)/3.6
-		if m.calm: run = 0.5
-		var pos := at(d,lerpf(-135,90,run),-73-bounce*18)
-		if reveal:
-			var key := at(d,-72+126*run,-72-36*bounce)
-			for side in [-1,1]:
-				d.hud.draw_arc(key+Vector2(9*side,-18)*d.unit,9*d.unit,0,TAU,27,GOLD,4*d.unit,true)
-			d.hud.draw_line(key,key-Vector2(0,18*d.unit),GOLD,6*d.unit,true)
-			if t<1.08:
-				for i in 9:
-					var axis: Vector2 = Vector2.from_angle(i*TAU/9)*d.unit
-					d.hud.draw_line(key+axis*36,key+axis*(36+18*bounce),GOLD,3*d.unit,true)
-		icon(d,at(d,-54+27*bounce,-72),1,1.08,t)
-		d.pastime.duck(d.hud,pos,d.unit*(1.26+bounce*0.27),t,demo and prize==M.REBOUND and fmod(t,2.7)>1.35)
-		if demo:
-			d.label(at(d,0,-9),"Use during wind-up or against a guard.",GREEN,18)
-			d.label(at(d,0,24),"Poke while he follows the duck.",INK,16)
+			d.label(at(d,0,-9),"Stop a punch, combo or guard.",GREEN,18)
+			d.label(at(d,0,24),"Tap the yellow button, then poke him.",INK,16)
 			if prize!=M.TOY:
 				d.label(at(d,0,63),"He looks for 0.9 s longer." if prize==M.LONGER else "Even a kick sends the duck back.",GREEN,16)
 			else:
-				d.label(at(d,0,63),"If he’s watching, land a normal poke first.",RED,15)
-			button(d,back,"Got it",0,126,216,true)
+				d.label(at(d,0,63),"If he’s wary, land a normal poke first.",RED,15)
+			button(d,back,"Back to the duel" if back=="continue" and mid_round else "Got it",0,126,216,true)
 		else:
-			d.label(at(d,0,-16),"Lifetime hits  %d   ·   %d %s available" % [m.touches,points,"point" if points==1 else "points"],GREEN,16)
+			var tally := "Lifetime hits  %d   ·   %d %s available" % [m.touches,points,"point" if points==1 else "points"]
+			if m.skills.size()==3: tally = "All tricks learned · %d hits" % m.touches
+			d.label(at(d,0,-16),tally,GREEN,16)
 			if reveal and t<0.54: return
 			if M.TOY not in m.skills:
 				d.label(at(d,0,18),"Interrupt a punch or a follow-up cut.",INK,16)
 				if points: button(d,M.TOY,"Unlock Wind-up Duck · 1 pt",0,69,288,true)
-				else: d.label(at(d,0,66),"%d more pokes to earn the duck" % (10-m.touches%10),INK,17)
+				else:
+					d.label(at(d,0,57),goal(d),INK,17)
+					progress(d,81,true)
 			else:
 				for i in 2:
 					var item: String = [M.LONGER,M.REBOUND][i]
@@ -211,6 +227,64 @@ func draw(d):
 					else: d.label(at(d,0,y),desc+(" · owned" if item in m.skills else " · 1 pt"),INK,16)
 			button(d,back,"Later" if reveal else "Back",0,135,171)
 	if d.record.warning!="": d.label(at(d,0,168),d.record.warning,RED,13)
+
+# A short preview on the reward page itself. Let the player see the
+# wind-up, his attention move, a longer roll and the second chance.
+func show_trick(d,t: float,demo: bool,reveal: bool):
+	var still: bool = d.record.data.calm
+	var repeat := 3.6 if prize==M.LONGER else 2.7
+	var cycle := fmod(t,repeat)/repeat
+	var run := 1.0
+	var back_again := false
+	if demo:
+		run = cycle
+		if prize==M.REBOUND:
+			run = 1.0-absf(2*cycle-1)
+			back_again = cycle>0.5
+	if reveal: run = smoothstep(0.54,1.17,t)
+	if still: run = 0.63
+	var x := lerpf(-117.0,117.0,run) if demo else lerpf(36.0,90.0,run)
+	var bob := 0.0 if still else absf(sin(t*13.5))*3.6
+	var bounce := 0.0
+	if reveal and not still: bounce = 18.0*sin(PI*smoothstep(0.54,0.99,t))
+	if demo and prize==M.REBOUND and not still: bounce = 27.0*sin(PI*smoothstep(0.36,0.63,cycle))
+	var centre := at(d,-54 if not demo else 0,-81 if reveal else -90)
+	var unit: float = d.unit
+	var aim := clampf((x-(0 if demo else -54))/90.0,-1,1)
+	var h: Node2D = d.hud
+	h.draw_set_transform(centre,aim*0.09,Vector2.ONE*unit)
+	var body := PackedVector2Array()
+	for i in 37:
+		var a := PI*i/36
+		body.append(Vector2(cos(a)*27,9-sin(a)*33))
+	for i in 19:
+		var a := PI*i/18
+		body.append(Vector2(-cos(a)*27,9+sin(a)*8))
+	h.draw_colored_polygon(body,INK)
+	for side in [-1,1]:
+		h.draw_circle(Vector2(side*9+aim*5,0),3.6,PAPER,true,-1,true)
+	h.draw_set_transform(Vector2.ZERO)
+	var duck := at(d,x,(-48.0 if demo else -72.0)-bounce-bob)
+	var scale_duck := 0.9 if demo else 1.26
+	if reveal and t<0.81 and not still:
+		# Wind the gold key into the toy, then let it take off.
+		var u := smoothstep(0.0,0.54,t)
+		var key := duck+Vector2(-81+66*u,-18-18*sin(PI*u))*unit
+		h.draw_set_transform(key,TAU*u,Vector2.ONE*unit)
+		for side in [-1,1]:
+			h.draw_arc(Vector2(9*side,0),9,0,TAU,27,GOLD,4,true)
+		h.draw_line(Vector2.ZERO,Vector2(0,18),GOLD,6,true)
+		h.draw_set_transform(Vector2.ZERO)
+		var flare := smoothstep(0.45,0.81,t)
+		if flare>0:
+			for i in 9:
+				var axis: Vector2 = Vector2.from_angle(i*TAU/9)*unit
+				h.draw_line(duck+axis*(27+18*flare),duck+axis*(45+9*flare),Color(GOLD,1-flare),3*unit,true)
+	if not still and (demo or bounce>0):
+		for i in [-1,1]:
+			var trail := duck+Vector2(36 if back_again else -36,6*i)*unit
+			h.draw_line(trail,trail+Vector2(18 if back_again else -18,0)*unit,GOLD,2.7*unit,true)
+	d.pastime.duck(h,duck,unit*scale_duck,0.0 if still else t,back_again)
 
 func draw_stamps(d,t: float):
 	var total := stamps.size()
@@ -262,6 +336,10 @@ func visit(d,id: int):
 			h.draw_set_transform(Vector2.ZERO)
 			return
 	match id:
+		8:
+			# The next quiet room remembers the soaking.
+			h.draw_set_transform(middle+Vector2(0,-54-3*beat)*s,0.09*beat-0.135,Vector2.ONE*s)
+			rain_cover(h,1.0)
 		0,1:
 			var spot := Vector2(36-beat*9,3)
 			h.draw_circle(spot,9,INK)
@@ -305,6 +383,9 @@ func icon(d,pos: Vector2,id: int,scale_factor: float,t: float):
 	for side in [-1,1]:
 		h.draw_circle(Vector2(side*7+3*k,1),3,PAPER)
 	match id:
+		8:
+			h.draw_set_transform(pos+Vector2(0,-19-2*k)*scale_factor*d.unit,0.09*k-0.135,Vector2.ONE*0.405*scale_factor*d.unit)
+			rain_cover(h,0.63)
 		0,1,2:
 			var spot := Vector2(24-k*9,10-k*(24 if id==2 else 0))
 			if id==0: spot = Vector2(-21,-9+9*k)
@@ -327,3 +408,23 @@ func icon(d,pos: Vector2,id: int,scale_factor: float,t: float):
 		7:
 			h.draw_colored_polygon(PackedVector2Array([Vector2(-15,-12),Vector2(-19,-27),Vector2(-7,-21),Vector2(0,-30-4*k),Vector2(7,-21),Vector2(19,-27),Vector2(15,-12)]),GOLD)
 	h.draw_set_transform(Vector2.ZERO)
+
+func rain_cover(h: Node2D,handle: float):
+	# A wonky little umbrella held clear of the eyes and the book.
+	var cyan := Color("2995ac")
+	var shade := Color("185571")
+	h.draw_line(Vector2(0,-32),Vector2(0,0),shade,4,true)
+	h.draw_line(Vector2(0,0),Vector2(51,0),shade,3,true)
+	h.draw_line(Vector2(51,0),Vector2(51,63*handle),shade,4,true)
+	h.draw_arc(Vector2(44,63*handle),7,0,PI,12,shade,4,true)
+	for i in 4:
+		var cloth := PackedVector2Array()
+		for point in 10:
+			var x := (float(point)/9+i-2)*27
+			cloth.append(Vector2(x,-27*sqrt(maxf(0,1-pow(x/54,2)))))
+		for point in 10:
+			var x := (float(9-point)/9+i-2)*27
+			cloth.append(Vector2(x,4.5+3.6*cos(PI*point/4.5)))
+		h.draw_colored_polygon(cloth,cyan if i%2==0 else Color("7ed6df"))
+		h.draw_polyline(cloth,shade,1.98,true)
+	h.draw_circle(Vector2(0,-31),3.6,GOLD,true,-1,true)

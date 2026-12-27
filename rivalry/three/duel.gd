@@ -384,6 +384,7 @@ func resolve(outcome: String):
 		if boxing and gloves.punch==gloves.RISE and mode=="reply": scraps.earn(self,2)
 		if guard and mode=="reply": scraps.earn(self,4)
 		if mode=="toy": scraps.earn(self,5)
+		if ranged and shot.soaked: scraps.earn(self,8)
 		if tactics.over():
 			if tactics.blob==9: scraps.earn(self,6)
 			scraps.earn(self,7)
@@ -858,11 +859,14 @@ func draw_offer(in_pause := false):
 	var rect := toy_button(in_pause)
 	toy_style.set_corner_radius_all(roundi(24*unit))
 	toy_style.bg_color = Color("f1c37c")
-	hud.draw_style_box(toy_style,rect)
 	var text := "Throw toy"
 	if mixed:
-		text = "Break guard" if mode=="reply" else "Distract him"
-		if wary: text = "Use Rebound" if Memory.REBOUND in record.data.skills else "He’s watching!"
+		text = "Distract the guard" if mode=="reply" else ("Stop the punch" if boxing else "Break the combo")
+		if wary:
+			text = "Use Rebound" if Memory.REBOUND in record.data.skills else "He’ll kick it!"
+			if Memory.REBOUND not in record.data.skills:
+				toy_style.bg_color = Color("efad87")
+	hud.draw_style_box(toy_style,rect)
 	if can_unlock(): text = "Unlock toy · 1 point" if in_pause else "Unlock & toss · 1 pt"
 	pastime.duck(hud,rect.get_center()-Vector2(90*unit,0),unit*0.63,0)
 	label(rect.get_center()+Vector2(14*unit,0),text,Model.INK,17)
@@ -905,13 +909,14 @@ func draw_hud():
 		if mixed:
 			var return_gag: int = record.data.souvenir
 			if record.data.tricked: return_gag = 5
-			elif record.data.bet in [-1,1]: return_gag = 4
-			elif training_visit() and record.data.streak<3: return_gag = -1
-			if return_gag in range(8) or record.data.streak>=3: scraps.visit(self,return_gag)
+			elif return_gag!=8:
+				if record.data.bet in [-1,1]: return_gag = 4
+				elif training_visit() and record.data.streak<3: return_gag = -1
+			if return_gag in range(scraps.TITLES.size()) or record.data.streak>=3: scraps.visit(self,return_gag)
 		# A short aside on arrival. Let the quiet room go quiet again.
 		if record.data.bet and phase<4.5:
 			var fade := 1.0-smoothstep(3.6,4.5,phase)
-			label(screen/2-Vector2(0,99*unit),remark(record.data.bet),Color(Model.INK,fade),18)
+			label(screen/2-Vector2(0,(117 if record.data.souvenir==8 else 99)*unit),remark(record.data.bet),Color(Model.INK,fade),18)
 		return
 	if mixed: Attitude.sweat(self)
 	if not ranged: draw_trail()
@@ -922,9 +927,9 @@ func draw_hud():
 				scraps.visit(self,7)
 			elif phase<1.62:
 				scraps.victory_sign(self)
-		if mode=="hit":
+		if mode=="hit" and record.data.skills.size()<3:
 			var value: int = record.data.touches%10
-			label(Vector2(screen.x/2,69*unit),"%d / 10 toward a point" % (10 if value==0 else value),TEAL,15)
+			label(Vector2(screen.x/2,69*unit),scraps.goal(self),TEAL,15)
 			for i in 10:
 				var pip := Vector2(screen.x/2+(i-4.5)*12*unit,84*unit)
 				hud.draw_circle(pip,4*unit,Model.BRASS if i<value or value==0 else Color("e4d7c7"),true,-1,true)
@@ -967,6 +972,8 @@ func draw_hud():
 						hud.draw_line(arrow,arrow+(-side*normal+normal.orthogonal()*tip)*8*unit,TEAL,3*unit,true)
 			if feedback!="" and feedback_until>clock: hint = feedback
 			if mixed and offer_toy(): draw_offer()
+			elif mixed and mode=="brace" and (boxing or cut>0) and not feinting() and toy_cooldown>0:
+				label(Vector2(mid,69*unit),"Duck in %d s" % ceili(toy_cooldown),TEAL,15)
 			if not ranged and mode=="cut" and phase>=PERFECT:
 				var tip := gloves.center-Vector2.UP*gloves.radius if boxing else visible_tip()
 				for i in 4:
@@ -981,6 +988,7 @@ func draw_hud():
 			if offer_toy(): draw_offer()
 		"toy":
 			hint = "He's distracted! Tap him!"
+			if bouncing: hint = "It came back! Tap him!"
 			if sent_back: hint = "Wait for the rebound!" if rebound else "He kicked it away!"
 			color = RUST if sent_back else TEAL
 			var at := screen/2+Vector2(135*toy_x(),99)*unit
@@ -990,12 +998,16 @@ func draw_hud():
 			hud.draw_set_transform(at+Vector2(0,18*unit),0,Vector2(1,0.18))
 			hud.draw_circle(Vector2.ZERO,24*unit,Color("69401d36"),true,-1,true)
 			hud.draw_set_transform(Vector2.ZERO)
-			pastime.duck(hud,at-Vector2(0,bounce*unit),unit,phase,bouncing)
+			pastime.duck(hud,at-Vector2(0,bounce*unit),unit,0 if record.data.calm else phase,bouncing)
+			var soon := 1.0-clampf(phase/lure,0,1)
+			var bar_at := screen/2+Vector2(-90,135)*unit
+			hud.draw_line(bar_at,bar_at+Vector2.RIGHT*180*unit,Color("d6c8b6"),4.5*unit,true)
+			hud.draw_line(bar_at,bar_at+Vector2.RIGHT*180*unit*soon,color,4.5*unit,true)
 		"taunt": hint = "He's showing off!"
 		"guarded": hint = "He saw that coming!"
 		"hit":
 			color = TEAL
-			hint = "+1 skill point!" if record.data.touches%10==0 else "Got him!"
+			hint = "+1 skill point!" if record.data.touches%10==0 and record.data.skills.size()<3 else "Got him!"
 		"miss":
 			color = RUST
 			hint = "He got you!"
@@ -1003,7 +1015,7 @@ func draw_hud():
 		"result":
 			color = TEAL if tactics.you>=Tactics.GOAL else RUST
 			hint = "You win!" if tactics.you>=Tactics.GOAL else "He wins!"
-			if tactics.you==Tactics.GOAL and record.data.touches%10==0:
+			if tactics.you==Tactics.GOAL and record.data.touches%10==0 and record.data.skills.size()<3:
 				hint += "   +1 skill point"
 	if ranged:
 		var water_hint := shot.draw(self)

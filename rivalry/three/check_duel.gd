@@ -458,8 +458,11 @@ func combined(win: bool):
 				advance(0.459)
 				send(id,"up",body(1))
 				assert(game.mode=="reply" and game.record.data.touches==before)
+				assert(not (game.record.data.feats & 256))
 				tap(body(1),id)
 				assert(game.mode=="hit" and game.record.data.touches==before+1)
+				assert(game.record.data.feats & 256 and game.record.data.souvenir==8)
+				await snapshot("soaking-earned")
 			else:
 				advance(2.25)
 				assert(game.mode=="miss" and game.record.data.touches==before)
@@ -511,10 +514,14 @@ func combined(win: bool):
 	advance(1.89)
 	if win:
 		assert(game.scraps.page=="reward" and game.record.points()==1)
-		advance(1.17)
+		advance(0.63)
+		await snapshot("key-spin")
+		advance(0.54)
 		await snapshot("prize")
 		await page_tap(Memory.TOY)
 		assert(game.scraps.page=="demo" and game.record.points()==0)
+		advance(0.54)
+		await snapshot("duck-explain")
 		await page_tap("result")
 		assert(game.record.data.feats & 128 and game.record.data.feats & 4)
 	assert(game.scraps.page=="result")
@@ -522,9 +529,16 @@ func combined(win: bool):
 	await snapshot("summary-"+str(win))
 	await page_tap("album")
 	await snapshot("album-"+str(win))
+	await page_tap("8")
+	advance(0.18)
+	assert(game.scraps.selected==8 and bool(game.record.data.feats & 256)==win)
+	await snapshot("water-sketch-"+str(win))
 	await page_tap("result")
 	await page_tap("rest")
 	assert(game.mode=="reading" and game.scraps.page=="")
+	if win:
+		assert(game.record.data.souvenir==8)
+		await snapshot("umbrella")
 	game.mixed = false
 	print("Mixed match win=",win," sword leads=",leads)
 
@@ -540,6 +554,7 @@ func carry_over():
 	for i in 2: m.record(true,false)
 	game.record = m
 	game.mixed = true
+	assert(game.scraps.goal(game).begins_with("2 more hits"))
 	game.scraps.show(game,"")
 	tap(game.screen/2)
 	advance(1.36)
@@ -581,8 +596,17 @@ func carry_over():
 		assert(not restored.unlock(skill))
 		restored = saved_record(base)
 		assert(skill in restored.data.skills and restored.points()==0)
+		advance(1.62)
+		await snapshot("demo-"+skill)
 		game.record = restored
 		game.scraps.show(game,"")
+	assert(game.scraps.goal(game).begins_with("All tricks"))
+	game.scraps.earn(game,8)
+	game.record.save()
+	var wet = saved_record(base)
+	assert(wet.data.feats & 256 and wet.data.souvenir==8 and wet.data.skills.size()==3)
+	game.scraps.earn(game,8)
+	assert(game.scraps.stamps.count(8)==1)
 	game.mixed = false
 	game.x = 0
 	game.change("reading")
