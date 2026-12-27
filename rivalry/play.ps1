@@ -1,5 +1,9 @@
-param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed,[switch]$Flat,[switch]$Web,[switch]$Phone,[switch]$ThreeD,[switch]$Single,[switch]$Taunt,[switch]$Compare,[switch]$Feints)
+param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed,[switch]$Flat,[switch]$Web,[switch]$Phone,[switch]$ThreeD,[switch]$Single,[switch]$Taunt,[switch]$Compare,[switch]$Feints,[switch]$Barricade)
 $ErrorActionPreference = 'Stop'
+if ($Barricade) {
+    if ($Compare -or $Single -or $Taunt -or $Feints) { throw 'The barricade is a separate 3D practice session.' }
+    $ThreeD = $Fresh = $true
+}
 if ($Feints) {
     if ($Compare -or $Single -or $Taunt -or $Check -or $Capture) { throw 'Use -Feints for interactive practice only.' }
     $ThreeD = $Fresh = $true
@@ -14,7 +18,7 @@ if (($Web -or $Phone) -and ($Check -or $Capture -or $Mixed -or $Flat)) {
 if ($ThreeD -and ($Flat -or $Mixed)) { throw 'The 3D exchange uses its own actor and sword.' }
 if ($Single -and !$ThreeD) { throw 'Use -ThreeD -Single for the original exchange.' }
 if ($Taunt -and (!$ThreeD -or $Single -or $Phone -or $Web)) { throw 'The optional taunt trial uses the desktop 3D match.' }
-$lab = if ($Feints) {'rivalry-feints'} elseif ($Compare) {'rivalry-compare'} elseif ($ThreeD -and !$Single) {'rivalry-match'} elseif ($ThreeD) {'rivalry-3d'} else {'rivalry'}
+$lab = if ($Barricade) {'rivalry-fort'} elseif ($Feints) {'rivalry-feints'} elseif ($Compare) {'rivalry-compare'} elseif ($ThreeD -and !$Single) {'rivalry-match'} elseif ($ThreeD) {'rivalry-3d'} else {'rivalry'}
 $stage = Join-Path $PSScriptRoot "../test-output/$lab-$(if ($Web -or $Phone) {'browser-source'} else {'b'})"
 New-Item -ItemType Directory -Force $stage | Out-Null
 # Share the real animation sources and their preload dependencies, without
@@ -40,6 +44,9 @@ if ($ThreeD) {
     Copy-Item "$PSScriptRoot/three/experiment.cfg" "$stage/project.godot"
     if ($Compare) {
         (Get-Content "$stage/project.godot").Replace('exchange.tscn','compare.tscn').Replace('Sword study','Sword study - A B C') |
+            Set-Content "$stage/project.godot"
+    } elseif ($Barricade) {
+        (Get-Content "$stage/project.godot").Replace('exchange.tscn','fort.tscn').Replace('Sword study','Build 4 - Return practice') |
             Set-Content "$stage/project.godot"
     } elseif (!$Single) {
         (Get-Content "$stage/project.godot").Replace('exchange.tscn','duel.tscn').Replace('Sword study','Sword duel - Rematch') |
