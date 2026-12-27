@@ -369,3 +369,32 @@ Run `pwsh -NoProfile -File rivalry/play.ps1 -Barricade` with optional `-Landscap
 The standalone exchange reuses the camera projection, pointer handling, profile-free controls, gaze and body ray. The barrel meets the stroke at contact. A return starts along the swipe, then bends toward the board. An initial tall arc intersected the score on wide displays. Scaling the height with available space keeps the whole streamer clear. A check now samples 46 positions on each arc. The fort, bat, ribbon and confetti use temporary geometry.
 
 Windows captures passed in portrait and landscape. Headless mouse and touch-event checks passed at 450×756, 900×504, 390×844 and 844×390 for clean returns, rim clips, misses, repeated inputs, background motion, held input, pausing, loss of focus, resize and timeouts. Scripted real-time mouse in landscape and emulated touch in portrait both returned and scored, missed and then clipped the rim to finish 1–1. Project fast passed on staged files (15 suites, 12 scenarios). No physical phone, uncoached evaluation or production build. Keep this one-throw prototype independent while assessing how frequently it belongs in a duel.
+
+## Build 5A–5F · The Living Duel
+
+Approved experiment on the existing 3D branch. Choose the water balloon. Leave Alpha, the old comparison, the individual drills and the eight approved stroke paths intact. The quiet first poke starts one continuous first-to-ten match. The existing duel in duel.gd can alternate sword and close combat, but fort.gd has its own input, score and reset. Tactics learns timing and cheeks but uses a fixed close timetable. The three duck purchases and eight sketches in memory.gd and scraps.gd already survive a loss. Use those records, with compatible defaults and no new currency.
+
+1. **5A.** Reuse the fort shot, projected barrel, silhouette and score. Replace the striped toy, ribbon, confetti and impact with a soft water balloon, wobble, a brief splash, an offended wet blink and droplets. A clean return breaks the cover. A fresh poke is still required. A rim clip is neutral. A miss gives him one. Keep a separate repeatable drill and an ordinary mixed game.
+2. **5B.** Let completed exchanges influence the next distance and whether he tries an opposite gesture, delays or guards. Store at most one confident habit plus the existing visit history. Commit before the tell, allow mistakes and space out counters. Two misses spare a struggling player. Reserve enough scoring opportunities for all eight distinct sword leads and a close and a far turn even in a shutout. Extra opportunities in split games can support more punches, throws and combinations.
+3. **5C.** Express confidence, suspicion, surprise, smugness, frustration, panic, embarrassment and determination with eye direction, weight and recovery. No explanatory personality labels. Preserve the original ink mesh, input geometry and strike timing. Finish each gesture before the next call for input.
+4. **5D.** Improve the handover between props, silhouettes, contact feedback, projection, splash and shadow. Time short sound cues to committed actions, interrupt and mute cleanly, allow verified purchased effects in the private desktop lab only. Stage no licensed audio in Web output or Git. Keep native and browser fallback play.
+5. **5E.** Give the duck, Longer lure and Rebound clearer tactical roles, make ten-hit rewards and new sketches legible, show how close the next unlock is after a loss and add a water callback. Preserve existing prices, unlocks, progress, replay and stacking. Slow and still options must not change outcomes.
+6. **5F.** Test multiple fresh and returning fights with cautious, fixed, hasty and aimed input. Inspect the rendered character, score, live targets, interruptions, settings, rewards and restarts. Rebalance and retest. Keep evidence of automation distinct from a human playthrough.
+
+    on a poke, read the existing two-slot record and start at 0–0
+    after each settled exchange, select an eligible range from prior outcomes
+        budget unrevealed sword leads, first gloves and first water balloon
+        decide one prediction or an honest attack before the player acts
+    enter from the previous pose and offer a full, clearly marked response
+        glove / blade -> deflect, possibly continue, or leave a reply
+        balloon -> bat through the centre, clip the edge, or get wet
+        spend a legal distraction only once, preserve his suspicious kick
+    accept a new poke on the visible, uncovered body during a reply
+    settle one outcome, learn, save the score, skill balance and sketches together
+    celebrate safely, then continue or show a result and offer a rematch
+
+Verify held and cancelled pointers, late releases, focus changes, rotation, HUD-only taps, pause, transient effects, clean misses, glances, old slots, stale writes, interrupted purchases, all eight paths and the terminal point. No automatic publication, production export or profile migration. The required gate is usable play with ordinary inputs.
+
+### Design references
+
+Use [anticipation, staging and follow-through](https://evl.uic.edu/datsoupi/251/docs/12AnimationPrinciples.pdf) for the weight of the balloon and the delayed wet blink. [Game AI Pro on believability](https://www.gameaipro.com/GameAIPro3/GameAIPro3_Chapter01_The_Illusion_of_Intelligence.pdf) informs the visible, fallible predictions. [Alex Jaffe on contact pauses](https://media.gdcvault.com/gdc2024/Slides/GDC%2Bslide%2Bpresentations/Jaffe_Alex_Player_Mythologies.pdf#page=29) motivates keeping impact emphasis short. [Ryan, Rigby and Przybylski](https://selfdeterminationtheory.org/SDT/documents/2006_RyanRigbyPrzybylski_MandE.pdf) informed the emphasis on player choice and mastery. These are design hypotheses for this experiment.
