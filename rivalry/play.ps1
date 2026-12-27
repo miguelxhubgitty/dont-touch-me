@@ -1,5 +1,9 @@
-param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed,[switch]$Flat,[switch]$Web,[switch]$Phone,[switch]$ThreeD,[switch]$Single,[switch]$Taunt,[switch]$Compare)
+param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed,[switch]$Flat,[switch]$Web,[switch]$Phone,[switch]$ThreeD,[switch]$Single,[switch]$Taunt,[switch]$Compare,[switch]$Feints)
 $ErrorActionPreference = 'Stop'
+if ($Feints) {
+    if ($Compare -or $Single -or $Taunt -or $Check -or $Capture) { throw 'Use -Feints for interactive practice only.' }
+    $ThreeD = $Fresh = $true
+}
 if ($Compare) {
     if ($Single -or $Taunt) { throw 'Run -Compare separately from -Single and -Taunt.' }
     $ThreeD = $true
@@ -10,7 +14,7 @@ if (($Web -or $Phone) -and ($Check -or $Capture -or $Mixed -or $Flat)) {
 if ($ThreeD -and ($Flat -or $Mixed)) { throw 'The 3D exchange uses its own actor and sword.' }
 if ($Single -and !$ThreeD) { throw 'Use -ThreeD -Single for the original exchange.' }
 if ($Taunt -and (!$ThreeD -or $Single -or $Phone -or $Web)) { throw 'The optional taunt trial uses the desktop 3D match.' }
-$lab = if ($Compare) {'rivalry-compare'} elseif ($ThreeD -and !$Single) {'rivalry-match'} elseif ($ThreeD) {'rivalry-3d'} else {'rivalry'}
+$lab = if ($Feints) {'rivalry-feints'} elseif ($Compare) {'rivalry-compare'} elseif ($ThreeD -and !$Single) {'rivalry-match'} elseif ($ThreeD) {'rivalry-3d'} else {'rivalry'}
 $stage = Join-Path $PSScriptRoot "../test-output/$lab-$(if ($Web -or $Phone) {'browser-source'} else {'b'})"
 New-Item -ItemType Directory -Force $stage | Out-Null
 # Share the real animation sources and their preload dependencies, without
@@ -41,6 +45,7 @@ if ($ThreeD) {
         (Get-Content "$stage/project.godot").Replace('exchange.tscn','duel.tscn').Replace('Sword study','Sword duel - Rematch') |
             Set-Content "$stage/project.godot"
         if ($Fresh) { Add-Content "$stage/project.godot" "`n[rivalry]`nfresh=true" }
+        if ($Feints) { Add-Content "$stage/project.godot" "feints=true" }
     }
 } else {
     Copy-Item "$PSScriptRoot/rival.gd" "$stage/rivalry"

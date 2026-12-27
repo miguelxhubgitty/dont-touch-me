@@ -22,14 +22,17 @@ var jab_time := 0.0
 var rushed := false
 var wind_origin := Vector2.ZERO
 var early_swings := 0
-var swiped_at_fake := false
+var took_bait := false
 var feedback := ""
 var feedback_until := 0.0
 var wary := false
 var sent_back := false
 var visit := 0
 var toy_turn := -9
-const FEINT := 0.72
+const Feint := preload("res://three/feint.gd")
+var practice_feints: bool = ProjectSettings.get_setting("rivalry/feints",false) and not checking
+var trick := Feint.NONE
+var wink := 0.0
 var drawing_sword := false
 var ended_boxing := false
 var last_poke := Vector2.ZERO
@@ -67,7 +70,7 @@ func _ready():
 	start_visit()
 	mixed = pastime!=null
 	if mixed and not OS.has_feature("web"):
-		get_window().title = "DTM · Build 3.5 · One More Round"+(" · Practice" if record.prefix.is_empty() else "")
+		get_window().title = "DTM · Build 3.5 · "+("Feint practice" if practice_feints else "Read the room"+(" · Practice" if record.prefix.is_empty() else ""))
 	gloves.build(self,rig)
 	disc = rig.buckler(self)
 	super._ready()
@@ -122,7 +125,13 @@ func restart_cut():
 	# A pause or rotation can eat a swipe. Re-cue this same cut, including
 	# its original guard decision, without rolling a new turn.
 	if mode=="cut":
+		plan.erase("fake")
 		brace()
+		pose()
+	elif feinting():
+		# On a break, resume in guard with the same committed attack.
+		voice.stop()
+		phase = Feint.RESET
 		pose()
 
 func direction() -> Vector2:
@@ -135,6 +144,8 @@ func prepare():
 	var first := 2 if visit%3==1 else 1
 	var next := 5+visit%3
 	boxing = mixed and (exchanges in [first,next] or (exchanges>10 and exchanges%3==2))
+	if practice_feints: boxing = exchanges%2==0
+	took_bait = false
 	drawing_sword = was_boxing and not boxing
 	if boxing:
 		var punches := [gloves.RISE] if exchanges==first else [gloves.JAB,gloves.HOOK]
@@ -142,11 +153,26 @@ func prepare():
 			punches = [gloves.HOOK] if exchanges==first else [gloves.JAB,gloves.RISE]
 		if exchanges>10: punches = [[gloves.HOOK,gloves.RISE],[gloves.JAB,gloves.JAB],[gloves.RISE]].pick_random()
 		plan = {"cuts":punches,"hop":-1,"guard":0,"easy":tactics.misses>=2,"answer":0}
+		# Once he has seen you fight, spring one trick on a later close exchange.
+		# The first teaching punch and recovery after repeated misses stay honest.
+		var ready := exchanges!=first and (visit>0 or early_swings>=1 or exchanges>10)
+		if practice_feints or (ready and not plan.easy and tactics.turns-tactics.last_answer>1):
+			var number := floori(exchanges/2.0)-1 if practice_feints else visit+maxi(0,exchanges-next)
+			plan.fake = [Feint.JAB,Feint.DIP,Feint.PEEK,Feint.RETREAT][number%4]
+			plan.cuts = [[gloves.HOOK],[gloves.JAB],[gloves.JAB],[gloves.RISE]][number%4]
+			early_swings = 0
+			tactics.last_answer = tactics.turns
 	else:
 		plan = tactics.decide(x)
 		# Only prior attacks inform a false start. One ordinary swing still follows.
-		if mixed and early_swings>=2 and plan.answer==0 and not plan.easy and tactics.turns-tactics.last_answer>2:
-			plan.fake = true
+		if practice_feints:
+			plan.cuts = [plan.cuts[0]]
+			plan.hop = -1
+			plan.answer = 0
+			plan.guard = 0
+			plan.fake = Feint.BLADE
+		elif mixed and early_swings>=2 and plan.answer==0 and not plan.easy and tactics.turns-tactics.last_answer>2:
+			plan.fake = Feint.BLADE
 			early_swings = 0
 			tactics.last_answer = tactics.turns
 	if plan.answer in [Tactics.HESITATE,Tactics.SINGLE]: checkpoint()
@@ -164,7 +190,10 @@ func begin_step():
 	change("hop")
 
 func feinting() -> bool:
-	return mode=="brace" and cut==0 and plan.get("fake",false) and phase<FEINT
+	return mode=="brace" and trick!=Feint.NONE and phase<Feint.RESET
+
+func bait_live() -> bool:
+	return feinting() and phase>=Feint.START-0.09 and phase<Feint.STOP+0.09
 
 func brace():
 	# Keep a held pointer captured until release, but consume its old stroke.
@@ -172,17 +201,18 @@ func brace():
 	trail.clear()
 	jab_ready = false
 	rushed = false
-	if cut==0: swiped_at_fake = false
+	trick = plan.get("fake",Feint.NONE) if cut==0 else Feint.NONE
 	feedback = ""
 	start = current
 	wind = Steel.WIND + (0.36 if plan.easy else 0.0)
 	if plan.get("answer",0)==Tactics.HESITATE: wind += CHECK_BEAT
-	if cut==0 and plan.get("fake",false): wind += FEINT
 	perfect = false
 	more = false
 	if boxing:
-		gloves.windup(plan.cuts[cut],(1 if (exchanges+visit)%2 else -1)*(1 if cut==0 else -1),x)
+		var beat := floori(exchanges/2.0) if practice_feints else exchanges
+		gloves.windup(plan.cuts[cut],(1 if (beat+visit)%2 else -1)*(1 if cut==0 else -1),x)
 		if cut==0: wind += 0.36
+	if trick!=Feint.NONE: wind = Feint.RESET+Feint.RELOAD
 	change("brace")
 	if not paused: cue("box_raise",0.9+0.09*cut)
 
@@ -206,9 +236,7 @@ func _input(event):
 func drag(p: Vector2):
 	if mixed and not paused and mode=="brace" and not trace.is_empty() and p.distance_to(wind_origin)>=36*unit:
 		if phase<wind-0.18: rushed = true
-		if feinting():
-			swiped_at_fake = true
-			advise("Fooled you! Watch his guard")
+		if bait_live(): took_bait = true
 		return
 	if not boxing:
 		super.drag(p)
@@ -251,7 +279,7 @@ func deflect():
 	more = not perfect and cut+1<plan.cuts.size()
 	tactics.blocked(not boxing and cut==1 and plan.cuts.size()==2)
 	guard = plan.guard if not more and not perfect else 0
-	if swiped_at_fake and not more and not perfect:
+	if took_bait and not more and not perfect:
 		guard = tactics.replies.back() if not tactics.replies.is_empty() else 1
 	if guard: tactics.reveal_guard(guard)
 	var pair_lead: int = plan.cuts[0] if cut==0 and plan.cuts.size()==2 else -1
@@ -304,7 +332,7 @@ func offer_toy() -> bool:
 	if mixed:
 		if toy_cooldown>0 or toy_turn==exchanges or Memory.TOY not in record.data.skills: return false
 		# Every sword lead still plays. A duck can interrupt the next cut.
-		if mode=="brace": return (boxing and phase>=0.27) or cut>0
+		if mode=="brace": return (boxing and phase>=0.27 and not feinting()) or cut>0
 		return mode=="reply" and guard!=0
 	return mode=="reply" and not perfect and toy_cooldown<=0 and (
 		Memory.TOY in record.data.skills or record.points()>0)
@@ -380,7 +408,11 @@ func press(p: Vector2):
 		tactics.observe(1 if p.x>=centre.x else -1)
 		resolve("guarded" if covered else "hit")
 		return
-	if mode=="brace": wind_origin = p
+	if mode=="brace":
+		wind_origin = p
+		if boxing and bait_live() and gloves.on_bait(self,p):
+			took_bait = true
+			rushed = true
 	if mode=="cut" and boxing and gloves.punch==gloves.JAB:
 		jab_ready = phase>=OPEN and p.distance_to(gloves.center)<=gloves.radius*1.08
 		jab_time = clock
@@ -403,6 +435,7 @@ func step(delta: float):
 	if paused: return
 	clock += delta
 	toy_cooldown = maxf(0.0,toy_cooldown-delta)
+	var prev := phase
 	phase += delta * (0.625 if slow and mode in ["brace","cut","reply","hop","taunt","toy"] else 1.0)
 	# Evaluate the outgoing pose up to the boundary before changing states.
 	var before := mode
@@ -411,6 +444,10 @@ func step(delta: float):
 		"notice":
 			if phase>=1.35: prepare()
 		"brace":
+			if trick!=Feint.NONE:
+				if prev<Feint.START and phase>=Feint.START: cue("slide",1.62)
+				if prev<Feint.STOP and phase>=Feint.STOP: voice.stop()
+				if prev<Feint.RESET and phase>=Feint.RESET: cue("box_raise",1.17)
 			if phase>=wind:
 				if mixed:
 					early_swings = mini(3,early_swings+1) if rushed else maxi(0,early_swings-1)
@@ -507,18 +544,14 @@ func pose():
 	match mode:
 		"brace":
 			var answer: int = plan.get("answer",0)
-			var delay := FEINT if cut==0 and plan.get("fake",false) else 0.0
+			var delay := Feint.RESET if trick!=Feint.NONE else 0.0
 			var u := clampf((phase-delay)/(Steel.WIND if answer==Tactics.HESITATE else wind-delay),0,1)
 			p = start.toward(Motion.loaded(direction(),x),smoothstep(0.0,0.9,u))
 			p.squash += 0.063*sin(TAU*u)*sin(PI*u)
 			p.lift -= 0.09*sin(PI*u)
 			if direction()==Vector2.DOWN: p.dip += 0.225*sin(PI*u)
-			if feinting():
-				var fake := sin(PI*phase/FEINT)
-				p = start.toward(Motion.loaded(direction(),x),0.54*fake)
-				p.lean += 0.27*fake
-				p.dip += 0.72*fake
-				p.lid -= 0.81*fake
+			if trick==Feint.BLADE:
+				p = Feint.blade(start,direction(),x,phase)
 			elif answer==Tactics.HESITATE and phase>Steel.WIND:
 				var check := sin(PI*clampf((phase-Steel.WIND)/CHECK_BEAT,0,1))
 				p.lid -= 0.54*check
@@ -634,6 +667,7 @@ func pose():
 			p.squash = 0
 			p.lean = 0
 		gloves.pose(self,p)
+	wink = Feint.react(p,phase,took_bait,record.data.calm) if mode=="brace" and trick!=Feint.NONE else 0.0
 	current = p
 	apply_pose(p,shield,stow,reset)
 	if pastime:
@@ -668,7 +702,7 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 	var eyes_y := -0.054*reset
 	if mode=="toy": eyes_y = -0.207*smoothstep(0,0.27,phase)
 	elif clock-toy_end<0.27: eyes_y = -0.207*(1-smoothstep(0,0.27,clock-toy_end))
-	rig.expression(Vector2(p.gaze,eyes_y),p.lid,p.glare,p.stare)
+	rig.expression(Vector2(p.gaze,eyes_y),p.lid,p.glare,p.stare,wink)
 	_book_pose(1.35,reset,breathe)
 	place_book(1.0-smoothstep(0.0,0.45,reset))
 	rig.shoulder.position = origin+Vector3(p.lean*0.51,p.lift*height,0)
@@ -728,7 +762,7 @@ func remark(bet: int) -> String:
 	match bet:
 		-1: return "Left again?"
 		1: return "Right again?"
-		Tactics.HESITATE: return "Always so early…"
+		Tactics.HESITATE: return "Ready?"
 		Tactics.SINGLE: return "You keep breaking my pairs."
 	return "First to 10"
 
@@ -807,14 +841,13 @@ func draw_hud():
 	match mode:
 		"notice": hint = remark(greeting)
 		"brace","cut":
-			if feinting(): hint = "Feint · Hold still"
-			elif mode=="brace" and plan.get("answer",0)==Tactics.HESITATE: hint = "Wait for it…"
-			elif mode=="brace" and plan.get("answer",0)==Tactics.SINGLE: hint = "Just one this time."
-			elif cut>0: hint = "Again!"
-			elif tactics.blocks<3 or tactics.misses>0 or plan.easy: hint = "Swipe across the blade"
-			if boxing:
-				hint = gloves.HELP[gloves.punch]
-				if mode=="cut" and phase>=OPEN: gloves.guide(self)
+			# Identical quiet preparations. Name the gesture once the attack commits.
+			if cut>0: hint = "Again!"
+			if mode=="cut":
+				if boxing: hint = gloves.HELP[gloves.punch]
+				elif tactics.blocks<3 or tactics.misses>0 or plan.easy: hint = "Swipe across the blade"
+			if boxing and mode=="cut" and phase>=OPEN:
+				gloves.guide(self)
 			elif mixed and mode=="cut" and phase>=OPEN:
 				var center := steel.edge[0].lerp(steel.edge[1],0.54)
 				var normal := steel.edge[0].direction_to(steel.edge[1]).orthogonal()

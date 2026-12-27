@@ -662,6 +662,101 @@ func replay_choices():
 	game.pose()
 	print("Checked rematch opener, training, feint, interruption, wary kick and rebound")
 
+func read_fakes():
+	# Ordinary boxing keeps the teaching pair until he learns to bait.
+	game.mixed = true
+	for visit in range(4):
+		for struggles in [false,true]:
+			game.tactics = Tactics.new()
+			game.tactics.misses = 2 if struggles else 0
+			game.visit = visit
+			game.exchanges = 4+visit%3
+			game.early_swings = 0
+			game.prepare()
+			assert(game.boxing and game.feinting()==(visit>0 and not struggles))
+			if not game.feinting() and visit==0: assert(game.plan.cuts==[game.gloves.JAB,game.gloves.HOOK])
+	# Use the interactive drill's scheduler, then exercise each gesture on
+	# the real projection. Nothing can bank a contact before the reload.
+	game.practice_feints = true
+	const F = preload("res://three/feint.gd")
+	for direction: Vector2 in game.Steel.CUTS:
+		var loaded = game.Motion.loaded(direction,0.54)
+		var p = F.blade(game.Motion.drawn(),direction,0.54,F.RESET+F.RELOAD)
+		assert(is_equal_approx(p.twist,loaded.twist) and is_equal_approx(p.dip,loaded.dip))
+		assert(is_equal_approx(p.yaw,loaded.yaw) and is_equal_approx(p.lift,loaded.lift))
+	for i in 5:
+		game.record = Memory.new()
+		game.record.data.calm = i==2
+		game.slow = i%2==1
+		game.x = 0
+		game.change("reading")
+		game.pose()
+		var id := 3 if i%2==1 else -1
+		tap(game.screen/2,id)
+		game.exchanges = maxi(0,2*i-1)
+		advance(1.36)
+		assert(game.feinting() and game.trick==i+1)
+		assert(is_equal_approx(game.wind,F.RESET+F.RELOAD))
+		advance(0.765)
+		await snapshot("bait-"+str(i))
+		var at: Vector2 = game.screen/2
+		if game.boxing:
+			var pad = game.gloves.gloves[0 if game.gloves.hand>0 else 1]
+			at = game.camera.unproject_position(pad.position)
+		send(id,"down",at)
+		if not game.boxing: send(id,"drag",at+Vector2.DOWN*63*game.unit)
+		advance(0.315)
+		assert(game.took_bait and game.wink>0.9 and not game.offer_toy())
+		assert(game.record.data.blocks==0 and game.tactics.blob==0)
+		await snapshot("wink-"+str(i))
+		advance(0.45)
+		assert(not game.feinting() and game.mode=="brace" and is_zero_approx(game.wink))
+		await snapshot("reload-"+str(i))
+		advance(0.19)
+		assert(game.mode=="cut" and game.trace.is_empty())
+		send(id,"up",at)
+		if game.boxing:
+			var late := i%2==0
+			advance(0.90 if late else 0.54)
+			await snapshot("live-"+str(i))
+			var g = game.gloves
+			if g.punch==g.JAB: tap(g.center,id)
+			else:
+				var offset: Vector2 = (Vector2.RIGHT if g.punch==g.RISE else Vector2.DOWN)*72*game.unit
+				send(id,"down",g.center-offset)
+				send(id,"drag",g.center+offset)
+				send(id,"up",g.center+offset)
+			assert(game.mode=="block" and game.perfect==late)
+			advance(0.459)
+			assert((game.guard==0)==late)
+		else:
+			parry(id)
+			assert(game.guard!=0)
+		assert(game.mode=="reply")
+		tap(body(-1 if game.guard>=0 else 1),id)
+		assert(game.mode=="hit" and game.tactics.you==1 and game.record.data.blocks==1)
+		advance(0.81)
+		# Ignore a decoy, then interrupt the actual attack. Don't replay the trick.
+		advance(1.08)
+		assert(is_zero_approx(game.wink))
+		advance(0.72)
+		assert(game.mode=="cut")
+		var expected: int = game.plan.cuts[0]
+		game.layout()
+		assert(game.mode=="brace" and not game.feinting() and game.plan.cuts[0]==expected)
+		advance(game.wind)
+		advance(1.09)
+		assert(game.tactics.blob==1 and game.record.data.blocks==1)
+		advance(0.81)
+	game.slow = false
+	game.practice_feints = false
+	game.mixed = false
+	game.boxing = false
+	game.record = Memory.new()
+	game.change("reading")
+	game.pose()
+	print("Checked five decoys, wink, held gesture, fresh counter, guard, perfect, reload and rotation")
+
 func run(room):
 	game = room
 	game.mixed = false
@@ -697,6 +792,7 @@ func run(room):
 		await combined(true)
 		await carry_over()
 		await replay_choices()
+		await read_fakes()
 		game.taunt_trial = trial
 	print("Checked learning, tea, rematch guard, backing up, earned toy, cooldown, upgrades, settings and timing")
 	print("Checked match directions, pairs, triples, step, guard, perfect break, touch, mouse, pause, both outcomes and replay")

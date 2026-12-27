@@ -141,17 +141,19 @@ func radius_at(y: float) -> float:
 	return lerpf(profile[i],profile[i+1],h-i)
 
 # White patches wrap over the surface, with a single sloped upper lid per eye.
-func expression(gaze: Vector2, lid: float, glare: float, surprise: float):
+func expression(gaze: Vector2, lid: float, glare: float, surprise: float, wink := 0.0):
 	eyes.clear_surfaces()
 	eyes.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	eyes.surface_set_color(IVORY)
 	for side in [-1,1]:
 		var centre := Vector2(0.306*side,1.242)+gaze
 		var prev := Vector2.ZERO
+		var opening := lid*(1.0-0.9*wink) if side>0 else lid
+		if side>0: centre.y += 0.054*wink
 		for j in 37:
 			var v := Vector2.from_angle(TAU*j/36)
 			v.y = minf(v.y,lerpf(1.0,0.37+side*v.x*0.59,glare))
-			var p := centre+v*Vector2(0.108,0.171*lid)*(1.0+0.21*surprise)
+			var p := centre+v*Vector2(0.108,0.171*opening)*(1.0+0.21*surprise)
 			if j>0:
 				for at: Vector2 in [centre,prev,p]:
 					var r := radius_at(at.y)

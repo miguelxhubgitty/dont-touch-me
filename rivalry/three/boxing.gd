@@ -1,5 +1,6 @@
 extends RefCounted
 ## The same camera projects both the pad and its contact area.
+const Feint := preload("res://three/feint.gd")
 enum { RISE, JAB, HOOK }
 const NAMES := ["Uppercut", "Jab", "Hook"]
 const HELP := ["Uppercut · Swipe sideways", "Jab · Tap the glove", "Hook · Swipe up or down"]
@@ -116,6 +117,23 @@ func training(d,amount: float):
 	if amount>0.9:
 		d.rig.expression(Vector2(lean,0),1,0.72,0)
 
+func on_bait(d, point: Vector2) -> bool:
+	for g in gloves:
+		var at: Vector2 = d.camera.unproject_position(g.position)
+		var rim: Vector2 = d.camera.unproject_position(g.position+Vector3.RIGHT*0.36)
+		if point.distance_to(at)<=at.distance_to(rim): return true
+	return false
+
+func decoy(kind: int, side: int, guard: Vector3) -> Vector3:
+	match kind:
+		Feint.JAB:
+			return Vector3(0.108*side,1.17,3.24) if side!=hand else Vector3(0.81*side,0.54,1.98)
+		Feint.DIP:
+			return Vector3(0.54*side,0.315,2.34) if side!=hand else Vector3(0.54*side,1.08,2.07)
+		Feint.PEEK: return Vector3(0.315*side,1.35,2.16)
+		Feint.RETREAT: return Vector3(0.855*side,0.45,1.26)
+	return guard
+
 func pose(d,p):
 	var f: float = d.phase
 	var brace: bool = d.mode=="brace"
@@ -123,6 +141,9 @@ func pose(d,p):
 	var pull := smoothstep(0,0.54,f) if out else 0.0
 	var load_t := smoothstep(0,d.wind,f) if brace else 1.0
 	var rush := smoothstep(0,0.54,f) if brace and d.cut==0 else 1.0
+	var fake: bool = brace and d.trick!=Feint.NONE
+	var bait := Feint.bait(f) if fake else 0.0
+	if fake: load_t = smoothstep(Feint.RESET,d.wind,f)
 	var time: float = f if d.mode=="cut" else d.caught
 	var u := clampf((time-d.OPEN)/(d.IMPACT-d.OPEN),0,1) if d.mode in ["cut","block"] else 0.0
 	var recoil := smoothstep(0.108,RECOVER,f) if d.mode=="block" else (0.0 if brace or d.mode=="cut" else 1.0)
@@ -144,6 +165,22 @@ func pose(d,p):
 	p.rise += 0.216*sin(PI*rush)+0.18*sin(PI*pull)
 	p.squash += reach*(0.24 if punch==RISE else 0.09)*load_t*(1.0-smoothstep(0,0.54,u))*(1-recoil)
 	p.lean += (0.27 if punch==HOOK else 0.162)*hand*reach*(load_t-2.0*u)*(1-recoil)
+	if fake:
+		p.gaze = -hand*0.09*bait
+		match d.trick:
+			Feint.JAB:
+				p.lean -= 0.216*hand*bait
+				p.depth += 0.27*bait
+			Feint.DIP:
+				p.lean -= 0.252*hand*bait
+				p.squash += 0.315*bait
+			Feint.PEEK:
+				p.squash -= 0.09*bait
+				p.stare = bait
+			Feint.RETREAT:
+				p.depth -= 0.99*bait
+				p.rise += 0.144*sin(PI*bait)
+				p.squash += 0.135*bait
 	if d.mode=="cut":
 		p.rise += (0.225 if punch==RISE else 0.063)*sin(PI*u)
 		p.squash -= 0.09*sin(PI*u)
@@ -171,7 +208,11 @@ func pose(d,p):
 		if brace:
 			var guard := Vector3(0.342*side,0.99,2.16)
 			var entry := Vector3(from_lane+side*0.81,0.36,0.81) if d.cut==0 else saved[i]
-			pos = entry.lerp(guard,smoothstep(0,0.54,load_t)).lerp(pos,smoothstep(0.54,1,load_t))
+			if fake:
+				guard = Vector3(0.675*side,0.81,2.07)
+				pos = entry.lerp(guard,rush).lerp(decoy(d.trick,side,guard),bait).lerp(pos,load_t)
+			else:
+				pos = entry.lerp(guard,smoothstep(0,0.54,load_t)).lerp(pos,smoothstep(0.54,1,load_t))
 		elif d.mode=="cut":
 			if active: pos = flight(u)
 		elif d.mode=="block":
@@ -185,8 +226,10 @@ func pose(d,p):
 		else: pos = rest
 		g.position = pos
 		g.rotation.z = side*(-0.27 if active and punch==HOOK else 0.18)
+		if fake and active and punch==HOOK: g.rotation.z = side*lerpf(0.18,-0.27,load_t)
 		g.rotation.x = -0.72*(1-recoil)*u if active else 0.0
 		if active and out: g.rotation.x = stored_pitch*(1-pull)
+		if fake and d.trick==Feint.JAB and not active: g.rotation.x = -0.504*bait
 		var size := (smoothstep(0,0.27,f) if brace and d.cut==0 else 1.0)*(1.0-pull)
 		if d.mode=="toy": size = lerpf(stored_scale,1.0,smoothstep(0,0.36,f))
 		var arm := arms[i]
