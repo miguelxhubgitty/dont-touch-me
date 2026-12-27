@@ -13,6 +13,21 @@ var replies: Array[int] = []
 # A cheek is -1 or 1. Only one prediction survives a visit.
 const HESITATE := 2
 const SINGLE := 3
+const SWEEP := 4
+const CHOP := 5
+enum { SWORD, CLOSE, FAR }
+var gestures: Array[int] = []
+var gloves := 0
+var throws := 0
+var previous_range := -1
+var last_close := -9
+var last_throw := -9
+var last_return := false
+var last_close_hit := false
+var recent_hits := 0
+var last_outcome := ""
+var real_turn := 0
+var next_trick := 0
 var known := 0
 var inherited := 0
 var early: Array[bool] = []
@@ -51,16 +66,70 @@ func hunch() -> int:
 	if replies.size()==4:
 		for side in [-1,1]:
 			if replies.count(side)>=3: return side
+	if gestures.size()==4:
+		for axis in [SWEEP,CHOP]:
+			if gestures.count(axis)>=3: return axis
 	if early.size()==4 and early.count(true)>=3: return HESITATE
 	return 0
 
 func spend(answer: int):
 	last_answer = turns
+	next_trick = real_turn+3
 	inherited = 0
 	match answer:
 		HESITATE: early.clear()
 		SINGLE: broken = 0
+		SWEEP,CHOP: gestures.clear()
 		_: replies.clear()
+
+# Every score is worth at most one. Spend only the turns that cannot
+# possibly be needed to finish the eight distinct leads. A split score or
+# a neutral result gives him room to make a second choice of range.
+func distance(exchange: int, visit: int) -> int:
+	real_turn = exchange
+	var chosen := _choose(exchange,visit)
+	if chosen==CLOSE:
+		gloves += 1
+		last_close = exchange
+	elif chosen==FAR:
+		throws += 1
+		last_throw = exchange
+	previous_range = chosen
+	return chosen
+
+func _choose(exchange: int, visit: int) -> int:
+	var guess := hunch()
+	var first := 2 if visit%3==1 else 1
+	if gloves==0 and exchange>=first: return CLOSE
+	if exchange<4 or previous_range!=SWORD: return SWORD
+	# After being poked twice he wants cover. When he's winning he
+	# prefers to keep pressing for another couple of attacks.
+	if throws==0:
+		var due := 5+visit%3
+		if recent_hits>=2: due = 4+visit%2
+		elif misses>=2: due = 7
+		if exchange>=due: return FAR
+	var free := GOAL-maxi(you,blob)-maxi(0,8-turns)-int(throws==0)
+	if free<=0: return SWORD
+	var close_ok := exchange-last_close>=3
+	var far_ok := throws>0 and exchange-last_throw>=6 and not last_return
+	if misses>=2: return SWORD
+	if far_ok and (last_close_hit or recent_hits>=2): return FAR
+	if close_ok and (guess in [SWEEP,CHOP] or last_return or last_outcome=="escape"): return CLOSE
+	if close_ok and (exchange-last_close>=5 or exchange==5): return CLOSE
+	if far_ok and exchange-last_throw>=9: return FAR
+	return SWORD
+
+func remember(outcome: String, gesture: int, wet: bool):
+	last_outcome = outcome
+	recent_hits = mini(3,recent_hits+1) if outcome=="hit" else 0
+	if previous_range==FAR: last_return = wet
+	if previous_range==CLOSE:
+		last_close_hit = outcome=="hit"
+		last_return = false
+	if gesture!=0:
+		if gestures.size()==4: gestures.pop_front()
+		gestures.append(gesture)
 
 func decide(x: float) -> Dictionary:
 	var lead: int
@@ -74,7 +143,9 @@ func decide(x: float) -> Dictionary:
 	turns += 1
 	var cuts := [lead]
 	var easier := misses>=2
-	var answer := hunch() if turns-last_answer>2 and not easier else 0
+	var answer := hunch() if turns-last_answer>2 and (real_turn==0 or real_turn>=next_trick) and not easier else 0
+	# The repeated swipe is countered with the next pair of gloves.
+	if answer in [SWEEP,CHOP]: answer = 0
 	# Preserve the eight leads, even if an unfamiliar wind-up must go first.
 	if answer==HESITATE and (known & (1<<lead))==0: answer = 0
 	if answer==SINGLE and lead==last_pair: answer = 0

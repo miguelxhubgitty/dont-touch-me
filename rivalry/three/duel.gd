@@ -19,7 +19,7 @@ var boxing := false
 var shot := preload("res://three/return_shot.gd").new()
 var ranged := false
 var practice_return := false
-var drill_outcome := ""
+var gesture := 0
 var exchanges := 0
 var jab_ready := false
 var jab_time := 0.0
@@ -153,11 +153,13 @@ func prepare():
 	var putting_away := boxing or ranged
 	shot.root.visible = false
 	exchanges += 1
-	var first := 2 if visit%3==1 else 1
-	var next := 5+visit%3
-	ranged = practice_return or (mixed and not practice_feints and exchanges==next)
-	boxing = mixed and (exchanges==first or (exchanges>10 and exchanges%3==2))
-	if practice_feints: boxing = exchanges%2==0
+	var distance := Tactics.SWORD
+	if practice_return: distance = Tactics.FAR
+	elif practice_feints: distance = Tactics.CLOSE if exchanges%2==0 else Tactics.SWORD
+	elif mixed: distance = tactics.distance(exchanges,visit)
+	ranged = distance==Tactics.FAR
+	boxing = distance==Tactics.CLOSE
+	gesture = 0
 	took_bait = false
 	drawing_sword = putting_away and not boxing and not ranged
 	guard = 0
@@ -170,20 +172,7 @@ func prepare():
 		shot.begin(self,1 if visit%2==0 else -1)
 		return
 	if boxing:
-		var punches := [gloves.RISE] if exchanges==first else [gloves.JAB,gloves.HOOK]
-		if visit%3==2:
-			punches = [gloves.HOOK] if exchanges==first else [gloves.JAB,gloves.RISE]
-		if exchanges>10: punches = [[gloves.HOOK,gloves.RISE],[gloves.JAB,gloves.JAB],[gloves.RISE]].pick_random()
-		plan = {"cuts":punches,"hop":-1,"guard":0,"easy":tactics.misses>=2,"answer":0}
-		# Once he has seen you fight, spring one trick on a later close exchange.
-		# The first teaching punch and recovery after repeated misses stay honest.
-		var ready := exchanges!=first and (visit>0 or early_swings>=1 or exchanges>10)
-		if practice_feints or (ready and not plan.easy and tactics.turns-tactics.last_answer>1):
-			var number := floori(exchanges/2.0)-1 if practice_feints else visit+maxi(0,exchanges-next)
-			plan.fake = [Feint.JAB,Feint.DIP,Feint.PEEK,Feint.RETREAT][number%4]
-			plan.cuts = [[gloves.HOOK],[gloves.JAB],[gloves.JAB],[gloves.RISE]][number%4]
-			early_swings = 0
-			tactics.last_answer = tactics.turns
+		plan = choose_gloves()
 	else:
 		plan = tactics.decide(x)
 		# Only prior attacks inform a false start. One ordinary swing still follows.
@@ -193,14 +182,45 @@ func prepare():
 			plan.answer = 0
 			plan.guard = 0
 			plan.fake = Feint.BLADE
-		elif mixed and early_swings>=2 and plan.answer==0 and not plan.easy and tactics.turns-tactics.last_answer>2:
+		elif mixed and early_swings>=2 and plan.answer==0 and not plan.easy and tactics.turns-tactics.last_answer>2 and exchanges>=tactics.next_trick:
 			plan.fake = Feint.BLADE
 			early_swings = 0
 			tactics.last_answer = tactics.turns
-	if plan.answer in [Tactics.HESITATE,Tactics.SINGLE]: checkpoint()
+			tactics.next_trick = exchanges+3
+	if plan.has("fake"):
+		plan.bait_guard = tactics.replies.back() if not tactics.replies.is_empty() else 1
+	if plan.answer in [Tactics.HESITATE,Tactics.SINGLE,Tactics.SWEEP,Tactics.CHOP]: checkpoint()
 	if plan.hop==0:
 		begin_step()
 	else: brace()
+
+func choose_gloves() -> Dictionary:
+	var first := tactics.gloves==1
+	var easy := tactics.misses>=2
+	var lead := gloves.HOOK if visit%3==2 else gloves.RISE
+	var punches: Array = [lead] if first else [gloves.JAB,gloves.HOOK]
+	if not first and (visit+tactics.gloves)%2==1: punches = [gloves.JAB,gloves.RISE]
+	if easy:
+		punches = [gloves.RISE]
+	elif tactics.gloves>2 and tactics.blocks>=2:
+		punches = [[gloves.HOOK,gloves.RISE],[gloves.JAB,gloves.JAB],[gloves.RISE]].pick_random()
+	var chosen := {"cuts":punches,"hop":-1,"guard":0,"easy":easy,"answer":0}
+	var guess := tactics.hunch()
+	var ready := not easy and exchanges>=tactics.next_trick
+	# Commit the response before the first glove lifts. A player can
+	# deliberately teach the wrong habit and change direction on him.
+	if not practice_feints and ready and guess in [Tactics.SWEEP,Tactics.CHOP]:
+		chosen.cuts = [gloves.HOOK if guess==Tactics.SWEEP else gloves.RISE]
+		chosen.answer = guess
+		tactics.spend(guess)
+	elif practice_feints or (ready and not first and (visit>0 or early_swings>=1 or tactics.gloves>2)):
+		var number := floori(exchanges/2.0)-1 if practice_feints else visit+tactics.gloves-2
+		chosen.fake = [Feint.JAB,Feint.DIP,Feint.PEEK,Feint.RETREAT][number%4]
+		chosen.cuts = [[gloves.HOOK],[gloves.JAB],[gloves.JAB],[gloves.RISE]][number%4]
+		early_swings = 0
+		tactics.next_trick = exchanges+3
+		tactics.last_answer = tactics.turns
+	return chosen
 
 func begin_step():
 	launch_x = x
@@ -252,6 +272,11 @@ func _input(event):
 	super._input(event)
 
 func drag(p: Vector2):
+	if mixed and not paused and mode=="cut" and not trace.is_empty():
+		var stroke: Vector2 = p-trace[0]
+		if stroke.length()>=36*unit and gesture==0:
+			if absf(stroke.x)>absf(stroke.y)*1.35: gesture = Tactics.SWEEP
+			elif absf(stroke.y)>absf(stroke.x)*1.35: gesture = Tactics.CHOP
 	if ranged:
 		shot.drag(self,p)
 		return
@@ -301,7 +326,7 @@ func deflect():
 	tactics.blocked(not boxing and cut==1 and plan.cuts.size()==2)
 	guard = plan.guard if not more and not perfect else 0
 	if took_bait and not more and not perfect:
-		guard = tactics.replies.back() if not tactics.replies.is_empty() else 1
+		guard = plan.bait_guard
 	if guard: tactics.reveal_guard(guard)
 	var pair_lead: int = plan.cuts[0] if cut==0 and plan.cuts.size()==2 else -1
 	if boxing: gloves.hold(current)
@@ -333,9 +358,9 @@ func resolve(outcome: String):
 	if outcome=="hit":
 		record.data.tricked = mode=="toy"
 		if mode!="toy": wary = false
+	if mixed and not practice_feints: tactics.remember(outcome,gesture,ranged and shot.soaked)
 	tactics.resolve(outcome)
 	if practice_return:
-		drill_outcome = outcome
 		change(outcome)
 		cue("squish" if outcome in ["hit","miss"] else "slide",1.17 if outcome=="hit" else 0.81)
 		return
@@ -819,7 +844,7 @@ func remark(bet: int) -> String:
 	match bet:
 		-1: return "Left again?"
 		1: return "Right again?"
-		Tactics.HESITATE: return "Ready?"
+		Tactics.HESITATE,Tactics.SWEEP,Tactics.CHOP: return "Ready?"
 		Tactics.SINGLE: return "You keep breaking my pairs."
 	return "First to 10"
 

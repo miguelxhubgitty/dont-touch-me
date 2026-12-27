@@ -683,19 +683,111 @@ func replay_choices():
 	game.pose()
 	print("Checked rematch opener, training, feint, interruption, wary kick and rebound")
 
+func distance_choices():
+	var events := 0
+	var strings := {}
+	for visit in 6:
+		for style in 9:
+			var rival := Tactics.new()
+			var pattern := ""
+			var seen := {}
+			var steps := 0
+			while not rival.over():
+				steps += 1
+				assert(steps<45)
+				var choice := rival.distance(steps,visit)
+				pattern += ["s","b","w"][choice]
+				if choice==Tactics.SWORD:
+					var action := rival.decide(0)
+					var lead: int = action.cuts[0]
+					if seen.size()<8: assert(not seen.has(lead))
+					seen[lead] = true
+					if action.easy: assert(action.cuts.size()==1 and action.answer==0)
+				var outcome := "miss" if style==0 or (style>1 and steps%style==0) else "hit"
+				if style==7 and steps%3==0: outcome = "escape"
+				if style==8 and choice==Tactics.FAR: outcome = "away"
+				rival.remember(outcome,0,outcome=="hit" and choice==Tactics.FAR)
+				rival.resolve(outcome)
+			assert(seen.size()==8 and rival.throws>=1 and rival.gloves>=1)
+			assert("ww" not in pattern and "bb" not in pattern)
+			if style<2: assert(steps==10)
+			strings[pattern] = true
+			events += steps
+	assert(strings.size()>=9)
+	print("Checked 54 complete range schedules, ",events," exchanges and ",strings.size()," distinct patterns")
+
+func learned_swipe():
+	game.mixed = true
+	game.record = Memory.new()
+	for axis in [Tactics.SWEEP,Tactics.CHOP]:
+		var rival := Tactics.new()
+		for i in 3: rival.remember("escape",axis,false)
+		assert(rival.hunch()==0)
+		rival.remember("escape",Tactics.CHOP if axis==Tactics.SWEEP else Tactics.SWEEP,false)
+		assert(rival.hunch()==axis)
+		game.tactics = Tactics.new(-1,255,rival.hunch())
+		game.tactics.gloves = 1
+		game.exchanges = 1
+		var choice: Dictionary = game.choose_gloves()
+		assert(choice.answer==axis and game.tactics.hunch()==0)
+		assert(choice.cuts==[game.gloves.HOOK if axis==Tactics.SWEEP else game.gloves.RISE])
+		assert(not game.choose_gloves().has("fake"))
+	# The second normal close turn still teaches the authored jab-hook pair.
+	game.tactics = Tactics.new()
+	game.visit = 0
+	game.exchanges = 4
+	game.tactics.gloves = 1
+	game.tactics.turns = 3
+	game.tactics.you = 2
+	game.tactics.blob = 1
+	game.tactics.previous_range = Tactics.SWORD
+	game.tactics.last_close = 1
+	game.tactics.throws = 1
+	game.tactics.last_throw = 3
+	game.early_swings = 0
+	game.x = 0
+	game.prepare()
+	assert(game.boxing and game.plan.cuts==[game.gloves.JAB,game.gloves.HOOK])
+	for kind in [game.gloves.JAB,game.gloves.HOOK]:
+		advance(game.wind)
+		advance(0.54)
+		assert(game.mode=="cut" and game.gloves.punch==kind)
+		var pos: Vector2 = game.gloves.center
+		if kind==game.gloves.JAB:
+			send(-1,"down",pos)
+			send(-1,"cancel",pos)
+			assert(game.mode=="cut")
+			tap(pos)
+		else:
+			send(3,"down",pos-Vector2.RIGHT*72)
+			send(3,"drag",pos+Vector2.RIGHT*72)
+			send(3,"up",pos)
+			assert(game.mode=="cut")
+			send(3,"down",pos-Vector2.DOWN*72)
+			send(3,"drag",pos+Vector2.DOWN*72)
+			send(3,"up",pos)
+		assert(game.mode=="block")
+		advance(0.459)
+	assert(game.mode=="reply" and game.tactics.you==2)
+	game.change("reading")
+	game.boxing = false
+	game.mixed = false
+	game.record = Memory.new()
+	game.pose()
+
 func read_fakes():
-	# Ordinary boxing keeps the teaching pair until he learns to bait.
+	# Give him two previous glove exchanges. Recovery should take precedence.
 	game.mixed = true
 	for visit in range(4):
 		for struggles in [false,true]:
 			game.tactics = Tactics.new()
 			game.tactics.misses = 2 if struggles else 0
+			game.tactics.gloves = 3
 			game.visit = visit
-			game.exchanges = 10
-			game.early_swings = 0
-			game.prepare()
-			assert(game.boxing and game.feinting()==(not struggles))
-			if struggles: assert(not game.feinting())
+			game.exchanges = 11
+			var choice: Dictionary = game.choose_gloves()
+			assert(choice.has("fake")==(not struggles))
+			if struggles: assert(choice.cuts.size()==1)
 	# Use the interactive drill's scheduler, then exercise each gesture on
 	# the real projection. Nothing can bank a contact before the reload.
 	game.practice_feints = true
@@ -786,6 +878,7 @@ func run(room):
 	assert(not get_node_or_null("/root/SaveStore"))
 	assert(game.record.prefix.is_empty())
 	predictions()
+	distance_choices()
 	var sizes := [get_window().size] if picture else [Vector2i(450,756),Vector2i(900,504)]
 	for size in sizes:
 		if not picture: get_window().size = size
@@ -813,6 +906,7 @@ func run(room):
 		await combined(true)
 		await carry_over()
 		await replay_choices()
+		learned_swipe()
 		await read_fakes()
 		game.taunt_trial = trial
 	print("Checked learning, tea, rematch guard, backing up, earned toy, cooldown, upgrades, settings and timing")

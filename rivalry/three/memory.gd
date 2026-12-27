@@ -66,7 +66,7 @@ func _latest(base: String, legacy := false) -> Dictionary:
 					if typeof(m.get(key)) not in [TYPE_INT,TYPE_FLOAT]: valid = false
 				elif typeof(m.get(key))!=typeof(data[key]): valid = false
 			# JSON numbers are floats. Membership of an integer array is strict.
-			if not valid or int(m.bet) not in [-1,0,1,2,3]: continue
+			if not valid or int(m.bet) not in [-1,0,1,2,3,4,5]: continue
 		best = item
 	return best
 
