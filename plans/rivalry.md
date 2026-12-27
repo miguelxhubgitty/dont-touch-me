@@ -340,3 +340,24 @@ Owner requested physical fakes with a readable reset, four close tricks and a vi
     on interruption re-cue the committed strike, never replay a trick or grant a point
 
 Offer a temporary -ThreeD -Feints session to try them in order regardless of prior results. Verify the fake never scores, a held input cannot block the real attack, a perfect answer still beats the guard and a regular answer still allows a poke. Check quiet and slower play, reduced effects, interruptions, return visits, both orientations, mouse and touch events. Keep the default match and eight lead guarantee. Record the playable checkpoint before the separate first ranged experiment.
+
+### Feint journal · 8c270a2
+
+Run `pwsh -NoProfile -File rivalry/play.ps1 -Feints` for the disposable drill. Use `-ThreeD` for an ordinary returning duel. Append `-Landscape` for wide play. In practice odd exchanges use a sword decoy. Even exchanges show a jab into a hook, a dip into an opposite jab, cover into a jab and a retreat into an uppercut. In normal play he protects the first boxing lesson, learns from early attempts and varies later punches. He checks the weapon, winks if you take the bait and loads again over 0.54 s. The real contact interval stays 0.90 s. Released prompts name the committed move. A regular block after taking the bait can leave one cheek guarded. A perfect block still exposes both.
+
+Both rendered Windows layouts passed. Native checks covered fresh gestures, a held stroke, guard, perfect answer, rotation and each dummy. The single, comparison and taunt controls passed. Scripted Web mouse and emulated touch each completed a 10–0 practice match. A second real-time pass deliberately bit on the opening sword and glove. The wide recording shows a recovery poke and the blob then guarding the repeated side. The hand switch was varied after the first run. Physical touch and human difficulty remain unmeasured.
+
+## Build 4 · first return experiment
+
+Continue the agreed sequence with a separately selectable disposable drill. The camera in exchange.gd already fixes a focal scale for either layout. duel.gd handles blade/boxing exchanges, an ordinary poke and scores. There is no ranged contact. Use the same room, blob, camera, button, pause and pointer behaviour. Keep the normal match unchanged.
+
+    retreat behind two cushions and a board, peek, wind up, throw one toy
+    project a high arc toward the player, grow and slow the toy at bat distance
+    track a fresh sweep with a visible bat, clamp contact to the projected surface
+    centre hit -> steer it back along the stroke, scatter the fort, expose the blob
+    glancing contact -> deflect harmlessly, no point
+    miss -> confetti and one point for him, no immediate extra throw
+    allow one fresh tap on the exposed body, or recover after the opening expires
+    return to an unhurried ready state and wait for another deliberate attempt
+
+Prove that a held pointer, background stroke, stale gesture, menu input, rotation or pause cannot return a ball or score. Exercise both directions, both outcomes, a glance, timeout, slow timing and a repeat via mouse and touch in both orientations. Check that the ball, impact and bat agree in rendered play. No aiming puzzle, permanent awards or mixed-range scheduler in the first test.
