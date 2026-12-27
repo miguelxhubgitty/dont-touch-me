@@ -2,6 +2,8 @@ extends RefCounted
 ## The same camera projects both the pad and its contact area.
 enum { RISE, JAB, HOOK }
 const NAMES := ["Uppercut", "Jab", "Hook"]
+const HELP := ["Uppercut · Swipe sideways", "Jab · Tap the glove", "Hook · Swipe up or down"]
+const RECOVER := 0.45
 var gloves: Array[Node3D] = []
 var center := Vector2.ZERO
 var radius := 0.0
@@ -10,9 +12,52 @@ var punch := RISE
 var from_lane := 0.0
 var saved: Array[Vector3] = []
 var launch: Array[Vector3] = []
+var arms: Array[Node3D] = []
+var stored_depth := 0.0
+var stored_lean := 0.0
+var stored_squash := 0.0
+var stored_rise := 0.0
+var stored_pitch := 0.0
+var stored_scale := 1.0
+
+func hold(p):
+	remember()
+	stored_depth = p.depth
+	stored_lean = p.lean
+	stored_squash = p.squash
+	stored_rise = p.rise
+	stored_pitch = gloves[1 if hand>0 else 0].rotation.x
+	stored_scale = gloves[0].scale.x
+
+func accepts(delta: Vector2) -> bool:
+	if punch==JAB: return false
+	return absf(delta.x)>absf(delta.y)*1.08 if punch==RISE else absf(delta.y)>absf(delta.x)*1.08
+
+func guide(d):
+	var h: Node2D = d.hud
+	var r: float = radius+5*d.unit
+	var color: Color = d.Model.BRASS if d.phase>=d.PERFECT else d.Model.IVORY
+	h.draw_arc(center,r,0,TAU,64,Color("83342a"),6*d.unit,true)
+	h.draw_arc(center,r,0,TAU,64,color,3*d.unit,true)
+	if punch==JAB:
+		var ring := 0.36 if d.record.data.calm else lerpf(0.63,0.27,smoothstep(0.18,0.9,d.phase))
+		h.draw_arc(center,r*ring,0,TAU,45,color,3*d.unit,true)
+		h.draw_circle(center,4*d.unit,color)
+	else:
+		var axis := Vector2.RIGHT if punch==RISE else Vector2.DOWN
+		var end := axis*r*0.72
+		h.draw_line(center-end,center+end,color,3*d.unit,true)
+		for side in [-1,1]:
+			for step in [-1,1]:
+				h.draw_line(center+side*end,center+side*end*0.54+step*end.orthogonal()*0.45,color,3*d.unit,true)
 
 func build(room, rig):
 	for side in [-1,1]:
+		var arm := Node3D.new()
+		room.add_child(arm)
+		arm.visible = false
+		rig._ball(arm,Vector3.ZERO,Vector3.ONE,rig.INK)
+		arms.append(arm)
 		var g := Node3D.new()
 		room.add_child(g)
 		gloves.append(g)
@@ -44,13 +89,32 @@ func windup(kind: int, side: int, lane: float):
 			launch[i] = [Vector3(0.54*side,0.396,2.07),Vector3(0.63*side,1.08,2.25),Vector3(1.08*side,1.08,1.89)][kind]
 
 func flight(u: float) -> Vector3:
-	var t := 1.0-pow(1.0-u,1.8)
+	var t := 1.0-pow(1.0-u,1.53 if punch!=JAB else 2.34)
 	var at := launch[1 if hand>0 else 0].lerp(Vector3(0,1.17,3.78),t)
-	if punch==RISE: at.y += lerpf(-0.18,0.27,u)*sin(PI*u)
+	if punch==RISE: at.y -= 0.225*sin(PI*u)
 	if punch==HOOK:
-		at.x -= 0.27*hand*sin(PI*u)
+		at.x -= 0.54*hand*sin(PI*u)*u
 		at.y += 0.18*sin(PI*u)
 	return at
+
+func training(d,amount: float):
+	# Rehearse a one-two between visits. No live target until the duel starts.
+	var t := 0.0 if d.record.data.calm else fmod(d.clock,3.6)
+	var lean := 0.0
+	for i in 2:
+		var side := 2*i-1
+		var u := clampf((t-0.54*i)/0.54,0,1)
+		var jab := sin(PI*smoothstep(0,1,u))*amount
+		lean -= side*0.12*jab
+		var g := gloves[i]
+		g.position = Vector3((0.72-0.36*jab)*side,0.72+0.27*jab,0.99+1.26*jab)
+		g.rotation = Vector3(-0.36*jab,0,0.18*side)
+		g.scale = Vector3.ONE*maxf(0.01,amount)
+		g.visible = amount>0.01
+		arms[i].visible = false
+	d.rig.actor.basis.y.x += lean
+	if amount>0.9:
+		d.rig.expression(Vector2(lean,0),1,0.72,0)
 
 func pose(d,p):
 	var f: float = d.phase
@@ -61,15 +125,38 @@ func pose(d,p):
 	var rush := smoothstep(0,0.54,f) if brace and d.cut==0 else 1.0
 	var time: float = f if d.mode=="cut" else d.caught
 	var u := clampf((time-d.OPEN)/(d.IMPACT-d.OPEN),0,1) if d.mode in ["cut","block"] else 0.0
-	var recoil := smoothstep(0.09,d.RECOVER,f) if d.mode=="block" else (0.0 if brace or d.mode=="cut" else 1.0)
+	var recoil := smoothstep(0.108,RECOVER,f) if d.mode=="block" else (0.0 if brace or d.mode=="cut" else 1.0)
 	var reach := rush*(1.0-pull)
 	d.x = from_lane*(1-rush)
-	p.depth = reach*1.08*(1.0-(0.81 if d.perfect else 0.18)*recoil)
+	var return_depth := 0.216 if d.perfect else 0.90
+	p.depth = lerpf(1.08,return_depth,recoil)*reach
+	if brace and d.cut>0: p.depth = lerpf(0.90,1.08,load_t)
+	if d.mode=="cut": p.depth += 0.27*smoothstep(0,0.81,u)
+	if d.mode=="block":
+		p.depth = lerpf(stored_depth,return_depth,recoil)
+	if out:
+		p.depth = stored_depth*(1-pull)
+	if d.mode=="toy":
+		var relax := smoothstep(0,0.36,f)
+		p.depth = lerpf(stored_depth,0.90,relax)
+		p.squash -= stored_squash*relax
+		p.lean -= stored_lean*relax
 	p.rise += 0.216*sin(PI*rush)+0.18*sin(PI*pull)
 	p.squash += reach*(0.24 if punch==RISE else 0.09)*load_t*(1.0-smoothstep(0,0.54,u))*(1-recoil)
-	p.lean += 0.126*hand*reach*(load_t-2.0*u)*(1-recoil)
+	p.lean += (0.27 if punch==HOOK else 0.162)*hand*reach*(load_t-2.0*u)*(1-recoil)
+	if d.mode=="cut":
+		p.rise += (0.225 if punch==RISE else 0.063)*sin(PI*u)
+		p.squash -= 0.09*sin(PI*u)
+		p.gaze = -hand*0.081*u
+	if out:
+		p.lean += stored_lean*(1-pull) if d.mode!="hit" else 0.0
+		p.rise += stored_rise*(1-pull)
+		p.squash += stored_squash*(1-pull) if d.mode!="hit" else 0.0
 	if d.mode=="block":
-		p.lean -= hand*0.18*sin(PI*recoil)
+		var bump := sin(PI*recoil)
+		p.lean = stored_lean*(1-recoil)-hand*0.27*bump
+		p.squash = stored_squash*(1-recoil)+0.18*bump
+		p.rise = stored_rise*(1-recoil)+(0.36 if d.perfect else 0.126)*bump
 		p.lid = 1-0.9*sin(PI*recoil)
 		p.stare = recoil
 	if d.mode=="reply":
@@ -89,13 +176,28 @@ func pose(d,p):
 			if active: pos = flight(u)
 		elif d.mode=="block":
 			pos = saved[i].lerp(rest,recoil)
-			if active: pos += Vector3(-0.36*side,0.18,-0.54)*sin(PI*recoil)
+			if active:
+				var cheek := Vector3(0.216*side,0.90,0.963+p.depth)
+				pos = saved[i].lerp(cheek,smoothstep(0,0.54,recoil)).lerp(rest,smoothstep(0.54,1,recoil))
+		elif d.mode=="toy":
+			pos = saved[i].lerp(rest,smoothstep(0,0.36,f))
 		elif out: pos = saved[i].lerp(Vector3(side,0.27,0.63),pull)
 		else: pos = rest
 		g.position = pos
 		g.rotation.z = side*(-0.27 if active and punch==HOOK else 0.18)
 		g.rotation.x = -0.72*(1-recoil)*u if active else 0.0
+		if active and out: g.rotation.x = stored_pitch*(1-pull)
 		var size := (smoothstep(0,0.27,f) if brace and d.cut==0 else 1.0)*(1.0-pull)
+		if d.mode=="toy": size = lerpf(stored_scale,1.0,smoothstep(0,0.36,f))
+		var arm := arms[i]
+		var shoulder := Vector3(d.x+0.63*side+p.lean*0.72,0.72*(1-p.squash)+p.rise,p.depth+0.27)
+		var length := shoulder.distance_to(pos)
+		arm.visible = size>0.09 and length>0.18
+		if arm.visible:
+			var z := shoulder.direction_to(pos)
+			var right := Vector3.UP.cross(z).normalized()
+			if right.is_zero_approx(): right = Vector3.RIGHT
+			arm.transform = Transform3D(Basis(right*0.126*size,z.cross(right)*0.126*size,z*length*0.54),shoulder.lerp(pos,0.5))
 		g.visible = size>0.01
 		g.scale = Vector3.ONE*maxf(size,0.01)
 		if active:

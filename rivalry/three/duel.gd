@@ -17,6 +17,19 @@ var gloves := preload("res://three/boxing.gd").new()
 var mixed := true
 var boxing := false
 var exchanges := 0
+var jab_ready := false
+var jab_time := 0.0
+var rushed := false
+var wind_origin := Vector2.ZERO
+var early_swings := 0
+var swiped_at_fake := false
+var feedback := ""
+var feedback_until := 0.0
+var wary := false
+var sent_back := false
+var visit := 0
+var toy_turn := -9
+const FEINT := 0.72
 var drawing_sword := false
 var ended_boxing := false
 var last_poke := Vector2.ZERO
@@ -54,7 +67,7 @@ func _ready():
 	start_visit()
 	mixed = pastime!=null
 	if mixed and not OS.has_feature("web"):
-		get_window().title = "DTM · Build 3 · One More Round"+(" · Practice" if record.prefix.is_empty() else "")
+		get_window().title = "DTM · Build 3.5 · One More Round"+(" · Practice" if record.prefix.is_empty() else "")
 	gloves.build(self,rig)
 	disc = rig.buckler(self)
 	super._ready()
@@ -116,16 +129,26 @@ func direction() -> Vector2:
 	return Steel.CUTS[plan.cuts[cut]]
 
 func prepare():
+	sent_back = false
 	var was_boxing := boxing
 	exchanges += 1
-	boxing = mixed and (exchanges in [1,5] or (exchanges>10 and exchanges%3==2))
+	var first := 2 if visit%3==1 else 1
+	var next := 5+visit%3
+	boxing = mixed and (exchanges in [first,next] or (exchanges>10 and exchanges%3==2))
 	drawing_sword = was_boxing and not boxing
 	if boxing:
-		var punches := [gloves.RISE] if exchanges==1 else [gloves.JAB,gloves.HOOK]
+		var punches := [gloves.RISE] if exchanges==first else [gloves.JAB,gloves.HOOK]
+		if visit%3==2:
+			punches = [gloves.HOOK] if exchanges==first else [gloves.JAB,gloves.RISE]
 		if exchanges>10: punches = [[gloves.HOOK,gloves.RISE],[gloves.JAB,gloves.JAB],[gloves.RISE]].pick_random()
 		plan = {"cuts":punches,"hop":-1,"guard":0,"easy":tactics.misses>=2,"answer":0}
 	else:
 		plan = tactics.decide(x)
+		# Only prior attacks inform a false start. One ordinary swing still follows.
+		if mixed and early_swings>=2 and plan.answer==0 and not plan.easy and tactics.turns-tactics.last_answer>2:
+			plan.fake = true
+			early_swings = 0
+			tactics.last_answer = tactics.turns
 	if plan.answer in [Tactics.HESITATE,Tactics.SINGLE]: checkpoint()
 	guard = 0
 	cut = 0
@@ -140,27 +163,63 @@ func begin_step():
 	start = current
 	change("hop")
 
+func feinting() -> bool:
+	return mode=="brace" and cut==0 and plan.get("fake",false) and phase<FEINT
+
 func brace():
 	# Keep a held pointer captured until release, but consume its old stroke.
 	trace.clear()
 	trail.clear()
+	jab_ready = false
+	rushed = false
+	if cut==0: swiped_at_fake = false
+	feedback = ""
 	start = current
 	wind = Steel.WIND + (0.36 if plan.easy else 0.0)
 	if plan.get("answer",0)==Tactics.HESITATE: wind += CHECK_BEAT
+	if cut==0 and plan.get("fake",false): wind += FEINT
 	perfect = false
 	more = false
 	if boxing:
-		gloves.windup(plan.cuts[cut],(1 if exchanges%2 else -1)*(1 if cut==0 else -1),x)
+		gloves.windup(plan.cuts[cut],(1 if (exchanges+visit)%2 else -1)*(1 if cut==0 else -1),x)
 		if cut==0: wind += 0.36
 	change("brace")
 	if not paused: cue("box_raise",0.9+0.09*cut)
 
+func advise(message: String):
+	feedback = message
+	feedback_until = clock+0.54
+
+func _input(event):
+	# A jab is a deliberate press and release on the pad, never a drag through it.
+	if jab_ready and not paused and mode=="cut" and boxing and event.device!=InputEvent.DEVICE_ID_EMULATION:
+		var finger: bool = event is InputEventScreenTouch and event.index==pointer
+		var mouse: bool = event is InputEventMouseButton and pointer==MOUSE and event.button_index==MOUSE_BUTTON_LEFT
+		if (finger or mouse) and not event.pressed:
+			if not event.canceled and not trace.is_empty() and trace[0].distance_to(event.position)<27*unit and clock-jab_time<=0.36:
+				anchor = trace[0]
+				caught = phase
+				deflect()
+			jab_ready = false
+	super._input(event)
+
 func drag(p: Vector2):
+	if mixed and not paused and mode=="brace" and not trace.is_empty() and p.distance_to(wind_origin)>=36*unit:
+		if phase<wind-0.18: rushed = true
+		if feinting():
+			swiped_at_fake = true
+			advise("Fooled you! Watch his guard")
+		return
 	if not boxing:
 		super.drag(p)
 		return
 	if paused or trace.is_empty() or trace[-1].is_equal_approx(p): return
 	var a := trace[-1]
+	if gloves.punch==gloves.JAB:
+		if p.distance_to(trace[0])>=27*unit:
+			jab_ready = false
+			if phase>=OPEN and mode=="cut": advise("Jab · Tap, don’t swipe")
+		return
 	if mode!="cut" or phase<OPEN:
 		trace[0] = p
 		return
@@ -171,7 +230,9 @@ func drag(p: Vector2):
 	sample_time = clock
 	var delta := p-trace[0]
 	if delta.length()<32*unit: return
-	if gloves.punch==gloves.RISE and absf(delta.x)<absf(delta.y): return
+	if not gloves.accepts(delta):
+		advise(gloves.HELP[gloves.punch])
+		return
 	var nearest := Geometry2D.get_closest_point_to_segment(gloves.center,a,p)
 	if nearest.distance_to(gloves.center)<gloves.radius*0.96:
 		anchor = nearest
@@ -179,13 +240,22 @@ func drag(p: Vector2):
 		deflect()
 
 func deflect():
+	if mixed and not boxing and trace.size()>1:
+		var stroke := trace[0].direction_to(trace[-1])
+		var edge := steel.edge[0].direction_to(steel.edge[1])
+		if absf(edge.cross(stroke))<0.81:
+			pending = null
+			advise("Swipe across the blade")
+			return
 	perfect = caught>=PERFECT
 	more = not perfect and cut+1<plan.cuts.size()
 	tactics.blocked(not boxing and cut==1 and plan.cuts.size()==2)
 	guard = plan.guard if not more and not perfect else 0
+	if swiped_at_fake and not more and not perfect:
+		guard = tactics.replies.back() if not tactics.replies.is_empty() else 1
 	if guard: tactics.reveal_guard(guard)
 	var pair_lead: int = plan.cuts[0] if cut==0 and plan.cuts.size()==2 else -1
-	if boxing: gloves.remember()
+	if boxing: gloves.hold(current)
 	else: tactics.intercept(caught,pair_lead,perfect)
 	if mixed:
 		scraps.earn(self,0)
@@ -200,7 +270,7 @@ func deflect():
 
 func resolve(outcome: String):
 	if boxing:
-		gloves.remember()
+		gloves.hold(current)
 		contact = (gloves.center-screen/2)/unit
 	elif outcome=="miss":
 		var hit := Geometry2D.get_closest_point_to_segment(screen/2,steel.edge[0],steel.edge[1])
@@ -210,13 +280,15 @@ func resolve(outcome: String):
 	if mode=="toy":
 		toy_end = clock
 		exit_x = toy_x()
-		travel_back = bouncing
-	if outcome=="hit": record.data.tricked = mode=="toy"
+		travel_back = bouncing or (sent_back and not rebound)
+	if outcome=="hit":
+		record.data.tricked = mode=="toy"
+		if mode!="toy": wary = false
 	tactics.resolve(outcome)
 	record.record(outcome=="hit",tactics.over())
 	if mixed and outcome=="hit":
 		scraps.earn(self,1)
-		if boxing and gloves.punch==gloves.RISE: scraps.earn(self,2)
+		if boxing and gloves.punch==gloves.RISE and mode=="reply": scraps.earn(self,2)
 		if guard and mode=="reply": scraps.earn(self,4)
 		if mode=="toy": scraps.earn(self,5)
 		if tactics.over():
@@ -229,13 +301,25 @@ func resolve(outcome: String):
 	if outcome=="guarded": cue("box_raise",1.44)
 
 func offer_toy() -> bool:
+	if mixed:
+		if toy_cooldown>0 or toy_turn==exchanges or Memory.TOY not in record.data.skills: return false
+		# Every sword lead still plays. A duck can interrupt the next cut.
+		if mode=="brace": return (boxing and phase>=0.27) or cut>0
+		return mode=="reply" and guard!=0
 	return mode=="reply" and not perfect and toy_cooldown<=0 and (
 		Memory.TOY in record.data.skills or record.points()>0)
 
 func cast():
+	if boxing: gloves.hold(current)
+	toy_turn = exchanges
+	sent_back = mixed and wary
+	if mixed: wary = not sent_back
 	if Memory.TOY not in record.data.skills and not record.unlock(): return
 	lure = 1.08 if record.data.tricked else 1.89
 	if Memory.LONGER in record.data.skills: lure += 0.90
+	if sent_back:
+		record.data.tricked = false
+		lure = 0.81
 	rebound = Memory.REBOUND in record.data.skills
 	bouncing = false
 	guard = 0
@@ -243,7 +327,7 @@ func cast():
 	toy_cooldown = 8.1
 	start = current
 	change("toy")
-	cue("slide",1.44)
+	cue("box_raise" if sent_back else "slide",1.44)
 
 func press(p: Vector2):
 	if scraps.page!="":
@@ -271,8 +355,14 @@ func press(p: Vector2):
 		return
 	if mode=="reading" and on_body(p):
 		exchanges = 0
+		visit = record.data.victories+record.data.losses
+		toy_turn = -9
+		early_swings = 0
+		wary = record.data.tricked
+		sent_back = false
 		scraps.latest = -1
-		scraps.count = 0
+		scraps.stamps.clear()
+		scraps.selected = -1
 		greeting = record.data.bet
 		tactics = Tactics.new(opening,record.data.known,greeting,record.data.pair)
 		toy_cooldown = 0.0
@@ -282,6 +372,7 @@ func press(p: Vector2):
 		cast()
 		return
 	elif mode in ["reply","taunt","toy"]:
+		if mode=="toy" and sent_back: return
 		var covered := mode!="toy" and behind_guard(p)
 		if not covered and not on_body(p): return
 		var centre := camera.unproject_position(rig.actor.to_global(Vector3(0,0.90,0.72)))
@@ -289,6 +380,10 @@ func press(p: Vector2):
 		tactics.observe(1 if p.x>=centre.x else -1)
 		resolve("guarded" if covered else "hit")
 		return
+	if mode=="brace": wind_origin = p
+	if mode=="cut" and boxing and gloves.punch==gloves.JAB:
+		jab_ready = phase>=OPEN and p.distance_to(gloves.center)<=gloves.radius*1.08
+		jab_time = clock
 	super.press(p)
 
 func behind_guard(p: Vector2) -> bool:
@@ -317,6 +412,9 @@ func step(delta: float):
 			if phase>=1.35: prepare()
 		"brace":
 			if phase>=wind:
+				if mixed:
+					early_swings = mini(3,early_swings+1) if rushed else maxi(0,early_swings-1)
+					trace.clear()
 				if not boxing: tactics.known |= 1<<int(plan.cuts[cut])
 				change("cut")
 				cue("slide",1.18+0.045*cut)
@@ -327,7 +425,7 @@ func step(delta: float):
 				if trail.size()>21: trail.remove_at(0)
 			if phase>=IMPACT: resolve("miss")
 		"block":
-			if phase>=RECOVER:
+			if phase>=(gloves.RECOVER if boxing else RECOVER):
 				if more:
 					cut += 1
 					if plan.hop==cut:
@@ -347,6 +445,8 @@ func step(delta: float):
 					rebound = false
 					bouncing = true
 					lure = 0.90
+					if sent_back and Memory.LONGER in record.data.skills: lure += 0.90
+					sent_back = false
 					phase = 0
 					cue("jump_land")
 				else: resolve("escape")
@@ -377,11 +477,14 @@ func step(delta: float):
 					else: scraps.show(self,"result")
 	if mode!=before: pose()
 
+func training_visit() -> bool:
+	return mixed and record.data.blocks>0 and (record.data.streak>=3 or (record.data.victories+record.data.losses)%3==2)
+
 func pose():
 	if mode in ["reading","notice"]:
 		disc.visible = false
 		super.pose()
-		if mixed:
+		if mixed and (mode=="reading" or visit%3!=1):
 			rig.fist.visible = false
 			rig.blade_shadow.visible = false
 		if mode=="notice":
@@ -391,10 +494,11 @@ func pose():
 			var intro := phase if mode=="notice" else 0.0
 			var bet: int = greeting if mode=="notice" else record.data.bet
 			var hold := 1.0-smoothstep(0.27,0.90,intro)
-			if record.tea():
+			if record.tea() or training_visit():
 				_book_pose(1.35,0,0)
 				place_book(1.0)
-			pastime.place(rig,record.tea(),has_cup(),hold,1.0-smoothstep(0.0,0.27,intro),bet,clock)
+			pastime.place(rig,record.tea() and not training_visit(),has_cup(),hold,1.0-smoothstep(0.0,0.27,intro),bet,clock)
+			if training_visit(): gloves.training(self,hold)
 		return
 	var p := Motion.Pose.new()
 	var shield := 0.0
@@ -403,12 +507,19 @@ func pose():
 	match mode:
 		"brace":
 			var answer: int = plan.get("answer",0)
-			var u := clampf(phase/(Steel.WIND if answer==Tactics.HESITATE else wind),0,1)
+			var delay := FEINT if cut==0 and plan.get("fake",false) else 0.0
+			var u := clampf((phase-delay)/(Steel.WIND if answer==Tactics.HESITATE else wind-delay),0,1)
 			p = start.toward(Motion.loaded(direction(),x),smoothstep(0.0,0.9,u))
 			p.squash += 0.063*sin(TAU*u)*sin(PI*u)
 			p.lift -= 0.09*sin(PI*u)
 			if direction()==Vector2.DOWN: p.dip += 0.225*sin(PI*u)
-			if answer==Tactics.HESITATE and phase>Steel.WIND:
+			if feinting():
+				var fake := sin(PI*phase/FEINT)
+				p = start.toward(Motion.loaded(direction(),x),0.54*fake)
+				p.lean += 0.27*fake
+				p.dip += 0.72*fake
+				p.lid -= 0.81*fake
+			elif answer==Tactics.HESITATE and phase>Steel.WIND:
 				var check := sin(PI*clampf((phase-Steel.WIND)/CHECK_BEAT,0,1))
 				p.lid -= 0.54*check
 				p.dip -= 0.126*check
@@ -450,6 +561,13 @@ func pose():
 			p.stare = lerpf(p.stare,1,follow)
 			p.glare *= 1.0-follow
 			p.dip -= 0.27*follow
+			if sent_back:
+				var kick := sin(PI*clampf((phase-0.18)/0.45,0,1))
+				p.glare = 1
+				p.stare = 0
+				p.lid = 0.54
+				p.lean -= 0.27*kick
+				p.rise += 0.18*kick
 		"miss","hit","escape","guarded":
 			var side := 1.0 if start.twist>=0 else -1.0
 			var target := Motion.recoil(side,false,false)
@@ -519,10 +637,11 @@ func pose():
 	current = p
 	apply_pose(p,shield,stow,reset)
 	if pastime:
-		if record.tea() and reset>0:
+		if (record.tea() or training_visit()) and reset>0:
 			_book_pose(1.35,0,0)
 			place_book(1.0)
-		pastime.place(rig,record.tea(),has_cup(),reset,reset,record.data.bet,clock)
+		pastime.place(rig,record.tea() and not training_visit(),has_cup(),reset,reset,record.data.bet,clock)
+		if mode=="result" and training_visit(): gloves.training(self,reset)
 		# Bring the first cup into the room only after the sword goes away.
 		if tactics.over() and record.data.victories+record.data.losses==1:
 			var slide := smoothstep(1.08,1.71,phase) if mode=="result" else 0.0
@@ -587,6 +706,9 @@ func toy_button(in_pause := false) -> Rect2:
 	return Rect2(screen/2+Vector2(-117,y-24)*unit,Vector2(234,48)*unit)
 
 func toy_x() -> float:
+	if sent_back:
+		var kick := 1.1 if rebound else -0.9
+		return -1+0.9*smoothstep(0,0.36,phase)+kick*smoothstep(0.36,0.81,phase)
 	return lerpf(-1,1,smoothstep(0,lure,phase))*(-1 if bouncing else 1)
 
 func draw_offer(in_pause := false):
@@ -595,6 +717,9 @@ func draw_offer(in_pause := false):
 	toy_style.bg_color = Color("f1c37c")
 	hud.draw_style_box(toy_style,rect)
 	var text := "Throw toy"
+	if mixed:
+		text = "Break guard" if mode=="reply" else "Distract him"
+		if wary: text = "Use Rebound" if Memory.REBOUND in record.data.skills else "He’s watching!"
 	if can_unlock(): text = "Unlock toy · 1 point" if in_pause else "Unlock & toss · 1 pt"
 	pastime.duck(hud,rect.get_center()-Vector2(90*unit,0),unit*0.63,0)
 	label(rect.get_center()+Vector2(14*unit,0),text,Model.INK,17)
@@ -634,8 +759,12 @@ func draw_hud():
 		label(screen/2+Vector2(0,144*unit),status,RUST,15)
 		return
 	if mode=="reading":
-		if mixed and record.data.souvenir in range(8):
-			scraps.visit(self,record.data.souvenir)
+		if mixed:
+			var return_gag: int = record.data.souvenir
+			if record.data.tricked: return_gag = 5
+			elif record.data.bet in [-1,1]: return_gag = 4
+			elif training_visit() and record.data.streak<3: return_gag = -1
+			if return_gag in range(8) or record.data.streak>=3: scraps.visit(self,return_gag)
 		# A short aside on arrival. Let the quiet room go quiet again.
 		if record.data.bet and phase<4.5:
 			var fade := 1.0-smoothstep(3.6,4.5,phase)
@@ -644,8 +773,11 @@ func draw_hud():
 	draw_trail()
 	if not record.data.calm: foreground()
 	if mixed:
-		if mode=="result" and tactics.you==10:
-			scraps.visit(self,7)
+		if mode=="result":
+			if tactics.you==10:
+				scraps.visit(self,7)
+			elif phase<1.62:
+				scraps.victory_sign(self)
 		if mode=="hit":
 			var value: int = record.data.touches%10
 			label(Vector2(screen.x/2,69*unit),"%d / 10 toward a point" % (10 if value==0 else value),TEAL,15)
@@ -675,19 +807,23 @@ func draw_hud():
 	match mode:
 		"notice": hint = remark(greeting)
 		"brace","cut":
-			if mode=="brace" and plan.get("answer",0)==Tactics.HESITATE: hint = "Wait for it…"
+			if feinting(): hint = "Feint · Hold still"
+			elif mode=="brace" and plan.get("answer",0)==Tactics.HESITATE: hint = "Wait for it…"
 			elif mode=="brace" and plan.get("answer",0)==Tactics.SINGLE: hint = "Just one this time."
 			elif cut>0: hint = "Again!"
 			elif tactics.blocks<3 or tactics.misses>0 or plan.easy: hint = "Swipe across the blade"
 			if boxing:
-				hint = gloves.NAMES[gloves.punch]+" · "+("Swipe sideways" if gloves.punch==gloves.RISE else "Swipe the glove")
-				if mode=="cut" and phase>=OPEN:
-					var r := gloves.radius+6*unit
-					hud.draw_arc(gloves.center,r,0,TAU,64,Model.BRASS if phase>=PERFECT else Model.IVORY,4*unit,true)
-					if gloves.punch==gloves.RISE and record.data.blocks==0:
-						var end := gloves.center+Vector2.RIGHT*r*lerpf(-1.26,1.26,smoothstep(OPEN,0.72,phase))
-						hud.draw_line(gloves.center-Vector2.RIGHT*r*1.26,end,Model.IVORY,4*unit,true)
-						hud.draw_circle(end,8*unit,Model.IVORY)
+				hint = gloves.HELP[gloves.punch]
+				if mode=="cut" and phase>=OPEN: gloves.guide(self)
+			elif mixed and mode=="cut" and phase>=OPEN:
+				var center := steel.edge[0].lerp(steel.edge[1],0.54)
+				var normal := steel.edge[0].direction_to(steel.edge[1]).orthogonal()
+				for side in [-1,1]:
+					var arrow: Vector2 = center+side*normal*27*unit
+					for tip in [-1,1]:
+						hud.draw_line(arrow,arrow+(-side*normal+normal.orthogonal()*tip)*8*unit,TEAL,3*unit,true)
+			if feedback!="" and feedback_until>clock: hint = feedback
+			if mixed and offer_toy(): draw_offer()
 			if mode=="cut" and phase>=PERFECT:
 				var tip := gloves.center-Vector2.UP*gloves.radius if boxing else visible_tip()
 				for i in 4:
@@ -702,9 +838,12 @@ func draw_hud():
 			if offer_toy(): draw_offer()
 		"toy":
 			hint = "He's distracted! Tap him!"
-			color = TEAL
+			if sent_back: hint = "Wait for the rebound!" if rebound else "He kicked it away!"
+			color = RUST if sent_back else TEAL
 			var at := screen/2+Vector2(135*toy_x(),99)*unit
 			var bounce := 9.0*absf(sin(phase*13.5))
+			if sent_back: bounce += 45*sin(PI*smoothstep(0.36,0.81,phase))
+			if record.data.calm: bounce = 0
 			hud.draw_set_transform(at+Vector2(0,18*unit),0,Vector2(1,0.18))
 			hud.draw_circle(Vector2.ZERO,24*unit,Color("69401d36"),true,-1,true)
 			hud.draw_set_transform(Vector2.ZERO)
@@ -748,7 +887,12 @@ func foreground():
 		var at := screen/2+last_poke*unit
 		hud.draw_arc(at,(9+phase*216)*unit,0,TAU,36,Color(Model.BRASS,1-phase/0.27),4*unit,true)
 	if mode=="block":
-		var u := clampf(phase/RECOVER,0,1)
+		var u := clampf(phase/(gloves.RECOVER if boxing else RECOVER),0,1)
+		if boxing and phase>0.18:
+			var pop := camera.unproject_position(rig.actor.to_global(Vector3(gloves.hand*0.42,1.08,0.81)))
+			for side in [-1,0,1]:
+				var dir := Vector2.from_angle(-PI/2+0.81*side)*unit
+				hud.draw_line(pop+dir*27,pop+dir*(27+54*(1-u)),RUST,4*unit,true)
 		var ring := 18+90*(1.0-pow(1.0-u,3))
 		for i in 2:
 			var radius := (ring-12*i)*unit

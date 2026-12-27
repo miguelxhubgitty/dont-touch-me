@@ -451,11 +451,26 @@ func combined(win: bool):
 					assert(game.gloves.radius>24*game.unit and not game.rig.fist.visible)
 					var offset: Vector2 = Vector2.RIGHT*81*game.unit
 					await snapshot("punch-"+str(game.gloves.punch))
-					send(id,"down",center-offset)
-					send(id,"drag",center+offset)
+					if game.gloves.punch!=game.gloves.RISE:
+						# The same sideways sweep must not beat a hook or a jab.
+						send(id,"down",center-offset)
+						send(id,"drag",center+offset)
+						send(id,"up",center+offset)
+						assert(game.mode=="cut")
+						offset = Vector2.DOWN*72*game.unit
+					if game.gloves.punch==game.gloves.JAB:
+						send(id,"down",center)
+						send(id,"cancel",center)
+						assert(game.mode=="cut")
+						tap(center,id)
+					else:
+						send(id,"down",center-offset)
+						send(id,"drag",center+offset)
+						send(id,"up",center+offset)
 					assert(game.mode=="block")
-					send(id,"up",center+offset)
-					advance(0.28)
+					advance(0.207)
+					if game.gloves.punch==game.gloves.RISE: await snapshot("bop")
+					advance(0.252)
 					if game.mode=="brace": advance(game.wind)
 			else: parry(id,true)
 			assert(game.mode=="reply")
@@ -463,7 +478,9 @@ func combined(win: bool):
 			assert(game.mode=="hit")
 		advance(0.81)
 	assert(game.mode=="result" and leads.size()==8 and game.record.data.known==255)
-	advance(2.7)
+	advance(0.81)
+	await snapshot("ending-"+str(win))
+	advance(1.89)
 	if win:
 		assert(game.scraps.page=="reward" and game.record.points()==1)
 		advance(1.17)
@@ -473,6 +490,7 @@ func combined(win: bool):
 		await page_tap("result")
 		assert(game.record.data.feats & 128 and game.record.data.feats & 4)
 	assert(game.scraps.page=="result")
+	advance(3.69)
 	await snapshot("summary-"+str(win))
 	await page_tap("album")
 	await snapshot("album-"+str(win))
@@ -490,13 +508,18 @@ func carry_over():
 	m.record(false,true)
 	m.save()
 	m = saved_record(base)
-	assert(m.data.losses==1 and m.points()==0)
-	for i in 3: m.record(true,false)
+	assert(m.data.losses==1 and m.data.touches==6 and m.points()==0)
+	for i in 2: m.record(true,false)
 	game.record = m
 	game.mixed = true
 	game.scraps.show(game,"")
 	tap(game.screen/2)
 	advance(1.36)
+	advance(game.wind)
+	parry(-1,true)
+	tap(body(1))
+	advance(0.81)
+	assert(game.boxing)
 	advance(game.wind)
 	advance(0.90)
 	var center: Vector2 = game.gloves.center
@@ -508,17 +531,17 @@ func carry_over():
 	send(-1,"drag",center+Vector2.RIGHT*72)
 	send(-1,"up",center)
 	assert(game.mode=="block" and game.perfect)
-	advance(0.28)
+	advance(0.459)
 	tap(body(1))
 	advance(0.81)
-	assert(game.scraps.page=="reward" and game.tactics.you==1)
+	assert(game.scraps.page=="reward" and game.tactics.you==2)
 	var restored := saved_record(base)
 	assert(restored.data.news and restored.data.feats & 4 and restored.points()==1)
 	game.record = restored
 	advance(1.26)
 	await page_tap(Memory.TOY)
 	await page_tap("continue")
-	assert(game.scraps.page=="" and game.tactics.you==1 and not game.boxing)
+	assert(game.scraps.page=="" and game.tactics.you==2 and not game.boxing)
 	assert(not saved_record(base).data.news and not restored.unlock())
 	for skill in [Memory.REBOUND,Memory.LONGER]:
 		for i in 10: restored.record(true,false)
@@ -538,6 +561,106 @@ func carry_over():
 	game.pose()
 	game.record = Memory.new()
 	print("Verified carry-over after loss, pending point, purchase, upgrades and perfect uppercut")
+
+func replay_choices():
+	game.mixed = true
+	game.record = Memory.new()
+	var m: Dictionary = game.record.data
+	m.touches = 30
+	m.skills = [Memory.TOY]
+	m.losses = 1
+	game.change("reading")
+	game.pose()
+	tap(game.screen/2)
+	advance(1.36)
+	assert(not game.boxing and not game.offer_toy())
+	# Wind-up swipes on two consecutive attacks trigger a readable fake.
+	for i in 2:
+		land()
+		send(-1,"down",game.screen/2-Vector2.RIGHT*72)
+		for j in 9: send(-1,"drag",game.screen/2+Vector2.RIGHT*(j-3)*18)
+		send(-1,"up",game.screen/2)
+		advance(game.wind)
+		if game.boxing:
+			advance(0.63)
+			var at: Vector2 = game.gloves.center
+			send(3,"down",at-Vector2.RIGHT*54)
+			send(3,"drag",at+Vector2.RIGHT*54)
+			send(3,"up",at)
+			advance(0.46)
+		else: parry(-1)
+		assert(game.mode=="reply")
+		advance(1.26)
+		advance(0.81)
+	land()
+	assert(game.feinting() and not game.offer_toy())
+	advance(0.36)
+	await snapshot("fake")
+	advance(game.wind)
+	parry(-1,true)
+	assert(game.mode=="reply" and game.guard==0)
+	tap(body(1))
+	assert(game.tactics.you==1)
+	# Ordinary purchased duck interrupts an incoming punch without a free point.
+	game.x = 0
+	game.change("reading")
+	m.losses = 0
+	game.pose()
+	tap(game.screen/2)
+	advance(1.36)
+	advance(0.54)
+	assert(game.boxing and game.offer_toy())
+	await snapshot("interrupt")
+	tap(game.toy_button().get_center())
+	advance(0.45)
+	assert(game.mode=="toy" and not game.sent_back and game.tactics.you==0)
+	tap(body(1))
+	assert(game.tactics.you==1 and m.tricked and m.feats & 32 and not (m.feats & 4))
+	advance(0.81)
+	assert(not game.offer_toy())
+	for upgraded in [false,true]:
+		game.x = 0
+		game.change("reading")
+		game.pose()
+		m.tricked = true
+		if upgraded: m.skills.append(Memory.REBOUND)
+		tap(game.screen/2)
+		advance(1.36)
+		advance(0.54)
+		tap(game.toy_button().get_center())
+		advance(0.36)
+		assert(game.sent_back)
+		tap(body(1))
+		assert(game.mode=="toy" and game.tactics.you==0)
+		await snapshot("kick-"+str(upgraded))
+		advance(0.54)
+		if upgraded:
+			assert(game.bouncing and not game.sent_back)
+			tap(body(1))
+			assert(game.tactics.you==1)
+		else: assert(game.mode=="escape")
+		advance(0.81)
+	game.record = Memory.new()
+	game.mixed = false
+	game.x = 0
+	game.change("reading")
+	game.pose()
+	game.mixed = true
+	game.record.data.streak = 3
+	game.record.data.blocks = 12
+	game.record.data.victories = 3
+	game.record.data.souvenir = 7
+	game.pose()
+	await snapshot("training")
+	assert(game.gloves.gloves[0].visible)
+	tap(game.screen/2)
+	advance(1.08)
+	assert(not game.gloves.gloves[0].visible)
+	game.mixed = false
+	game.record = Memory.new()
+	game.change("reading")
+	game.pose()
+	print("Checked rematch opener, training, feint, interruption, wary kick and rebound")
 
 func run(room):
 	game = room
@@ -573,6 +696,7 @@ func run(room):
 		await combined(false)
 		await combined(true)
 		await carry_over()
+		await replay_choices()
 		game.taunt_trial = trial
 	print("Checked learning, tea, rematch guard, backing up, earned toy, cooldown, upgrades, settings and timing")
 	print("Checked match directions, pairs, triples, step, guard, perfect break, touch, mouse, pause, both outcomes and replay")

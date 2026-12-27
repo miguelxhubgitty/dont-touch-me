@@ -7,12 +7,13 @@ const GREEN := Color("266861")
 const GOLD := Color("f1bd64")
 const RED := Color("b54235")
 const TITLES := ["Hands off!","Gotcha!","Return to sender","Cut short","Wrong side","Look over there!","Squeaked by","First victory"]
-const TASKS := ["Deflect a live attack","Land a counter poke","Poke after an uppercut","Perfect the first cut of a combo","Beat his cheek prediction","Poke during a duck distraction","Win from nine apiece","Win a duel"]
+const TASKS := ["Deflect a live attack","Land a counter poke","Block an uppercut, then poke","Perfect the first cut of a combo","Beat his cheek prediction","Poke during a duck distraction","Win from nine apiece","Win a duel"]
 var page := ""
 var back := ""
 var elapsed := 0.0
 var latest := -1
-var count := 0
+var stamps: Array[int] = []
+var revealed := 0
 var selected := -1
 var buttons := {}
 var prize := ""
@@ -25,13 +26,14 @@ func earn(d,id: int):
 	if m.feats & (1<<id): return
 	m.feats |= 1<<id
 	latest = id
-	count += 1
+	stamps.append(id)
 	m.souvenir = id
 	preview = TITLES[id]
 	preview_time = d.clock+1.17
 
 func show(d,name: String):
 	page = name
+	if name=="result": revealed = 0
 	elapsed = 0
 	buttons.clear()
 	d.clear_pointer()
@@ -45,6 +47,9 @@ func offer(d,during: bool):
 
 func tick(d,dt: float):
 	var old := elapsed
+	if page=="result" and not d.record.data.calm and revealed<stamps.size() and elapsed>=revealed*0.45:
+		d.cue("sign_settle",0.99+revealed*0.09)
+		revealed += 1
 	elapsed += dt
 	if page=="reward" and old<0.54 and elapsed>=0.54: d.cue("tap_success",1.44)
 	d.hud.queue_redraw()
@@ -55,6 +60,9 @@ func press(d,p: Vector2):
 		if buttons[k].has_point(p): key = k
 	if key=="":
 		if page=="reward": elapsed = maxf(elapsed,1.08)
+		if page=="result":
+			elapsed = 4.5
+			revealed = stamps.size()
 		return
 	var m: Dictionary = d.record.data
 	match key:
@@ -97,7 +105,8 @@ func press(d,p: Vector2):
 		_:
 			if key.is_valid_int():
 				selected = int(key)
-				elapsed = 0
+				if page=="album": elapsed = 0
+				else: d.cue("tap_success")
 
 func at(d,x,y) -> Vector2:
 	return d.screen/2+Vector2(x,y)*d.unit
@@ -143,10 +152,11 @@ func draw(d):
 	elif page=="result":
 		var win: bool = d.tactics.you>=10
 		d.label(at(d,0,-144),("You win!" if win else "He wins!")+"   %d – %d" % [d.tactics.you,d.tactics.blob],INK,27)
-		icon(d,at(d,0,-74),latest if latest>=0 else (7 if win else 0),1.35,t)
-		var title: String = TITLES[latest] if latest>=0 else ("Another round?" if win else "He looks pleased.")
-		if count>1: title += "  +%d more" % (count-1)
-		d.label(at(d,0,-12),title,GREEN,19)
+		if stamps.is_empty():
+			icon(d,at(d,0,-74),7 if win else 0,1.35,t)
+			d.label(at(d,0,-12),"Another round?" if win else "He looks pleased.",GREEN,19)
+		else:
+			draw_stamps(d,t)
 		d.label(at(d,0,16),"Lifetime hits  %d  ·  %d to next point" % [m.touches,10-m.touches%10],INK,16)
 		d.label(at(d,0,46),dare(m),GREEN,16)
 		button(d,"album","Scrapbook",-85,91,162)
@@ -156,7 +166,7 @@ func draw(d):
 	else:
 		var demo := page=="demo"
 		var reveal := page=="reward"
-		var heading := prize if demo else ("+1 skill point!" if reveal else "Your tricks")
+		var heading := ("Wind-up Duck" if prize==M.TOY else prize) if demo else ("+1 skill point!" if reveal else "Your tricks")
 		d.label(at(d,0,-144),heading,INK,27)
 		var bounce := sin(PI*clampf((t-0.18)/0.36,0,1))
 		var run := smoothstep(0.18,1.08,t)
@@ -178,27 +188,61 @@ func draw(d):
 		icon(d,at(d,-54+27*bounce,-72),1,1.08,t)
 		d.pastime.duck(d.hud,pos,d.unit*(1.26+bounce*0.27),t,demo and prize==M.REBOUND and fmod(t,2.7)>1.35)
 		if demo:
-			d.label(at(d,0,-9),"Throw after a regular final block.",GREEN,18)
-			d.label(at(d,0,24),"Tap him while he watches the duck.",INK,16)
+			d.label(at(d,0,-9),"Use during wind-up or against a guard.",GREEN,18)
+			d.label(at(d,0,24),"Poke while he follows the duck.",INK,16)
 			if prize!=M.TOY:
-				d.label(at(d,0,63),"He looks for 0.9 s longer." if prize==M.LONGER else "Missed it? The duck comes back.",GREEN,16)
+				d.label(at(d,0,63),"He looks for 0.9 s longer." if prize==M.LONGER else "Even a kick sends the duck back.",GREEN,16)
+			else:
+				d.label(at(d,0,63),"If he’s watching, land a normal poke first.",RED,15)
 			button(d,back,"Got it",0,126,216,true)
 		else:
 			d.label(at(d,0,-16),"Lifetime hits  %d   ·   %d %s available" % [m.touches,points,"point" if points==1 else "points"],GREEN,16)
 			if reveal and t<0.54: return
 			if M.TOY not in m.skills:
-				d.label(at(d,0,18),"Distract him to open his guard.",INK,16)
+				d.label(at(d,0,18),"Interrupt a punch or a follow-up cut.",INK,16)
 				if points: button(d,M.TOY,"Unlock Wind-up Duck · 1 pt",0,69,288,true)
 				else: d.label(at(d,0,66),"%d more pokes to earn the duck" % (10-m.touches%10),INK,17)
 			else:
 				for i in 2:
 					var item: String = [M.LONGER,M.REBOUND][i]
-					var desc: String = ["Longer lure · +0.9 sec","Rebound · second pass"][i]
+					var desc: String = ["Longer lure · +0.9 sec","Rebound · beat his kick"][i]
 					var y := 23+i*49
 					if points and item not in m.skills: button(d,item,desc+" · 1 pt",0,y,306,true)
 					else: d.label(at(d,0,y),desc+(" · owned" if item in m.skills else " · 1 pt"),INK,16)
 			button(d,back,"Later" if reveal else "Back",0,135,171)
 	if d.record.warning!="": d.label(at(d,0,168),d.record.warning,RED,13)
+
+func draw_stamps(d,t: float):
+	var total := stamps.size()
+	var spacing := minf(76,378.0/total)
+	var visible_count := total if d.record.data.calm else mini(total,1+int(t/0.45))
+	for i in visible_count:
+		var age := t-i*0.45
+		var kick := 0.0 if d.record.data.calm else sin(PI*smoothstep(0,0.27,age))
+		var size := minf(1.08,spacing/69.0)*(1+0.27*kick)
+		var pos := at(d,(i-(total-1)*0.5)*spacing,-78-9*kick)
+		var tilt := 0.09 if i%2 else -0.09
+		d.hud.draw_set_transform(pos,tilt,Vector2.ONE*d.unit*size)
+		d.hud.draw_rect(Rect2(-30,-33,60,66),Color("f1dfbf"))
+		d.hud.draw_rect(Rect2(-27,-30,54,60),RED if stamps[i]==7 else GREEN,false,1.8,true)
+		d.hud.draw_set_transform(Vector2.ZERO)
+		icon(d,pos,stamps[i],size*0.90,t)
+		if visible_count==total:
+			buttons[str(stamps[i])] = Rect2(pos-Vector2(0.5*spacing,36)*d.unit,Vector2(spacing,72)*d.unit)
+	if selected in stamps and visible_count==total:
+		d.label(at(d,0,-12),TASKS[selected],GREEN,17)
+	else:
+		d.label(at(d,0,-12),TITLES[stamps[visible_count-1]],GREEN,19)
+
+func victory_sign(d):
+	var u := 1.0 if d.record.data.calm else smoothstep(0,0.36,d.phase)*(1-smoothstep(1.26,1.62,d.phase))
+	var pos: Vector2 = d.camera.unproject_position(d.rig.actor.to_global(Vector3(0,0.63,0.81)))
+	pos.y += 63*(1-u)*d.unit
+	var size: Vector2 = Vector2(162,39)*d.unit
+	var rect := Rect2(pos-size/2,size)
+	d.hud.draw_rect(rect,Color(GOLD,u))
+	d.hud.draw_rect(rect,Color(INK,u),false,2*d.unit)
+	d.label(pos,"DON’T TOUCH ME",Color(INK,u),15)
 
 # Project souvenirs onto the resting actor. They never participate in picking.
 func visit(d,id: int):
@@ -209,6 +253,14 @@ func visit(d,id: int):
 	var s := height/42.0
 	var beat := (sin(t*7.2)+1)*0.5
 	h.draw_set_transform(middle,0,Vector2.ONE*s)
+	if d.mode=="reading" and d.record.data.streak>=3:
+		# A makeshift training headband after three consecutive losses.
+		h.draw_line(Vector2(-30,-24),Vector2(30,-24),RED,8,true)
+		h.draw_line(Vector2(27,-24),Vector2(45,-33+6*beat),RED,6,true)
+		h.draw_line(Vector2(27,-24),Vector2(48,-18),RED,6,true)
+		if id==7:
+			h.draw_set_transform(Vector2.ZERO)
+			return
 	match id:
 		0,1:
 			var spot := Vector2(36-beat*9,3)
@@ -255,6 +307,10 @@ func icon(d,pos: Vector2,id: int,scale_factor: float,t: float):
 	match id:
 		0,1,2:
 			var spot := Vector2(24-k*9,10-k*(24 if id==2 else 0))
+			if id==0: spot = Vector2(-21,-9+9*k)
+			if id==1:
+				for i in [-1,0,1]:
+					h.draw_line(Vector2(21,3),Vector2(24+i*6,-6),GOLD,1.8,true)
 			h.draw_circle(spot,10,RED if id!=1 else GOLD)
 			h.draw_circle(spot-Vector2(3,3),2,PAPER)
 		3,4:
