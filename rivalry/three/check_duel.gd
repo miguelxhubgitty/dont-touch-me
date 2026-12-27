@@ -1,9 +1,10 @@
 extends "res://three/check.gd"
 ## Verify the isolated match with the real pose, camera, input and timing.
 const Tactics := preload("res://three/tactics.gd")
+const Memory := preload("res://three/memory.gd")
 
 func advance(seconds: float):
-	game.step(seconds*(1.6 if game.slow and game.mode in ["brace","cut","reply","hop","taunt"] else 1.0))
+	game.step(seconds*(1.6 if game.slow and game.mode in ["brace","cut","reply","hop","taunt","toy"] else 1.0))
 
 func body(side: int) -> Vector2:
 	return game.camera.unproject_position(game.rig.actor.to_global(Vector3(side*0.495,0.90,0.738)))
@@ -259,24 +260,194 @@ func interruptions():
 	advance(2.7)
 	assert(game.mode=="reading")
 
+func predictions():
+	var habits := Tactics.new()
+	for side in [-1,1,-1,-1]: habits.observe(side)
+	assert(habits.hunch()==-1)
+	var first: Dictionary = habits.decide(0)
+	assert(first.guard==-1)
+	habits.reveal_guard(-1)
+	for t in [0.54,0.72,0.27,0.36]: habits.intercept(t,-1,false)
+	assert(habits.hunch()==Tactics.HESITATE)
+	habits.known = 255
+	for i in 2: assert(habits.decide(0).answer==0)
+	var wait: Dictionary = habits.decide(0)
+	assert(wait.answer==Tactics.HESITATE and wait.cuts.size()==1 and habits.hunch()==0)
+	var novice := Tactics.new(-1,0,Tactics.HESITATE)
+	assert(novice.decide(0).answer==0)
+	habits = Tactics.new()
+	habits.intercept(0.99,1,true)
+	assert(habits.hunch()==0)
+	habits.intercept(0.9,2,true)
+	assert(habits.hunch()==Tactics.SINGLE)
+	habits.blocks = 4
+	habits.next_step = 1
+	var solo: Dictionary = habits.decide(0.54)
+	assert(solo.answer==Tactics.SINGLE and solo.cuts==[0] and solo.hop==-1 and habits.hunch()==0)
+	habits = Tactics.new(-1,255,1)
+	habits.blob = 9
+	habits.resolve("miss")
+	assert(habits.hunch()==0)
+
+func saved_record(base: String) -> Memory:
+	var restored := Memory.new()
+	restored.restore(base)
+	assert(restored.warning.is_empty())
+	return restored
+
+func rematch():
+	# A real early rhythm and four deliberate replies, then interrupt this match.
+	var base := "res://test-round-rematch-%s-" % Time.get_ticks_usec()
+	var old := base+"old-"
+	var source := FileAccess.open(old+"1.json",FileAccess.WRITE)
+	var legacy := JSON.stringify({"generation":1,"memory":{"duel":true,"touches":6,"victories":1}})
+	source.store_string(legacy)
+	source.close()
+	game.record = Memory.new()
+	game.record.restore(base,old)
+	assert(game.record.data.touches==6 and game.record.tea())
+	var stale := saved_record(base)
+	begin(3)
+	for turn in 4:
+		while game.mode!="reply":
+			land()
+			if game.mode=="brace": advance(game.wind)
+			parry(3)
+		tap(body(-1),3)
+		if turn<3: advance(0.81)
+	assert(game.tactics.you==4 and game.record.points()==1)
+	assert(game.record.data.bet==-1 and game.record.data.known>0)
+	stale.save()
+	assert(not stale.warning.is_empty())
+	game.record = saved_record(base)
+	assert(game.record.points()==1 and game.record.data.touches==10)
+	assert(game.record.data.bet==-1 and game.record.data.victories==1)
+	assert(FileAccess.get_file_as_string(old+"1.json")==legacy)
+	game.x = 0.0
+	game.change("reading")
+	game.pose()
+	assert(game.pastime.mug.visible and game.pastime.hands.visible)
+	await snapshot("rematch-tea")
+	begin(-1)
+	assert(game.tactics.you==0 and game.tactics.blob==0)
+	parry(-1)
+	assert(game.guard==-1 and game.record.data.bet==0)
+	await snapshot("rematch-guard")
+	tap(body(1))
+	assert(game.tactics.you==1 and game.record.data.touches==11)
+	advance(0.81)
+	land()
+	advance(game.wind)
+	parry(3)
+	assert(game.offer_toy() and game.can_unlock())
+	await snapshot("toy-unlock")
+	tap(game.toy_button().get_center(),3)
+	assert(game.mode=="toy" and game.tactics.you==1 and game.record.points()==0)
+	var saved := saved_record(base)
+	assert(saved.data.touches==11 and saved.data.skills==[Memory.TOY] and not saved.unlock())
+	advance(0.45)
+	await snapshot("toy")
+	tap(game.menu_at())
+	var left: float = game.toy_cooldown
+	advance(0.54)
+	assert(game.paused and game.toy_cooldown==left)
+	await snapshot("rematch-pause")
+	tap(game.button(2).get_center())
+	tap(body(-1),3)
+	tap(body(-1),3)
+	assert(game.mode=="hit" and game.record.data.tricked and game.record.data.touches==12)
+	advance(0.81)
+	land()
+	advance(game.wind)
+	parry(3,true)
+	assert(game.guard==0 and not game.offer_toy())
+	# A torn latest write leaves the last complete outcome available.
+	var latest := base+str(game.record.generation%2)+".json"
+	var damaged := FileAccess.open(latest,FileAccess.WRITE)
+	damaged.store_string("{")
+	damaged.close()
+	var backup := saved_record(base)
+	assert(backup.generation==game.record.generation-1 and backup.data.touches==12)
+	assert(backup.data.skills==[Memory.TOY])
+	for name in [old+"1.json",base+"0.json",base+"1.json"]:
+		assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(name))==OK)
+
+func timing():
+	# Transfer an early-block suspicion into slower play. Swiping during
+	# the checked wind-up cannot pre-pay the coming strike.
+	game.record = Memory.new()
+	game.record.data.known = 255
+	game.record.data.bet = Tactics.HESITATE
+	game.record.data.skills = [Memory.TOY,Memory.LONGER,Memory.REBOUND]
+	game.record.data.tricked = true
+	game.slow = true
+	game.x = 0.0
+	game.change("reading")
+	game.pose()
+	await snapshot("rematch-book")
+	tap(body(1))
+	advance(1.35)
+	assert(game.mode=="brace" and game.plan.answer==Tactics.HESITATE)
+	assert(game.plan.cuts.size()==1 and is_equal_approx(game.wind,1.26))
+	advance(1.035)
+	assert(game.mode=="brace" and game.record.data.bet==0)
+	await snapshot("check")
+	send(3,"down",body(-1))
+	send(3,"drag",body(1))
+	send(3,"up",body(1))
+	advance(0.234)
+	assert(game.mode=="cut" and is_zero_approx(game.phase))
+	advance(1.071)
+	assert(game.mode=="cut")
+	advance(0.018)
+	assert(game.mode=="miss" and game.tactics.blob==1)
+	advance(0.81)
+	land()
+	advance(game.wind)
+	parry(3)
+	tap(game.toy_button().get_center(),3)
+	assert(game.mode=="toy" and is_equal_approx(game.lure,1.98))
+	advance(1.99)
+	assert(game.mode=="toy" and game.bouncing and not game.rebound)
+	advance(0.91)
+	assert(game.mode=="escape" and game.tactics.you==0 and game.record.data.touches==0)
+	game.slow = false
+	game.x = 0
+	game.change("reading")
+	game.pose()
+	game.record = Memory.new()
+
 func run(room):
 	game = room
 	picture = DisplayServer.get_name()!="headless"
 	get_tree().create_timer(36).timeout.connect(func(): get_tree().quit(1))
 	assert(not get_node_or_null("/root/SaveStore"))
+	assert(game.record.prefix.is_empty())
+	predictions()
 	var sizes := [get_window().size] if picture else [Vector2i(450,756),Vector2i(900,504)]
 	for size in sizes:
 		if not picture: get_window().size = size
 		game.layout()
 		await all_cuts()
 		for id in [-1,3]:
+			# Both gesture runs start with the same, unfamiliar opponent.
+			game.record = Memory.new()
 			game.slow = id>=0
 			await play(id)
 		game.slow = false
+		game.record = Memory.new()
 		await interruptions()
 		var trial: bool = game.taunt_trial
+		game.record = Memory.new()
 		shutout(true)
+		assert(game.record.data.victories==1 and game.record.data.best==1 and game.record.points()==1)
+		assert(game.record.tea() and game.record.data.known==255)
 		shutout(false)
+		assert(game.record.data.losses==1 and game.record.data.streak==0 and game.record.points()==1)
+		assert(not game.record.tea())
+		await rematch()
+		await timing()
 		game.taunt_trial = trial
+	print("Checked learning, tea, rematch guard, backing up, earned toy, cooldown, upgrades, settings and timing")
 	print("Checked match directions, pairs, triples, step, guard, perfect break, touch, mouse, pause, both outcomes and replay")
 	get_tree().quit(0)

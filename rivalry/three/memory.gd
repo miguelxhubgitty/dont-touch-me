@@ -1,0 +1,98 @@
+extends RefCounted
+## Only durable outcomes go into the lab record. A new fight always starts 0–0.
+const TOY := "Wind-up toy"
+const LONGER := "Longer lure"
+const REBOUND := "Rebound"
+var data := {
+	"touches":0, "blocks":0, "victories":0, "losses":0, "streak":0, "best":0,
+	"skills":[], "tricked":false, "muted":false, "slow":false,
+	"known":0, "bet":0, "opening":-1, "pair":-1
+}
+var prefix := ""
+var generation := 0
+var warning := ""
+
+func points() -> int:
+	return maxi(0, floori(data.touches/10.0)-data.skills.size())
+
+func unlock() -> bool:
+	if TOY in data.skills or points()==0: return false
+	data.skills.append(TOY)
+	save()
+	return true
+
+func tea() -> bool:
+	return (data.victories+data.losses)%2==1
+
+func record(hit: bool, finished: bool):
+	if hit: data.touches += 1
+	if not finished: return
+	if hit:
+		data.victories += 1
+		data.streak += 1
+		data.best = maxi(data.best,data.streak)
+	else:
+		data.losses += 1
+		data.streak = 0
+
+func _latest(base: String, legacy := false) -> Dictionary:
+	var best := {}
+	for slot in 2:
+		var f := FileAccess.open(base+str(slot)+".json",FileAccess.READ)
+		if not f: continue
+		var json := JSON.new()
+		if json.parse(f.get_as_text())!=OK: continue
+		var item = json.data
+		if not item is Dictionary or not item.get("memory") is Dictionary: continue
+		var gen = item.get("generation")
+		if typeof(gen) not in [TYPE_INT,TYPE_FLOAT] or gen<=best.get("generation",0): continue
+		var m: Dictionary = item.memory
+		if not legacy:
+			var valid := true
+			for key in data:
+				if data[key] is int:
+					if typeof(m.get(key)) not in [TYPE_INT,TYPE_FLOAT]: valid = false
+				elif typeof(m.get(key))!=typeof(data[key]): valid = false
+			# JSON numbers are floats. Membership of an integer array is strict.
+			if not valid or int(m.bet) not in [-1,0,1,2,3]: continue
+		best = item
+	return best
+
+func restore(base: String, old := ""):
+	prefix = base
+	var item := _latest(base)
+	if item.is_empty():
+		if FileAccess.file_exists(prefix+"0.json") or FileAccess.file_exists(prefix+"1.json"):
+			warning = "Save unreadable · practice only"
+			return
+		if old.is_empty(): return
+		# Import the old projected duel once. Never write either legacy slot.
+		item = _latest(old,true)
+		if item.is_empty(): return
+	else:
+		generation = int(item.generation)
+	var m: Dictionary = item.memory
+	if generation==0 and not m.has("duel") and not m.has("touches"):
+		var stage := int(m.get("stage",0))
+		m.touches = int(m.get("laps",0))*9+stage+int(m.get("pokes",0))+(4 if stage>0 else 0)
+	for key in data:
+		if not m.has(key): continue
+		if data[key] is int: data[key] = int(m[key])
+		elif typeof(m[key])==typeof(data[key]): data[key] = m[key]
+	if generation==0: save()
+
+func save():
+	if prefix.is_empty() or not warning.is_empty(): return
+	# Keep the previous complete generation until this write is readable.
+	if int(_latest(prefix).get("generation",0))!=generation:
+		warning = "Save changed · reopen the duel"
+		return
+	var next := generation+1
+	var f := FileAccess.open(prefix+str(next%2)+".json",FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"generation":next,"memory":data}))
+		f.flush()
+		if f.get_error()==OK:
+			generation = next
+			return
+	warning = "Unable to save · practice only"

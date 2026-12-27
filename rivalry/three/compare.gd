@@ -6,6 +6,9 @@ const DETAILS := ["Closer camera", "Camera + aimed swing", "Aimed swing + impact
 var selected := Trial.CAMERA
 var pill := StyleBoxFlat.new()
 
+func start_visit():
+	pass
+
 func check_script() -> String:
 	return "res://three/check_compare.gd"
 

@@ -38,8 +38,9 @@ if ($ThreeD) {
         (Get-Content "$stage/project.godot").Replace('exchange.tscn','compare.tscn').Replace('Sword study','Sword study - A B C') |
             Set-Content "$stage/project.godot"
     } elseif (!$Single) {
-        (Get-Content "$stage/project.godot").Replace('exchange.tscn','duel.tscn').Replace('Sword study','Sword duel - Eight cuts - Impact C') |
+        (Get-Content "$stage/project.godot").Replace('exchange.tscn','duel.tscn').Replace('Sword study','Sword duel - Rematch') |
             Set-Content "$stage/project.godot"
+        if ($Fresh) { Add-Content "$stage/project.godot" "`n[rivalry]`nfresh=true" }
     }
 } else {
     Copy-Item "$PSScriptRoot/rival.gd" "$stage/rivalry"

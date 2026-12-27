@@ -1,7 +1,10 @@
 extends "res://three/exchange.gd"
-## Standalone, in-memory sword match. Keep the single-swing scene as a control.
+## Standalone sword match with its own rematch record. Keep the single-swing scene as a control.
 const Motion := preload("res://three/strokes.gd")
 const Tactics := preload("res://three/tactics.gd")
+const Memory := preload("res://three/memory.gd")
+const Pastime := preload("res://three/pastime.gd")
+const CHECK_BEAT := 0.45
 const PERFECT := 0.81
 const STEP := 0.45
 const SETTLE := 0.72
@@ -9,6 +12,17 @@ const PASS := 0.36
 const RIM := 0.477
 const TEAL := Color("296b66")
 const RUST := Color("964322")
+var record := Memory.new()
+var pastime: Pastime
+var greeting := 0
+var toy_cooldown := 0.0
+var lure := 0.0
+var rebound := false
+var bouncing := false
+var toy_end := -1.0
+var exit_x := 0.0
+var travel_back := false
+var toy_style := StyleBoxFlat.new()
 var tactics := Tactics.new()
 var opening := -1
 var trail := PackedVector2Array()
@@ -29,11 +43,33 @@ var recoil := Motion.drawn()
 var taunt_trial := "--taunt" in OS.get_cmdline_user_args()
 
 func _ready():
+	start_visit()
 	disc = rig.buckler(self)
 	super._ready()
 	camera.position = Vector3(0,1.27,4.86)
 	camera.look_at(Vector3(0,1,0))
 	pose()
+
+func start_visit():
+	pastime = Pastime.new()
+	pastime.build(self,rig)
+	if checking or "--fresh" in OS.get_cmdline_user_args() or ProjectSettings.get_setting("rivalry/fresh",false):
+		return
+	var old := ""
+	if not OS.has_feature("web"):
+		old = OS.get_user_data_dir().get_base_dir().path_join("DTM Rivalry Lab/rival")
+	record.restore("user://rematch",old)
+	opening = record.data.opening
+	slow = record.data.slow
+	muted = record.data.muted
+
+func checkpoint():
+	if not pastime: return
+	record.data.known = tactics.known
+	record.data.bet = tactics.hunch()
+	record.data.pair = tactics.last_pair
+	record.data.opening = opening
+	record.save()
 
 func check_script() -> String:
 	return "res://three/check_duel.gd"
@@ -65,6 +101,7 @@ func direction() -> Vector2:
 
 func prepare():
 	plan = tactics.decide(x)
+	if plan.answer in [Tactics.HESITATE,Tactics.SINGLE]: checkpoint()
 	guard = 0
 	cut = 0
 	more = false
@@ -84,6 +121,7 @@ func brace():
 	trail.clear()
 	start = current
 	wind = Steel.WIND + (0.36 if plan.easy else 0.0)
+	if plan.get("answer",0)==Tactics.HESITATE: wind += CHECK_BEAT
 	perfect = false
 	more = false
 	change("brace")
@@ -94,7 +132,11 @@ func deflect():
 	more = not perfect and cut+1<plan.cuts.size()
 	tactics.blocked(cut==1 and plan.cuts.size()==2)
 	guard = plan.guard if not more and not perfect else 0
-	if guard: tactics.reveal_guard()
+	if guard: tactics.reveal_guard(guard)
+	var pair_lead: int = plan.cuts[0] if cut==0 and plan.cuts.size()==2 else -1
+	tactics.intercept(caught,pair_lead,perfect)
+	record.data.blocks += 1
+	checkpoint()
 	start = current
 	var side := 1.0 if current.twist>=0 else -1.0
 	recoil = Motion.recoil(side,more,perfect)
@@ -106,23 +148,61 @@ func resolve(outcome: String):
 		var hit := Geometry2D.get_closest_point_to_segment(screen/2,steel.edge[0],steel.edge[1])
 		contact = (hit-screen/2)/unit
 	start = current
+	if outcome=="miss" and cut==0 and plan.cuts.size()==2: tactics.broken = 0
+	if mode=="toy":
+		toy_end = clock
+		exit_x = toy_x()
+		travel_back = bouncing
+	if outcome=="hit": record.data.tricked = mode=="toy"
 	tactics.resolve(outcome)
+	record.record(outcome=="hit",tactics.over())
+	checkpoint()
 	change(outcome)
 	if outcome=="hit": cue("squish",1.17)
 	if outcome=="miss": cue("jump_land",0.81)
 	if outcome=="guarded": cue("box_raise",1.44)
 
+func offer_toy() -> bool:
+	return mode=="reply" and not perfect and toy_cooldown<=0 and (
+		Memory.TOY in record.data.skills or record.points()>0)
+
+func cast():
+	if Memory.TOY not in record.data.skills and not record.unlock(): return
+	lure = 1.08 if record.data.tricked else 1.89
+	if Memory.LONGER in record.data.skills: lure += 0.90
+	rebound = Memory.REBOUND in record.data.skills
+	bouncing = false
+	guard = 0
+	disc.visible = false
+	toy_cooldown = 8.1
+	start = current
+	change("toy")
+	cue("slide",1.44)
+
 func press(p: Vector2):
 	if paused or (mode!="reading" and p.distance_to(menu_at())<=27*unit):
+		if paused and can_unlock() and toy_button(true).has_point(p):
+			if record.unlock(): cue("sign_settle")
+			hud.queue_redraw()
+			return
 		super.press(p)
 		if paused: restart_cut()
+		if record.data.muted!=muted or record.data.slow!=slow:
+			record.data.muted = muted
+			record.data.slow = slow
+			record.save()
 		return
 	if mode=="reading" and on_body(p):
-		tactics = Tactics.new(opening)
+		greeting = record.data.bet
+		tactics = Tactics.new(opening,record.data.known,greeting,record.data.pair)
+		toy_cooldown = 0.0
 		opening = tactics.leads[0]
 		current = Motion.drawn()
-	elif mode in ["reply","taunt"]:
-		var covered := behind_guard(p)
+	elif offer_toy() and toy_button().has_point(p):
+		cast()
+		return
+	elif mode in ["reply","taunt","toy"]:
+		var covered := mode!="toy" and behind_guard(p)
 		if not covered and not on_body(p): return
 		var centre := camera.unproject_position(rig.actor.to_global(Vector3(0,0.90,0.72)))
 		tactics.observe(1 if p.x>=centre.x else -1)
@@ -139,7 +219,8 @@ func behind_guard(p: Vector2) -> bool:
 func step(delta: float):
 	if paused: return
 	clock += delta
-	phase += delta * (0.625 if slow and mode in ["brace","cut","reply","hop","taunt"] else 1.0)
+	toy_cooldown = maxf(0.0,toy_cooldown-delta)
+	phase += delta * (0.625 if slow and mode in ["brace","cut","reply","hop","taunt","toy"] else 1.0)
 	# Evaluate the outgoing pose up to the boundary before changing states.
 	var before := mode
 	pose()
@@ -148,6 +229,7 @@ func step(delta: float):
 			if phase>=1.35: prepare()
 		"brace":
 			if phase>=wind:
+				tactics.known |= 1<<int(plan.cuts[cut])
 				change("cut")
 				cue("slide",1.18+0.045*cut)
 		"cut":
@@ -171,6 +253,15 @@ func step(delta: float):
 				brace()
 		"reply":
 			if phase>=COUNTER: resolve("escape")
+		"toy":
+			if phase>=lure:
+				if rebound:
+					rebound = false
+					bouncing = true
+					lure = 0.90
+					phase = 0
+					cue("jump_land")
+				else: resolve("escape")
 		"miss","hit","escape","guarded":
 			if phase>=SETTLE:
 				start = current
@@ -198,6 +289,14 @@ func pose():
 		if mode=="notice":
 			# Make room for an eventual sidestep towards the book.
 			place_book(smoothstep(0.57,0.99,phase))
+		if pastime:
+			var intro := phase if mode=="notice" else 0.0
+			var bet: int = greeting if mode=="notice" else record.data.bet
+			var hold := 1.0-smoothstep(0.27,0.90,intro)
+			if record.tea():
+				_book_pose(1.35,0,0)
+				place_book(1.0)
+			pastime.place(rig,record.tea(),has_cup(),hold,1.0-smoothstep(0.0,0.27,intro),bet,clock)
 		return
 	var p := Motion.Pose.new()
 	var shield := 0.0
@@ -205,11 +304,20 @@ func pose():
 	var reset := 0.0
 	match mode:
 		"brace":
-			var u := clampf(phase/wind,0,1)
+			var answer: int = plan.get("answer",0)
+			var u := clampf(phase/(Steel.WIND if answer==Tactics.HESITATE else wind),0,1)
 			p = start.toward(Motion.loaded(direction(),x),smoothstep(0.0,0.9,u))
 			p.squash += 0.063*sin(TAU*u)*sin(PI*u)
 			p.lift -= 0.09*sin(PI*u)
 			if direction()==Vector2.DOWN: p.dip += 0.225*sin(PI*u)
+			if answer==Tactics.HESITATE and phase>Steel.WIND:
+				var check := sin(PI*clampf((phase-Steel.WIND)/CHECK_BEAT,0,1))
+				p.lid -= 0.54*check
+				p.dip -= 0.126*check
+				p.lean *= 1.0-0.36*check
+			elif answer==Tactics.SINGLE:
+				p.lift += 0.135*sin(PI*u)
+				p.stare = 0.81*sin(PI*u)
 		"cut":
 			var u := clampf((phase-OPEN)/(IMPACT-OPEN),0,1)
 			p = Motion.swing(direction(),u,x) if aimed() else Motion.original(u)
@@ -235,6 +343,15 @@ func pose():
 			p = recoil.toward(recoil,0.0)
 			p.squash += 0.027*sin(TAU*phase/COUNTER)
 			shield = 1.0
+		"toy":
+			p = start.toward(start,0)
+			var follow := smoothstep(0,0.27,phase)
+			p.gaze = lerpf(p.gaze,0.198*toy_x(),follow)
+			p.lean += 0.162*toy_x()*follow
+			p.squash += 0.081*follow
+			p.stare = lerpf(p.stare,1,follow)
+			p.glare *= 1.0-follow
+			p.dip -= 0.27*follow
 		"miss","hit","escape","guarded":
 			var side := 1.0 if start.twist>=0 else -1.0
 			var target := Motion.recoil(side,false,false)
@@ -290,6 +407,19 @@ func pose():
 			p.gaze += reset*0.054*sin(clock*2.7)
 	current = p
 	apply_pose(p,shield,stow,reset)
+	if pastime:
+		if record.tea() and reset>0:
+			_book_pose(1.35,0,0)
+			place_book(1.0)
+		pastime.place(rig,record.tea(),has_cup(),reset,reset,record.data.bet,clock)
+		# Bring the first cup into the room only after the sword goes away.
+		if tactics.over() and record.data.victories+record.data.losses==1:
+			var slide := smoothstep(1.08,1.71,phase) if mode=="result" else 0.0
+			pastime.mug.position.x += (1-slide)*(3+screen.x/(81*unit))
+			pastime.shadow.position.x = pastime.mug.position.x
+
+func has_cup() -> bool:
+	return record.data.victories+record.data.losses>0
 
 func place_book(amount: float):
 	rig.book.position.x -= 0.54*amount
@@ -305,7 +435,10 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 	rig.base_shadow.position = Vector3(origin.x,0.006,p.depth)
 	var spread := wide*(1.0-0.27*p.rise)
 	rig.base_shadow.scale = Vector3(spread,1,spread)
-	rig.expression(Vector2(p.gaze,-0.054*reset),p.lid,p.glare,p.stare)
+	var eyes_y := -0.054*reset
+	if mode=="toy": eyes_y = -0.207*smoothstep(0,0.27,phase)
+	elif clock-toy_end<0.27: eyes_y = -0.207*(1-smoothstep(0,0.27,clock-toy_end))
+	rig.expression(Vector2(p.gaze,eyes_y),p.lid,p.glare,p.stare)
 	_book_pose(1.35,reset,breathe)
 	place_book(1.0-smoothstep(0.0,0.45,reset))
 	rig.shoulder.position = origin+Vector3(p.lean*0.51,p.lift*height,0)
@@ -330,9 +463,56 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 		disc.transform = Transform3D(camera.basis.scaled(Vector3.ONE*radius),pos)
 	hud.queue_redraw()
 
+func can_unlock() -> bool:
+	return Memory.TOY not in record.data.skills and record.points()>0
+
+func toy_button(in_pause := false) -> Rect2:
+	var y := 99 if in_pause else 112
+	return Rect2(screen/2+Vector2(-117,y-24)*unit,Vector2(234,48)*unit)
+
+func toy_x() -> float:
+	return lerpf(-1,1,smoothstep(0,lure,phase))*(-1 if bouncing else 1)
+
+func draw_offer(in_pause := false):
+	var rect := toy_button(in_pause)
+	toy_style.set_corner_radius_all(roundi(24*unit))
+	toy_style.bg_color = Color("f1c37c")
+	hud.draw_style_box(toy_style,rect)
+	var text := "Throw toy"
+	if can_unlock(): text = "Unlock toy · 1 point" if in_pause else "Unlock & toss · 1 pt"
+	pastime.duck(hud,rect.get_center()-Vector2(90*unit,0),unit*0.63,0)
+	label(rect.get_center()+Vector2(14*unit,0),text,Model.INK,17)
+
+func remark(bet: int) -> String:
+	match bet:
+		-1: return "Left again?"
+		1: return "Right again?"
+		Tactics.HESITATE: return "Always so early…"
+		Tactics.SINGLE: return "You keep breaking my pairs."
+	return "First to 10"
+
 func draw_hud():
-	if mode=="reading" or paused:
+	if paused:
 		super.draw_hud()
+		var stats := "Wins %d  ·  Losses %d  ·  Hits %d" % [record.data.victories,record.data.losses,record.data.touches]
+		label(screen/2-Vector2(0,135*unit),stats,Model.INK,16)
+		if can_unlock(): draw_offer(true)
+		else:
+			var note := "%d / 10 hits toward a point" % (record.data.touches%10)
+			if Memory.TOY in record.data.skills:
+				note = "Throw the toy after a regular block"
+				if toy_cooldown>0: note = "Toy ready in %d s" % ceili(toy_cooldown)
+			label(screen/2+Vector2(0,99*unit),note,TEAL,16)
+		var status := "%d skill points" % record.points() if record.points()!=1 else "1 skill point"
+		if not record.warning.is_empty(): status = record.warning
+		elif record.prefix.is_empty(): status += "  ·  Practice only"
+		label(screen/2+Vector2(0,144*unit),status,RUST,15)
+		return
+	if mode=="reading":
+		# A short aside on arrival. Let the quiet room go quiet again.
+		if record.data.bet and phase<4.5:
+			var fade := 1.0-smoothstep(3.6,4.5,phase)
+			label(screen/2-Vector2(0,99*unit),remark(record.data.bet),Color(Model.INK,fade),18)
 		return
 	draw_trail()
 	foreground()
@@ -353,9 +533,11 @@ func draw_hud():
 	var hint := ""
 	var color := Model.INK
 	match mode:
-		"notice": hint = "First to 10"
+		"notice": hint = remark(greeting)
 		"brace","cut":
-			if cut>0: hint = "Again!"
+			if mode=="brace" and plan.get("answer",0)==Tactics.HESITATE: hint = "Wait for it…"
+			elif mode=="brace" and plan.get("answer",0)==Tactics.SINGLE: hint = "Just one this time."
+			elif cut>0: hint = "Again!"
 			elif tactics.blocks<3 or tactics.misses>0 or plan.easy: hint = "Swipe across the blade"
 			if mode=="cut" and phase>=PERFECT:
 				var tip := visible_tip()
@@ -368,11 +550,21 @@ func draw_hud():
 		"reply":
 			color = TEAL
 			hint = "Tap the open side!" if guard else ("Perfect! Tap him!" if perfect else "Tap him!")
+			if offer_toy(): draw_offer()
+		"toy":
+			hint = "He's distracted! Tap him!"
+			color = TEAL
+			var at := screen/2+Vector2(135*toy_x(),99)*unit
+			var bounce := 9.0*absf(sin(phase*13.5))
+			hud.draw_set_transform(at+Vector2(0,18*unit),0,Vector2(1,0.18))
+			hud.draw_circle(Vector2.ZERO,24*unit,Color("69401d36"),true,-1,true)
+			hud.draw_set_transform(Vector2.ZERO)
+			pastime.duck(hud,at-Vector2(0,bounce*unit),unit,phase,bouncing)
 		"taunt": hint = "He's showing off!"
 		"guarded": hint = "He saw that coming!"
 		"hit":
 			color = TEAL
-			hint = "Got him!"
+			hint = "+1 skill point!" if record.data.touches%10==0 else "Got him!"
 		"miss":
 			color = RUST
 			hint = "He got you!"
@@ -380,6 +572,14 @@ func draw_hud():
 		"result":
 			color = TEAL if tactics.you>=Tactics.GOAL else RUST
 			hint = "You win!" if tactics.you>=Tactics.GOAL else "He wins!"
+			if tactics.you==Tactics.GOAL and record.data.touches%10==0:
+				hint += "   +1 skill point"
+	if clock-toy_end<0.27:
+		var u := (clock-toy_end)/0.27
+		var away := -1 if travel_back else 1
+		var to := (screen.x/2+36*unit)*away
+		var run := lerpf(135*exit_x*unit,to,u*u)
+		pastime.duck(hud,screen/2+Vector2(run,99*unit),unit,clock,travel_back)
 	if hint!="":
 		label(Vector2(mid,minf(screen.y-26*unit,screen.y/2+216*unit)),hint,color,22 if mode=="result" else 18)
 	draw_contact()

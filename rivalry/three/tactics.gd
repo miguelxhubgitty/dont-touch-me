@@ -10,14 +10,25 @@ var misses := 0
 var turns := 0
 var repertoire: Array = []
 var replies: Array[int] = []
-var last_guard := -3
+# A cheek is -1 or 1. Only one prediction survives a visit.
+const HESITATE := 2
+const SINGLE := 3
+var known := 0
+var inherited := 0
+var early: Array[bool] = []
+var broken := 0
+var last_pair := -1
+var last_answer := -3
 var leads := []
 var previous_tail := -1
 var next_combo := 3
 var next_step := 2
 var triple_due := true
 
-func _init(previous_opening := -1):
+func _init(previous_opening := -1, familiar := 0, bet := 0, pair_lead := -1):
+	known = familiar
+	inherited = bet
+	last_pair = pair_lead
 	# One horizontal, vertical and each diagonal axis in the first four.
 	var first := [randi_range(0,1),randi_range(2,3),[4,7].pick_random(),[5,6].pick_random()]
 	first.shuffle()
@@ -34,6 +45,23 @@ func _init(previous_opening := -1):
 func over() -> bool:
 	return you>=GOAL or blob>=GOAL
 
+func hunch() -> int:
+	if inherited and not over(): return inherited
+	if broken>=2: return SINGLE
+	if replies.size()==4:
+		for side in [-1,1]:
+			if replies.count(side)>=3: return side
+	if early.size()==4 and early.count(true)>=3: return HESITATE
+	return 0
+
+func spend(answer: int):
+	last_answer = turns
+	inherited = 0
+	match answer:
+		HESITATE: early.clear()
+		SINGLE: broken = 0
+		_: replies.clear()
+
 func decide(x: float) -> Dictionary:
 	var lead: int
 	if turns<leads.size():
@@ -41,12 +69,19 @@ func decide(x: float) -> Dictionary:
 	else:
 		var options := repertoire.duplicate()
 		options.erase(previous_tail)
+		if hunch()==SINGLE: options.erase(last_pair)
 		lead = options.pick_random()
 	turns += 1
 	var cuts := [lead]
 	var easier := misses>=2
+	var answer := hunch() if turns-last_answer>2 and not easier else 0
+	# Preserve the eight leads, even if an unfamiliar wind-up must go first.
+	if answer==HESITATE and (known & (1<<lead))==0: answer = 0
+	if answer==SINGLE and lead==last_pair: answer = 0
 	if easier:
 		misses = 0
+	elif answer in [HESITATE,SINGLE]:
+		spend(answer)
 	elif turns>=next_combo and blocks>=2:
 		var choices := repertoire.duplicate()
 		choices.erase(lead)
@@ -66,23 +101,26 @@ func decide(x: float) -> Dictionary:
 	previous_tail = cuts.back()
 	var hop := -1
 	var goal := x
-	if turns>=next_step or (turns==3 and cuts.size()>1):
+	if answer!=SINGLE and (turns>=next_step or (turns==3 and cuts.size()>1)):
 		hop = randi_range(1,cuts.size()-1) if cuts.size()>1 else 0
 		goal = [-0.54,0.54].pick_random() if x==0 else (0.0 if randf()<0.45 else -x)
 		next_step = turns+randi_range(1,2)
-	var prediction := 0
-	if turns-last_guard>2 and replies.size()==4:
-		for side in [-1,1]:
-			if replies.count(side)>=3: prediction = side
-	return {"cuts":cuts, "hop":hop, "goal":goal, "guard":prediction, "easy":easier}
+	var prediction := answer if absi(answer)==1 else 0
+	return {"cuts":cuts, "hop":hop, "goal":goal, "guard":prediction, "easy":easier, "answer":answer}
 
-func reveal_guard():
-	last_guard = turns
-	replies.clear()
+func reveal_guard(side: int):
+	spend(side)
 
 func observe(side: int):
 	if replies.size()==4: replies.pop_front()
 	replies.append(side)
+
+func intercept(time: float, pair_lead: int, perfect: bool):
+	if early.size()==4: early.pop_front()
+	early.append(time<0.63)
+	if pair_lead>=0:
+		last_pair = pair_lead
+		broken = broken+1 if perfect else 0
 
 func blocked(pair_finished: bool):
 	blocks += 1
