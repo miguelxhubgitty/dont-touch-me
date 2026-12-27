@@ -1,5 +1,7 @@
 # Rivalry experiment
 
+**Current playtest** · [Build 5 · The Living Duel](#build-5-playtest-journal). Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD` for the combined sword, boxing and water balloon match. The earlier entries below describe prior checkpoints.
+
 ## Approved revision — original performance
 
 Replace the live silhouette in room.gd with the original blob_animationplayer.gd scene. Stage existing dependencies without companion autoloads. Each tick, advance the original pose clock, overlay defensive motion, and use the displayed outline for taps after prop checks. Keep the decoys artificial. Verify pokes, catches, restart, foreground protection and both layouts. Keep the five encounter rules and save format.
@@ -398,3 +400,40 @@ Verify held and cancelled pointers, late releases, focus changes, rotation, HUD-
 ### Design references
 
 Use [anticipation, staging and follow-through](https://evl.uic.edu/datsoupi/251/docs/12AnimationPrinciples.pdf) for the weight of the balloon and the delayed wet blink. [Game AI Pro on believability](https://www.gameaipro.com/GameAIPro3/GameAIPro3_Chapter01_The_Illusion_of_Intelligence.pdf) informs the visible, fallible predictions. [Alex Jaffe on contact pauses](https://media.gdcvault.com/gdc2024/Slides/GDC%2Bslide%2Bpresentations/Jaffe_Alex_Player_Mythologies.pdf#page=29) motivates keeping impact emphasis short. [Ryan, Rigby and Przybylski](https://selfdeterminationtheory.org/SDT/documents/2006_RyanRigbyPrzybylski_MandE.pdf) informed the emphasis on player choice and mastery. These are design hypotheses for this experiment.
+
+### Build 5 playtest journal
+
+Completed on the experimental branch for review, December 27, 2026. The public Alpha and its saves stay separate. The controls below run from a checkout at the root of this project on Windows with PowerShell 7 and Godot 4.7.2 on PATH.
+
+```powershell
+pwsh -NoProfile -File rivalry/play.ps1 -ThreeD
+```
+
+- Tap the reading or resting blob to provoke a first-to-ten duel. Swipe across the blade. Follow the gloves' marks, tapping a jab and cutting across a hook or uppercut. A false start can lead to another wind-up. Respond when the attack commits.
+- When he hides, wait for the white ring, then swipe **through the balloon**. The bat follows the stroke. A clean return soaks him and opens a short chance to tap. The return itself earns no point. A rim clip is neutral. A miss splashes your side and gives him one. Tap the exposed side when a shield covers a cheek.
+- Every ten landed counters gives a skill point. Spend one on the Wind-up Duck, then choose Longer lure or Rebound. Interrupt a punch, a combo follow-up or a guard, then tap while he is distracted. A suspicious rival can kick the toy back. A normal hit clears that suspicion. The pause menu has Tricks and the nine-slot scrapbook, plus sound, speed and effects controls.
+- Append `-Landscape` for wide play. `-Fresh` discards the session on close. For a return visit use just one persistent duel at a time and omit `-Fresh`. A new fight always starts 0–0. The two-slot lab record retains earned progress and one prediction. The earlier projected duel record can supply the initial profile. No Alpha autoloads are used.
+- Replace `-ThreeD` with `-Barricade` or `-Feints` for disposable practice. `-ThreeD -Web` prepares a local, public-sound-only browser test. `-ThreeD -Phone` serves just that test on one active private LAN address while the command is running. Only use it on trusted Wi-Fi. Never serve the repo or the test-output directory.
+
+#### What changed
+
+| Step | Source | Effect |
+| --- | --- | --- |
+| A · 602f293 | [Return shot](../rivalry/three/return_shot.gd), [practice](../rivalry/three/fort.gd) | One projection, swipe test and wet response in live play and practice. The bat and ball share the visible contact. Held touches cannot double as counter pokes. |
+| B · d6bf46e | [Tactics](../rivalry/three/tactics.gd), [memory](../rivalry/three/memory.gd) | Choose distance after a settled turn, reserve the eight unique sword leads, a glove exchange and a throw. Read prior timing, cheek and stroke habits. Commit the response before its tell. |
+| C · 0a05f67 | [Attitude](../rivalry/three/attitude.gd), [model](../rivalry/three/model.gd) | The blob glances, braces, winks, gloats, shivers or does a double take over the existing poses. A checked sword and boxing decoys remain playable. |
+| D · b3edbb2 | [Props](../rivalry/three/fort_props.gd), [sound](../rivalry/three/duel_sound.gd) | Mirrored grip, soft shadow, arcing water and wet blink. The committed throw, hit, splash and drip have different cues. Pause, focus loss and mute stop both voices. |
+| E · a946367 | [Scrapbook](../rivalry/three/scraps.gd) | The first returned balloon **and** poke earn All washed up. Watch for the umbrella on a quiet visit. Locked sketches give a clue. A winding key, rolling toy and timed demonstrations explain the rewards. |
+| F · 86bfb3e | [Duel](../rivalry/three/duel.gd), [gloves](../rivalry/three/boxing.gd) | Repeated play exposed an obscured first sketch, shrinking gloves and an unclear goal. Notices now avoid the impact, the mitts tuck away and the opening names the objective. The approved blade paths and timing are unchanged. |
+
+#### Local sound selection
+
+The lab works without private files. With the licensed Cozy SFX Complete WAV archive already available to its owner, `python rivalry/stage_sfx.py "<archive>"` prepares an optional cache under ignored `test-output/rivalry-sfx`. Python 3.11 or later is needed for that step. [The allowlist](../rivalry/stage_sfx.py) reads just the chosen members after verifying the [existing archive identity](../tools/audio/licensed_audio.json). It produces 43 short effects for 21 actions. The desktop launcher's process passes the location to Godot, which checks each take before loading it. Missing takes fall back to existing project effects. See [licensing](../audio/LICENSED_AUDIO.md). Keep the cache and audition material private. No music, production export or Web packaging of purchased audio.
+
+#### Evidence and limits
+
+- [Combined regression](../rivalry/three/check_duel.gd) and [throw regression](../rivalry/three/check_fort.gd) passed via `-ThreeD -Check` and `-Barricade -Check`. In 54 complete schedules, 714 exchanges produced 31 range sequences. All included the eight leads, close combat and a throw. Also checked guard predictions, gestures, pauses, interrupted returns, slow play, purchases, old slots, stale writes, the ninth sketch, restarts and score resolution. The disposable throw checked four viewport sizes.
+- Original `-Check`, `-ThreeD -Single -Check`, `-Compare -Check` and `-ThreeD -Taunt -Check` passed. Project fast passed 15 suites and 12 scenarios. Audio passed 11 suites. Tested the public fallback separately. No paid takes were in the Web staging project or the Web pack. All 43 local hashes matched.
+- Desktop Windows OpenGL captures at 450 × 756 and 900 × 504. A scripted match earned the duck and an umbrella in landscape. A separate portrait launch restored ten hits, one victory, the duck and the same sketch bits, then used the distraction to score. A fresh portrait fight also covered a miss on the player's side. An eight-second sampled muted interval contained no audible samples. The desktop recordings are private. They use scripted input and the game mix.
+- Desktop Chrome with scripted mouse and emulated touch, reading only the rendered picture. Repeated swipes lost 6–10 and 3–10. A later, deliberate strategy won 10–5. Repeated right-cheek taps met two correct guards. Focused runs in both orientations won, returned the balloon, bought the duck, reloaded, inspected settings and used the duck. These examples do not estimate human difficulty. Direct Windows mouse inspection covered opening, pause, slower play and a locked hint. The desktop tool's latency precluded manual reaction timing.
+- Review question. The return and embarrassed blink give the player a distinct payoff. The opponent can deny a predictable poke, yet a very accurate defender can keep him scoreless. Assess the challenge and desire for a rematch before changing scoring. Physical fingers, acoustic listening, human enjoyment, other platforms and production packaging are unverified. No merge or release.
