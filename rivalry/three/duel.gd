@@ -1,5 +1,6 @@
 extends "res://three/exchange.gd"
 ## Standalone sword match with its own rematch record. Keep the single-swing scene as a control.
+const Attitude := preload("res://three/attitude.gd")
 const Motion := preload("res://three/strokes.gd")
 const Tactics := preload("res://three/tactics.gd")
 const Memory := preload("res://three/memory.gd")
@@ -38,6 +39,7 @@ var practice_feints: bool = ProjectSettings.get_setting("rivalry/feints",false) 
 var trick := Feint.NONE
 var wink := 0.0
 var drawing_sword := false
+var stowing_sword := false
 var ended_boxing := false
 var last_poke := Vector2.ZERO
 var record := Memory.new()
@@ -162,6 +164,7 @@ func prepare():
 	gesture = 0
 	took_bait = false
 	drawing_sword = putting_away and not boxing and not ranged
+	stowing_sword = (boxing or ranged) and rig.fist.visible and not putting_away
 	guard = 0
 	cut = 0
 	more = false
@@ -590,6 +593,7 @@ func training_visit() -> bool:
 	return mixed and record.data.blocks>0 and (record.data.streak>=3 or (record.data.victories+record.data.losses)%3==2)
 
 func pose():
+	if not boxing: gloves.stow()
 	if ranged or (practice_return and mode=="ready"):
 		var shot_pose := shot.pose(self) if ranged else Motion.drawn()
 		if mode=="ready":
@@ -618,6 +622,9 @@ func pose():
 				place_book(1.0)
 			pastime.place(rig,record.tea() and not training_visit(),has_cup(),hold,1.0-smoothstep(0.0,0.27,intro),bet,clock)
 			if training_visit(): gloves.training(self,hold)
+			if mode=="reading" and bet in [Tactics.SWEEP,Tactics.CHOP] and not record.data.calm:
+				var glance := sin(clock*5.4)*0.153*(1-smoothstep(1.8,2.7,phase))
+				rig.expression(Vector2(glance,0) if bet==Tactics.SWEEP else Vector2(0,glance),0.81,0.36,0)
 		return
 	var p := Motion.Pose.new()
 	var shield := 0.0
@@ -700,7 +707,7 @@ func pose():
 			if mode=="hit":
 				p.rise += 0.18*pulse
 				p.squash += 0.135*pulse
-				p.lid = 1.0-0.945*pulse
+				p.lid *= 1.0-0.945*pulse
 				p.lean -= 0.153*side*pulse
 			if mode=="miss" and not aimed():
 				p.squash += 0.09*pulse
@@ -772,6 +779,7 @@ func place_book(amount: float):
 	rig.book_shadow.position.x = rig.book.position.x
 
 func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
+	var grin := Attitude.act(self,p) if mixed or practice_return else 0.0
 	var breathe := sin(clock*2.07)*0.013*reset
 	var height := 1.0-p.squash+breathe
 	var wide := 1.0+p.squash*0.54
@@ -784,7 +792,7 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 	var eyes_y := -0.054*reset
 	if mode=="toy": eyes_y = -0.207*smoothstep(0,0.27,phase)
 	elif clock-toy_end<0.27: eyes_y = -0.207*(1-smoothstep(0,0.27,clock-toy_end))
-	rig.expression(Vector2(p.gaze,eyes_y),p.lid,p.glare,p.stare,wink)
+	rig.expression(Vector2(p.gaze,eyes_y),p.lid,p.glare,p.stare,wink,grin)
 	_book_pose(1.35,reset,breathe)
 	place_book(1.0-smoothstep(0.0,0.45,reset))
 	rig.shoulder.position = origin+Vector3(p.lean*0.51,p.lift*height,0)
@@ -792,7 +800,13 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 	rig.fist.position = Vector3(0,0,1.026*wide)
 	rig.sword.rotation = Vector3(p.dip,p.yaw-p.twist,p.roll)
 	rig.fist.visible = not ranged and not practice_return and not boxing and stow<1.0 and not (mode=="result" and ended_boxing)
-	if drawing_sword and mode=="hop" and cut==0:
+	if stowing_sword and mode=="brace" and phase<0.18 and cut==0:
+		var tuck := smoothstep(0,0.18,phase)
+		rig.fist.visible = true
+		rig.shoulder.rotation.y = start.twist+signf(start.twist)*0.9*tuck
+		rig.sword.rotation = Vector3(start.dip+0.63*tuck,start.yaw-start.twist,start.roll)
+		rig.fist.scale = Vector3.ONE*maxf(0.01,1-tuck)
+	elif drawing_sword and mode=="hop" and cut==0:
 		rig.fist.scale = Vector3.ONE*maxf(0.01,smoothstep(0,0.18,phase))
 	elif drawing_sword and mode=="brace" and cut==0 and plan.hop!=0:
 		rig.fist.scale = Vector3.ONE*maxf(0.01,smoothstep(0,0.18,phase))
@@ -886,6 +900,7 @@ func draw_hud():
 			var fade := 1.0-smoothstep(3.6,4.5,phase)
 			label(screen/2-Vector2(0,99*unit),remark(record.data.bet),Color(Model.INK,fade),18)
 		return
+	if mixed: Attitude.sweat(self)
 	if not ranged: draw_trail()
 	if not record.data.calm and (not ranged or mode=="hit"): foreground()
 	if mixed:

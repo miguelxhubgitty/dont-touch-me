@@ -266,7 +266,7 @@ func draw(d) -> String:
 		return "Right back!"
 	return ""
 
-func _drop(h,at: Vector2,size: float,alpha: float,angle: float):
+func drop(h,at: Vector2,size: float,alpha: float,angle: float):
 	if size<0.5 or alpha<=0.0: return
 	var down := Vector2.DOWN.rotated(angle)
 	var ink := Color("3488ad",alpha)
@@ -280,7 +280,7 @@ func _splash(d,at: Vector2,t: float,lens: bool):
 	var r := 171.0 if lens else 99.0
 	var fade := 1.0-smoothstep(0.36,0.99,t)
 	if d.record.data.calm:
-		_drop(d.hud,at+Vector2(0,72*d.unit),12*d.unit,fade,0)
+		drop(d.hud,at+Vector2(0,72*d.unit),12*d.unit,fade,0)
 		return
 	for i in (27 if lens else 18):
 		var angle := TAU*i/(27.0 if lens else 18.0)
@@ -289,7 +289,7 @@ func _splash(d,at: Vector2,t: float,lens: bool):
 		var pos: Vector2 = at+(dir*spread+Vector2.DOWN*81*t*t)*d.unit
 		var size: float = (5+(i%4)*2.7)*d.unit*(1.35 if lens else 0.81)
 		if pos.y>60*d.unit and pos.y<d.screen.y-48*d.unit:
-			_drop(d.hud,pos,size,fade*0.90,angle-PI/2)
+			drop(d.hud,pos,size,fade*0.90,angle-PI/2)
 	if not lens:
 		for i in 2:
 			var pt: Vector2 = at+Vector2((i*2-1)*27,18)*d.unit
@@ -306,4 +306,4 @@ func dripping(d):
 		var top := 1.77-absf(x)*0.72
 		var y := top-u*u*(top+0.09)*(0.54 if i==2 else 1.0)
 		var pos: Vector2 = d.camera.unproject_position(d.rig.actor.to_global(Vector3(x,y,0.774)))
-		_drop(h,pos,(2.7+1.35*sin(PI*u))*d.unit,fade*(1-smoothstep(0.81,1,u)),0)
+		drop(h,pos,(2.7+1.35*sin(PI*u))*d.unit,fade*(1-smoothstep(0.81,1,u)),0)

@@ -141,15 +141,18 @@ func radius_at(y: float) -> float:
 	return lerpf(profile[i],profile[i+1],h-i)
 
 # White patches wrap over the surface, with a single sloped upper lid per eye.
-func expression(gaze: Vector2, lid: float, glare: float, surprise: float, wink := 0.0):
+func expression(gaze: Vector2, lid: float, glare: float, surprise: float, wink := 0.0, grin := 0.0):
 	eyes.clear_surfaces()
 	eyes.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	eyes.surface_set_color(IVORY)
 	for side in [-1,1]:
 		var centre := Vector2(0.306*side,1.242)+gaze
+		var curve := maxf(grin,wink if side>0 else 0)
+		if curve>0.001:
+			_arc_eye(centre,curve,lid,surprise,glare,side)
+			continue
 		var prev := Vector2.ZERO
-		var opening := lid*(1.0-0.9*wink) if side>0 else lid
-		if side>0: centre.y += 0.054*wink
+		var opening := lid
 		for j in 37:
 			var v := Vector2.from_angle(TAU*j/36)
 			v.y = minf(v.y,lerpf(1.0,0.37+side*v.x*0.59,glare))
@@ -161,6 +164,26 @@ func expression(gaze: Vector2, lid: float, glare: float, surprise: float, wink :
 					eyes.surface_add_vertex(Vector3(at.x,at.y,depth+0.014))
 			prev = p
 	eyes.surface_end()
+
+# A closed eye curves along the ink body. Paired strips keep the inside
+# of the arch open when the white patch narrows to a smile.
+func _arc_eye(at: Vector2, amount: float, lid: float, surprise: float, glare: float, side: int):
+	var left := Vector2.ZERO
+	var right := Vector2.ZERO
+	for j in 19:
+		var x := cos(PI*j/18)
+		var p := at+Vector2(x*lerpf(0.108*(1+0.21*surprise),0.135,amount),amount*(0.108*(1-x*x)-0.018))
+		var half_h := sin(PI*j/18)*lerpf(lid*0.171*(1+0.21*surprise),0.031,amount)
+		var a := p+Vector2.UP*half_h
+		var edge := lerpf(1.0,0.37+side*x*0.59,glare*(1-amount))
+		var b := p-Vector2.UP*minf(half_h,edge*0.171*lid*(1.0+0.21*surprise))
+		if j>0:
+			for v: Vector2 in [left,right,a,a,right,b]:
+				var r := radius_at(v.y)
+				var z := 0.81*sqrt(maxf(0,r*r-v.x*v.x))
+				eyes.surface_add_vertex(Vector3(v.x,v.y,z+0.018))
+		left = a
+		right = b
 
 func _book():
 	# The spine and cloth covers face the player. Pages always face the reader.

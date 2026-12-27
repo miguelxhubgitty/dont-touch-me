@@ -19,7 +19,7 @@ static func blade(start: Motion.Pose, real: Vector2, lane: float, t: float) -> M
 	var side := signf(ready.twist)
 	check.twist = side*0.81
 	check.yaw = side*0.72
-	check.roll = PI/2+0.9*check.yaw
+	check.roll = PI/2-0.72*check.yaw
 	check.lean = side*0.09
 	check.gaze = 0
 	var p := start.toward(ready,smoothstep(0,START,t))

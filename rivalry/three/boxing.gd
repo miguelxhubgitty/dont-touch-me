@@ -98,6 +98,11 @@ func flight(u: float) -> Vector3:
 		at.y += 0.18*sin(PI*u)
 	return at
 
+func stow():
+	for i in 2:
+		gloves[i].visible = false
+		arms[i].visible = false
+
 func training(d,amount: float):
 	# Rehearse a one-two between visits. No live target until the duel starts.
 	var t := 0.0 if d.record.data.calm else fmod(d.clock,3.6)
