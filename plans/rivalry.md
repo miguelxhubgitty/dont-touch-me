@@ -319,3 +319,11 @@ In Build 3 duel.gd accepts the same shallow sweep against all three punches and 
     resolve once, show each new sketch and perform a returning gag
 
 Test cancellation, repeat inputs, first match and varied rematches, both orientations, reduced effects, saved achievements, interrupted combinations and avoiding double awards. Compare aimed play and the original fixed input against rendered frames. Keep later combat families outside this experiment.
+
+### Build 3.5 journal · 05c8bbd
+
+Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD`. Append `-Landscape` for wide play or `-Fresh` for a disposable practice session. Keep one persistent instance open. The application title changes while its save directory stays the same.
+
+Follow the arrows on a rising glove (sideways) or hook (up or down). Tap and release the ring on a jab. Lift between moves. The sword uses the previous poses with an across-edge cue and a stricter crossing angle in mixed play. Repeated wind-up sweeps invite a false start and a predicted guard. Read the actual strike. Close-range counters now hold for 0.45 s and rebound off his cheek. Use a purchased duck in boxing preparation, a later combo wind-up or against his shield. A normal poke disarms suspicion. Rebound defeats the kick. The score slip stamps each new sketch. Tap stamps to inspect conditions. Later visits include sparring and a training band.
+
+Two runs of the prior fixed mouse sweep and centre tap lost 2–10 each. Two screen-guided runs won 10–0 each, bought the duck and scored during a rematch distraction. These are automated inputs against the rendered local Web game, not human balance data. Native Godot checks and captures in both orientations passed, including gesture rejection, both shutouts, restart, feint, interruption, kick and rebound. Single, comparison, taunt and fast (15 suites, 12 scenarios) passed. The last headband alignment was rechecked in native captures. No physical touchscreen or uncoached player validation. Build 4 remains pending review.
