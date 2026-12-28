@@ -1,6 +1,6 @@
 # Rivalry experiment
 
-**Current playtest** · [Build 5.5 · Read the return](#build-55-playtest-journal). Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD` for the combined sword, boxing and water balloon match. Add `-Fresh` for practice or `-Landscape` to start wide. Keep one persistent duel open at a time.
+**Current playtest** · [Build 5.6 · Your side of the duel](#build-56-playtest-journal). Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD` for the combined sword, boxing and water balloon match. Add `-Fresh` for temporary practice or `-Landscape` to start wide. Keep one persistent duel open at a time. Tap the blob to start. Use the upper-right … to see matches won, surrender or quit.
 
 ## Approved revision — original performance
 
@@ -493,11 +493,11 @@ Even the fixed-rhythm player still won all 18 matches. A precise defender can st
 
 ## Build 5.6 · Your side of the duel
 
-**Proposed for owner approval.** Build 5.5 remains the playable version. The owner likes the bat swing and wants the parked bat removed. They want to see their own parries and successful hits, be able to leave or concede, and keep a lasting score against the blob.
+**Approved and implemented in the isolated playtest.** The owner likes the bat swing and wants the parked bat removed. They want to see their own parries and successful hits, be able to leave or concede, and keep a lasting score against the blob.
 
-### What happens now
+### Starting point in Build 5.5
 
-[ReturnShot.press, drag and render logic](../rivalry/three/return_shot.gd) show a bat late in the wind-up and throughout flight, even before input. [The drill](../rivalry/three/check_fort.gd) explicitly expects that pose. [Duel.deflect and resolve](../rivalry/three/duel.gd) already know where a parry and a successful poke landed. [Memory.record](../rivalry/three/memory.gd) tracks match victories and losses separately from lifetime hits. The pause menu lists them as statistics. [Result and rematch controls](../rivalry/three/scraps.gd) have no surrender action.
+The bat appeared late in the wind-up and stayed visible throughout flight, even before input. The drill expected that pose. [Duel.deflect and resolve](../rivalry/three/duel.gd) already knew where a parry and a successful poke landed. [Memory.record](../rivalry/three/memory.gd) tracked match victories and losses separately from lifetime hits. Only the pause menu showed the totals. There was no surrender action.
 
 ### A player weapon appears only in motion
 
@@ -534,3 +534,13 @@ Even the fixed-rhythm player still won all 18 matches. A precise defender can st
 ### Acceptance
 
 Test mouse and simulated touch in both orientations. Inspect all eight sword angles, ordinary and perfect contact, fake-outs, misses, a stalled bat, glances, boxing, balloon returns, the duck and reduced effects. The next cue must remain visible. Preserve timing, hit detection and input isolation. Replace the parked-bat assertion with hidden-at-rest, moving-swing and accurate-contact checks. Verify both exits at 0–0 and 9–9, cancellation during a combo, repeated confirmation, rotation, interrupted saving, pending unlocks, restart with an existing record and practice isolation. A normal win, normal loss and concession each advance exactly one total. Quit advances neither.
+
+### Build 5.6 playtest journal
+
+Approved proposal 7bc1348. Implementation 65a4d55 and readability pass 3bbf49a. Experimental only.
+
+- [Player.draw](../rivalry/three/player_weapon.gd) follows the accepted swipe across the projected contact. The blade, glove and rounded pommel are short first-person overlays. [ReturnShot.projectile](../rivalry/three/return_shot.gd) reuses the 3D bat for the return and the scoring tap. The player cannot earn another hit from the animation. The quiet opening and duck keep the bare poke.
+- [Pause and results](../rivalry/three/scraps.gd) show the existing local match totals. [Duel.leave_match](../rivalry/three/duel.gd) records a concession once, keeps the actual round score and uses the normal end sequence. Quit keeps previously checkpointed progress. Desktop closes and Web returns to the room. Practice is temporary.
+- Direct Windows mouse play at reduced game speed covered an uppercut, sword parry, both counter taps, surrender while leading 2–0, the 0–1 match total, rematch and native Quit. Full-speed screen-guided Web runs reached 10–0 using landscape mouse and portrait simulated touch. The landscape test initially kept looking for the old results screen after winning. The new tally added coloured pixels to its search region. The screenshot confirmed the win. A separate browser run rotated during confirmation, quit a rematch and retained the single concession after reload in each orientation.
+- [Match checks](../rivalry/three/check_duel.gd) passed both orientations including cancelling during a combination, duplicate confirmation, 0–0 and 9–9 exits, reopening saved records, a simulated save failure and retry, and an unclaimed tenth-hit reward. [Return drill](../rivalry/three/check_fort.gd) passed four sizes with mouse and simulated touch. Fast passed 15 suites and 12 scenarios. The final presentation adjustment also passed the headless match and a rendered eight-direction check in portrait and landscape, including perfect parries, reduced effects and a clear reply.
+- The most convincing moment was giving him a match while ahead and seeing his grin and crown. The brief clash makes a block easier to read. The solid backing keeps a steep parry clear of the score and cue. Timing and scoring are unchanged. Physical touch, other operating systems and human difficulty remain unverified. No Alpha or release changes.
