@@ -589,3 +589,21 @@ Approved design a7f0510. Implementation 4e10c77 on the experimental branch in dr
 - **Verification after A–F.** The combined headless and rendered runs passed at 450×756 and 900×504. They cover eight leads, interruptions, held inputs, shield bait, bash recovery, charges, a tied decider, save generations, old records, challenge rollover and purchases. The first landscape timing assertion did not recur in two isolated repeats. Single, Compare, Taunt and the four-size balloon drill passed. Fast passed 15 suites and 12 scenarios before the final hint and match-point presentation changes.
 - **Rendered input.** Full-speed screen-guided WebGL mouse and simulated touch both finished 10–0 and bought the duck. The landscape reader initially missed the buy button because it counted the teal heading. Recalibrating the reader resolved that. A separate scripted native run showed the shield charge, deflection, stumble and poke. Direct Windows mouse practice via Godot checked settings, the 0–5 surrender, 0–1 lifetime score, rematch and Quit. Remote input missed the parries. These results cannot establish human difficulty or replay appeal.
 - **Limits.** An earlier unsigned export started headless with 21 actions. Windows denied the subsequent executable launch. Its staged game opened through Godot with all actions loaded. Standalone launch, vibration and mobile permissions, physical touch, store update compatibility, signing and distribution remain open. No release or merge.
+
+## Build 6.5 · Alpha 0.2.0 candidate
+
+Owner approved A–G. Complete every batch before running checks. Keep the companion available in source and all prior saves intact. No merge or release.
+
+Today the combined duel requires a lab project. Tactics spends its prediction and forgets it. Counters mostly follow blocks. The result screen cycles prize names. SaveStore and Customization start companion recovery automatically.
+
+    A  retain bounded, fading side evidence across matches and prioritize fresh tells
+    B  earn initiative with consecutive blocks, swipe into a wind-up to interrupt
+       consume it on a real opening, let a wary opponent cover a predictable side
+    C  signal pressure, confidence and rematch reactions through poses and short lines
+    D  reveal earned looks and rank with immediate previews and personal records
+    E  simplify cues, replace unsafe glyphs, respect still effects and mute
+    F  boot directly into the duel using shared resources and the profile lock
+       keep companion data dormant, save separate duel generations, retain test scenes
+    G  prepare isolated app entry, upgrade, restart and export checks, then run them
+
+Keep the existing eight sword directions even after a successful initiative strike. Avoid banking an input through pause or rewarding a neutral turn. Retain the old skill and achievement keys. Never start a second writer on a locked profile. Verify both orientations and regular play after the full implementation. Keep physical devices, platform signing, store metadata and distribution separate.
