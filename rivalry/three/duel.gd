@@ -1044,6 +1044,8 @@ func draw_hud():
 			label(Vector2(screen.x/2,69*unit),"Try Slower play in the … menu",RUST,15)
 	var mid := screen.x/2
 	var bar := Vector2(mid,33*unit)
+	var steel_clash: bool = mixed and mode=="block" and not boxing and not ranged and phase<RECOVER and not record.data.calm
+	if steel_clash: scraps.backing(self,bar,207,45)
 	for i in [-1,0,1]:
 		hud.draw_circle(menu_at()+Vector2(9*i,0)*unit,3*unit,Model.INK,true,-1,true)
 	var pulse := 1.0-smoothstep(0.09,0.45,phase)
@@ -1137,7 +1139,9 @@ func draw_hud():
 		var run := lerpf(135*exit_x*unit,to,u*u)
 		pastime.duck(hud,screen/2+Vector2(run,99*unit),unit,clock,travel_back)
 	if hint!="":
-		label(Vector2(mid,minf(screen.y-26*unit,screen.y/2+216*unit)),hint,color,22 if mode=="result" else 18)
+		var line := Vector2(mid,minf(screen.y-26*unit,screen.y/2+216*unit))
+		if steel_clash: scraps.backing(self,line,99,36)
+		label(line,hint,color,22 if mode=="result" else 18)
 	if mode!="block" or phase<RECOVER: draw_contact(not ranged and not boxing and not record.data.calm)
 	if mixed: scraps.notice(self)
 

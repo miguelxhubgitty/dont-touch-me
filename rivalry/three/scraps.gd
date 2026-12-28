@@ -181,17 +181,20 @@ func notice(d):
 	d.hud.draw_style_box(box,Rect2(center-size/2,size))
 	d.label(center,text,GREEN,15)
 
+func backing(d,centre: Vector2,w: float,h: float):
+	var strip := StyleBoxFlat.new()
+	strip.bg_color = PAPER
+	strip.set_corner_radius_all(roundi(18*d.unit))
+	var size: Vector2 = Vector2(w,h)*d.unit
+	d.hud.draw_style_box(strip,Rect2(centre-size/2,size))
+
 func tally(d,y: float,animate := false):
 	var m: Dictionary = d.record.data
 	var win: bool = d.tactics.you>=d.Tactics.GOAL
 	var count: bool = animate and not m.calm and d.phase<0.36
 	var pop := sin(PI*smoothstep(0.27,0.72,d.phase)) if animate and not m.calm else 0.0
 	var origin := Vector2(d.screen.x/2,y*d.unit)
-	if not d.paused and page=="":
-		var strip := StyleBoxFlat.new()
-		strip.bg_color = PAPER
-		strip.set_corner_radius_all(roundi(18*d.unit))
-		d.hud.draw_style_box(strip,Rect2(origin-Vector2(171,18)*d.unit,Vector2(342,36)*d.unit))
+	if not d.paused and page=="": backing(d,origin,342,36)
 	d.label(origin-Vector2(90,0)*d.unit,"Matches won",INK,16)
 	for player in [true,false]:
 		var total: int = m.victories if player else m.losses
@@ -240,7 +243,7 @@ func draw(d):
 		d.label(at(d,0,-9),"He wins. Your streak ends." if give else "Neither of you wins.",INK,18)
 		var detail := "Earned progress stays."
 		if d.record.prefix.is_empty():
-			detail = "Temporary session"
+			detail = "No progress saved"
 		save_status(d,36,detail)
 		button(d,"resume","Keep playing",-90,108,170,true)
 		button(d,"confirm","Surrender" if give else "Quit",90,108,170)
