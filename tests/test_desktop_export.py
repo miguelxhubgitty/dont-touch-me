@@ -10,6 +10,21 @@ from release.tools import release
 
 
 class DesktopExports(unittest.TestCase):
+    def test_duel_entry_alone_is_not_a_playable_pack(self):
+        with ZipFile(io.BytesIO(), 'w') as pack:
+            pack.writestr('rivalry/app.tscn', b'scene')
+            pack.writestr('rivalry/app.gd', b'entry')
+            with self.assertRaisesRegex(RuntimeError, 'three/duel'):
+                release.check_duel_resources(pack)
+            for name in ('duel', 'exchange', 'tempo'):
+                path = 'rivalry/three/' + name + '.gd'
+                pack.writestr(path + '.remap', f'[remap]\npath="res://{path}c"')
+            with self.assertRaisesRegex(RuntimeError, 'three/duel'):
+                release.check_duel_resources(pack)
+            for name in ('duel', 'exchange', 'tempo'):
+                pack.writestr('rivalry/three/' + name + '.gdc', b'compiled')
+            release.check_duel_resources(pack)
+
     def test_filters_keep_desktop_adapter_out_of_mobile_and_web(self):
         presets = (release.ROOT / 'export_presets.cfg').read_text()
         with patch.object(release, 'private_alpha', return_value=True), patch.object(

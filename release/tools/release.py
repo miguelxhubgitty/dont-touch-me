@@ -240,6 +240,22 @@ def release_filters(text):
     return ''.join(sections)
 
 
+def check_duel_resources(pack):
+    # An editor preload can resolve a script from a .gdignore directory even
+    # when the exporter silently omits the entire combat implementation.
+    files = set(pack.namelist())
+    for name in ('rivalry/app.tscn', 'rivalry/app.gd', 'rivalry/three/duel.gd',
+                 'rivalry/three/exchange.gd', 'rivalry/three/tempo.gd'):
+        if name in files:
+            continue
+        remap = name + '.remap'
+        if remap in files:
+            target = re.search(rb'path\s*=\s*"res://([^"]+)"', pack.read(remap))
+            if target and target[1].decode() in files:
+                continue
+        raise RuntimeError('Missing duel resource: ' + name)
+
+
 def check_player_pack(pack, key):
     desktop = key in DESKTOP_LIBS
     cfg = '.godot/extension_list.cfg'
@@ -302,6 +318,7 @@ def inspect_audio_pack(path, key=None):
     with zipfile.ZipFile(path) as pack:
         if key:
             check_player_pack(pack, key)
+            check_duel_resources(pack)
         names = set(pack.namelist())
         if LICENSED_MANIFEST in names:
             raise RuntimeError('Unexpected packaged audio manifest')
