@@ -544,3 +544,37 @@ Approved proposal 7bc1348. Implementation 65a4d55 and readability pass 3bbf49a. 
 - Direct Windows mouse play at reduced game speed covered an uppercut, sword parry, both counter taps, surrender while leading 2–0, the 0–1 match total, rematch and native Quit. Full-speed screen-guided Web runs reached 10–0 using landscape mouse and portrait simulated touch. The landscape test initially kept looking for the old results screen after winning. The new tally added coloured pixels to its search region. The screenshot confirmed the win. A separate browser run rotated during confirmation, quit a rematch and retained the single concession after reload in each orientation.
 - [Match checks](../rivalry/three/check_duel.gd) passed both orientations including cancelling during a combination, duplicate confirmation, 0–0 and 9–9 exits, reopening saved records, a simulated save failure and retry, and an unclaimed tenth-hit reward. [Return drill](../rivalry/three/check_fort.gd) passed four sizes with mouse and simulated touch. Fast passed 15 suites and 12 scenarios. The final presentation adjustment also passed the headless match and a rendered eight-direction check in portrait and landscape, including perfect parries, reduced effects and a clear reply.
 - The most convincing moment was giving him a match while ahead and seeing his grin and crown. The brief clash makes a block easier to read. The solid backing keeps a steep parry clear of the score and cue. Timing and scoring are unchanged. Physical touch, other operating systems and human difficulty remain unverified. No Alpha or release changes.
+
+## Build 6 · The Rivalry
+
+**Approved 6A–6F.** Work on the experimental match in draft #122. Finish the whole batch before testing. No merge, release or replacement of the installed game.
+
+### Baseline and decisions
+
+- [The duel](../rivalry/three/duel.gd) already judges eight sword leads, gloves and water. Keep first to ten, the camera, real targets and the return. Add short impact holds after judgement, directional recoil, a deciding point at nine each and a chance to draw his guard with a swipe.
+- Extend [his reactions](../rivalry/three/attitude.gd) with post-surrender pride, rematch demands, confidence, training and learned responses to ducks and repeated parries. He can make the wrong choice. Give struggling players breathing room.
+- [Memory](../rivalry/three/memory.gd) already computes points from hits less owned tricks. Keep all existing purchases. Expand to three paths of four tricks, each costing one point per ten scoring pokes. Limit interventions by timing, charges or cooldowns. A second chance never pays twice for one exchange.
+- Extend [the scrapbook](../rivalry/three/scraps.gd) with six persistent dares, earned looks and an offline rotating daily. No streak penalty for skipping a day, account, new currency or compulsory overlay. Keep the bare room opening.
+- The existing buckler guards one cheek. Have him peek, commit to the side of a decoy, then bash if the player waits or gets caught. Deflect the oncoming shield with a fresh swipe, topple him, then poke. Attach it to an earned opening so no sword lead disappears. Perfect interrupts still win.
+- Refine the room, weapon, shadow, match UI and illustrated record. Add opt-in phone haptics and provide a private, self-contained candidate audio path using the existing licensed cache, with public fallback. Keep the default Alpha entry, release tools, Alpha data and older drills isolated.
+
+### Pseudocode
+
+    on new match
+        restore rivalry data with missing optional fields defaulted
+        reset charges and round counters, select the offline daily by local day
+        choose his performance and next range using prior evidence
+    on accepted input
+        judge against the visible target, apply at most one tactical response
+        animate brief contact, never spend a live input window on impact hold
+        when a committed shield catches or times out, telegraph a bash
+        a fresh crossing throws the shield aside and opens a counter
+    on resolution
+        keep one point at most, record learned habits, challenge progress and prizes
+        checkpoint with existing generation protection before showing awards
+        interrupt only on an earned point, allow later, buying or returning to play
+        distinguish completed matches, concessions and abandoned rounds
+
+### Acceptance
+
+After F, exercise eight leads, perfect and missed contacts, cue legibility, shield turns and interruptions, duck adaptation, skill costs and charge limits, day changes, duplicate prevention, old and stale saves, both exits, mobile controls and calm feedback. Inspect both orientations. Run the lab, fast regressions and rendered inputs. Validate private staging and the public fallback separately. A human choosing to rematch, physical phone feel and signed update behavior require their own evidence.
