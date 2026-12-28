@@ -10,6 +10,7 @@ var cushions: Array[Node3D] = []
 var plank := Node3D.new()
 var ball := Node3D.new()
 var bat := Node3D.new()
+var surf := Node3D.new()
 var fist := Node3D.new()
 var arm := Node3D.new()
 var shadow: Node3D
@@ -43,6 +44,13 @@ func build(room, rig):
 	_balloon(rig)
 	# Local +Y runs down the bat toward the hand. Its origin is the barrel.
 	room.add_child(bat)
+	bat.add_child(surf)
+	for i in 5:
+		var wave := CylinderMesh.new()
+		wave.top_radius = 0.121
+		wave.bottom_radius = 0.121
+		wave.height = 0.063
+		rig._solid(surf,wave,Vector3(0,0.018+0.063*i,0),Color("3a9faf") if i%2==0 else Color("e0f6fa"))
 	var offset := -0.225
 	for profile in [Vector3(0.117,0.108,0.54),Vector3(0.108,0.045,0.36),Vector3(0.045,0.045,0.27),Vector3(0.072,0.072,0.063)]:
 		var tube := CylinderMesh.new()

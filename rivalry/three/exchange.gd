@@ -22,7 +22,7 @@ var clock := 0.0
 var paused := false
 var slow := false
 var muted := false
-var checking := "--verify" in OS.get_cmdline_user_args()
+var checking: bool = "--verify" in OS.get_cmdline_user_args() and not ProjectSettings.get_setting("rivalry/candidate",false)
 var caught := 0.0
 var anchor := Vector2.ZERO
 var pointer := NONE
@@ -246,7 +246,7 @@ func _input(event):
 	var id: int = MOUSE if mouse else event.index
 	var p: Vector2 = event.position
 	if event is InputEventMouseMotion or event is InputEventScreenDrag:
-		if id==pointer and mode in ["brace","cut"]:
+		if id==pointer and mode in ["brace","cut","reply","bash"]:
 			if mouse and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 				clear_pointer()
 			else: drag(p)
@@ -260,7 +260,7 @@ func _input(event):
 		pointer = id
 		press(p)
 	elif id==pointer:
-		if mode=="cut": drag(p)
+		if mode in ["cut","bash"]: drag(p)
 		pointer = NONE
 
 func press(p: Vector2):

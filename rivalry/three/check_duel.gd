@@ -397,7 +397,7 @@ func timing():
 	send(3,"drag",body(1))
 	send(3,"up",body(1))
 	advance(0.234)
-	assert(game.mode=="cut" and is_zero_approx(game.phase))
+	assert(game.mode=="cut" and is_zero_approx(game.phase), "Mode %s phase %f paused %s plan %s"%[game.mode,game.phase,game.paused,game.plan])
 	advance(1.071)
 	assert(game.mode=="cut")
 	advance(0.018)
@@ -610,7 +610,7 @@ func carry_over():
 		await snapshot("demo-"+skill)
 		game.record = restored
 		game.scraps.show(game,"")
-	assert(game.scraps.goal(game).begins_with("All tricks"))
+	assert(game.scraps.goal(game).begins_with("10 more hits") and restored.available(Memory.DECOY))
 	game.scraps.earn(game,8)
 	game.record.save()
 	var wet = saved_record(base)
@@ -1170,6 +1170,147 @@ func exits():
 	game.pose()
 	print("Checked exits, retained progress, save retry and match totals ",game.screen)
 
+func build_six():
+	var base := "res://test-six-%s-"%Time.get_ticks_usec()
+	var old: Dictionary = Memory.new().data
+	old.skills = [Memory.TOY,Memory.REBOUND]
+	old.touches = 30
+	for key in Memory.OPTIONAL: old.erase(key)
+	var f := FileAccess.open(base+"0.json",FileAccess.WRITE)
+	f.store_string(JSON.stringify({"generation":2,"memory":old}))
+	f.close()
+	var m := saved_record(base)
+	assert(m.points()==1 and m.data.style and not m.data.haptics)
+	assert(not m.unlock(Memory.MASTER))
+	assert(m.unlock(Memory.WIDE) and not m.unlock(Memory.LONGER))
+	m.data.daily = {"date":"2001-01-01","id":0,"count":4}
+	game.challenges.begin(m.data)
+	assert(m.data.daily.count==0)
+	m.data.daily = {"date":Time.get_date_string_from_system(),"id":0,"count":4}
+	for n in 2: game.challenges.event(m.data,0)
+	for n in 4: game.challenges.returned(m.data)
+	m.save()
+	m = saved_record(base)
+	assert(m.data.days==1 and m.data.dares==2 and m.data.returns==4 and m.points()==0)
+	m.data.touches = 120
+	for path in Memory.PATHS:
+		for item in path:
+			if item not in m.data.skills: assert(m.unlock(item))
+	assert(saved_record(base).data.skills.size()==12 and m.points()==0)
+	game.record = m
+	game.mixed = true
+	game.tricks.reset()
+	for item in m.data.skills:
+		assert(game.tricks.use(game,item))
+		if item in [Memory.WIDE,Memory.MASTER]: assert(game.tricks.use(game,item))
+		assert(not game.tricks.use(game,item))
+	game.record = Memory.new()
+	game.slow = false
+	game.x = 0
+	game.paused = false
+	game.boxing = false
+	game.ranged = false
+	game.change("reading")
+	game.pose()
+	tap(game.screen/2)
+	game.tactics.turns = 5
+	game.plan = {"cuts":[0],"guard":0,"answer":0,"hop":-1,"easy":false,"goal":0.0}
+	game.cut = 0
+	game.took_bait = false
+	game.brace()
+	advance(game.wind)
+	parry(3)
+	assert(game.buckler.raised)
+	await snapshot("shield")
+	var lure: Vector2 = body(-game.guard)
+	var before: int = game.guard
+	send(3,"down",lure-Vector2.RIGHT*before*99*game.unit)
+	send(3,"drag",lure)
+	send(3,"up",lure)
+	assert(game.baited and game.guard==-before and game.tactics.you==0)
+	advance(1.54)
+	assert(game.mode=="bash")
+	send(3,"down",game.buckler.origin-Vector2.RIGHT*90*game.unit)
+	advance(0.72)
+	send(3,"drag",game.buckler.origin+Vector2.RIGHT*90*game.unit)
+	send(3,"up",game.buckler.origin)
+	assert(game.mode=="bash")
+	await snapshot("bash")
+	tap(game.menu_at())
+	var frozen: float = game.phase
+	advance(1.8)
+	assert(game.phase==frozen)
+	await page_tap("album")
+	await page_tap("challenges")
+	await snapshot("dares")
+	await page_tap("dare5")
+	await snapshot("challenge-rebound")
+	await page_tap("sketches")
+	await page_tap("pause")
+	await page_tap("settings")
+	await snapshot("preferences")
+	await page_tap("pause")
+	await page_tap("shop")
+	await page_tap("path1")
+	await snapshot("defence")
+	await page_tap("pause")
+	tap(game.button(2).get_center())
+	assert(not game.paused and game.phase==0)
+	advance(0.72)
+	var at: Vector2 = game.buckler.origin
+	var v: Vector2 = Vector2.RIGHT*90*game.unit
+	send(3,"down",at-v)
+	send(3,"drag",at+v)
+	send(3,"up",at+v)
+	assert(game.mode=="topple")
+	advance(0.459)
+	assert(game.mode=="reply" and not game.guard)
+	game.tactics.you = 8
+	game.tactics.blob = 9
+	tap(body(0))
+	advance(0.81)
+	assert(game.mode=="hit" and game.tactics.you==9 and not game.decider)
+	await snapshot("match-point")
+	advance(0.99)
+	assert(game.decider)
+	game.record.data.skills = [Memory.RESCUE]
+	game.resolve("miss")
+	assert(game.mode=="escape" and game.tactics.blob==9)
+	game.resolve("miss")
+	assert(game.tactics.blob==10 and game.record.data.losses==1)
+	game.change("reading")
+	game.x = 0
+	game.boxing = false
+	game.ranged = false
+	game.pose()
+	tap(game.screen/2)
+	game.record.data.skills = [Memory.DOUBLE,Memory.BREAK]
+	assert(game.tricks.used.is_empty())
+	game.guard = 1
+	game.change("reply")
+	game.pose()
+	tap(game.camera.unproject_position(game.disc.global_position))
+	assert(game.guard==0 and game.tactics.you==0 and not game.tricks.ready(game,Memory.DOUBLE))
+	game.guard = -1
+	game.pose()
+	var centre: Vector2 = game.camera.unproject_position(game.disc.global_position)
+	send(3,"down",centre-Vector2.RIGHT*126*game.unit)
+	send(3,"drag",centre)
+	send(3,"up",centre)
+	assert(not game.guard and not game.tricks.ready(game,Memory.BREAK))
+	tap(body(0))
+	assert(game.tactics.you==1)
+	game.mixed = false
+	game.boxing = false
+	game.ranged = false
+	game.x = 0
+	game.guard = 0
+	game.record = Memory.new()
+	game.tricks.path = 0
+	game.change("reading")
+	game.pose()
+	print("Checked shield, counter, match point, old saves, 12 skills, daily rollover and prizes ",game.screen)
+
 func check_sound():
 	var fx = game.effects
 	assert(game.muted)
@@ -1247,6 +1388,7 @@ func run(room):
 		await read_fakes()
 		await pressure_test()
 		await exits()
+		await build_six()
 		game.taunt_trial = trial
 	print("Checked learning, tea, rematch guard, backing up, earned toy, cooldown, upgrades, settings and timing")
 	print("Checked match directions, pairs, triples, step, guard, perfect break, touch, mouse, pause, both outcomes and replay")

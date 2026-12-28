@@ -14,6 +14,14 @@ const RIM := 0.477
 const TEAL := Color("296b66")
 const RUST := Color("964322")
 var scraps := preload("res://three/scraps.gd").new()
+var tricks := preload("res://three/tricks.gd").new()
+var challenges := preload("res://three/challenges.gd").new()
+var kicked := false
+var buckler := preload("res://three/shield.gd").new()
+var room := preload("res://three/studio.gd").new()
+var safe_top := 0.0
+var safe_bottom := 0.0
+var safe_right := 0.0
 var gloves := preload("res://three/boxing.gd").new()
 var mixed := true
 var boxing := false
@@ -43,6 +51,13 @@ var drawing_sword := false
 var stowing_sword := false
 var ended_boxing := false
 var last_poke := Vector2.ZERO
+var push := Vector2.ZERO
+var impact_hold := 0.0
+var decider := false
+var baited := false
+var parry_run := 0
+var boasting := false
+var cheeky := false
 var parry_axis := Vector2.ZERO
 const Player := preload("res://three/player_weapon.gd")
 var record := Memory.new()
@@ -82,18 +97,22 @@ func _ready():
 		var title := "Balloon practice" if practice_return else "The Living Duel"
 		if practice_feints: title = "Feint practice"
 		elif mixed and record.prefix.is_empty(): title += " · Practice"
-		get_window().title = "DTM · Build 5.6 · "+title
+		get_window().title = "DTM · Build 6 · The Rivalry · "+title
 	effects.build(self)
 	shot.build(self)
 	gloves.build(self,rig)
 	disc = rig.buckler(self)
 	super._ready()
+	if mixed: room.build(self,rig)
 	camera.position = Vector3(0,1.27,4.86)
 	camera.look_at(Vector3(0,1,0))
 	if record.data.news and record.points()>0:
 		scraps.offer(self,true)
 		scraps.mid_round = false
 	pose()
+	if mixed: room.place(self)
+	if ProjectSettings.get_setting("rivalry/candidate",false):
+		print("DUEL_READY · native candidate · sound actions ",effects.samples.size())
 
 func cue(sound: String,pitch := 1.0):
 	if not mixed and not practice_return:
@@ -107,7 +126,7 @@ func start_visit():
 	if checking or "--fresh" in OS.get_cmdline_user_args() or ProjectSettings.get_setting("rivalry/fresh",false):
 		return
 	var old := ""
-	if not OS.has_feature("web"):
+	if not OS.has_feature("web") and not ProjectSettings.get_setting("rivalry/candidate",false):
 		old = OS.get_user_data_dir().get_base_dir().path_join("DTM Rivalry Lab/rival")
 	record.restore("user://rematch",old)
 	opening = record.data.opening
@@ -133,18 +152,40 @@ func aimed() -> bool:
 	return true
 
 func layout():
+	if OS.has_feature("android") or OS.has_feature("ios"):
+		var safe := Rect2(DisplayServer.get_display_safe_area())
+		var viewport := get_viewport()
+		safe = viewport.get_visible_rect().intersection(viewport.get_final_transform().affine_inverse()*safe)
+		if safe.has_area():
+			safe_top = safe.position.y
+			safe_bottom = viewport.get_visible_rect().end.y-safe.end.y
+			safe_right = viewport.get_visible_rect().end.x-safe.end.x
 	trail.clear()
 	scraps.buttons.clear()
 	super.layout()
 	restart_cut()
 	hud.queue_redraw()
 
+func menu_at() -> Vector2:
+	return super.menu_at()+Vector2(-safe_right,safe_top)
+
 func _notification(what):
+	if what==NOTIFICATION_APPLICATION_PAUSED and is_node_ready():
+		clear_pointer()
+		if mode!="reading": paused = true
+		effects.stop(self)
+		restart_cut()
+		hud.queue_redraw()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
 		effects.stop(self)
 		restart_cut()
 
 func restart_cut():
+	if mode=="bash":
+		clear_pointer()
+		phase = 0
+		pose()
+		return
 	# A pause or rotation can eat a swipe. Re-cue this same cut, including
 	# its original guard decision, without rolling a new turn.
 	if ranged:
@@ -169,6 +210,10 @@ func direction() -> Vector2:
 	return Steel.CUTS[plan.cuts[cut]]
 
 func prepare():
+	buckler.raised = false
+	buckler.missed = false
+	baited = false
+	boasting = false
 	sent_back = false
 	var putting_away := boxing or ranged
 	shot.root.visible = false
@@ -217,6 +262,21 @@ func prepare():
 # and a perfect first parry can break it just like a second cut.
 func read_defence():
 	if plan.easy: return
+	# Showing off leaves him open. He cannot change his mind after the wind-up.
+	if record.data.run>=2 and tactics.turns==2:
+		boasting = true
+		plan.cuts.resize(1)
+		plan.hop = -1
+		plan.guard = 0
+		plan.answer = 0
+		return
+	if parry_run>=3 and plan.answer==0 and exchanges>=tactics.next_trick:
+		plan.fake = Feint.BLADE
+		plan.cuts.resize(1)
+		plan.hop = -1
+		tactics.spend(Tactics.HESITATE)
+		parry_run = 0
+		return
 	if plan.answer==Tactics.SINGLE and tactics.pressing():
 		plan.fake = Feint.BLADE
 		return
@@ -291,6 +351,7 @@ func bait_live() -> bool:
 	return feinting() and phase>=Feint.START-0.09 and phase<Feint.STOP+0.09
 
 func brace():
+	tricks.slowing = false
 	# Keep a held pointer captured until release, but consume its old stroke.
 	trace.clear()
 	trail.clear()
@@ -331,6 +392,33 @@ func _input(event):
 	super._input(event)
 
 func drag(p: Vector2):
+	if mode=="bash":
+		buckler.swipe(self,p)
+		return
+	if mixed and not paused and mode=="reply" and not trace.is_empty() and p.distance_to(trace[0])>=45*unit:
+		if guard and behind_guard(p) and tricks.use(self,Memory.BREAK):
+			buckler.raised = false
+			guard = 0
+			trace.clear()
+			disc.visible = false
+			phase = 0
+			cue("perfect")
+			return
+		if boxing and on_body(p) and not behind_guard(p) and tricks.use(self,Memory.SLAP):
+			trace.clear()
+			press(p)
+			return
+	if mixed and not paused and mode=="reply" and guard and not trace.is_empty():
+		# A deliberate fake starts in empty space. The next tap must be fresh.
+		var delta_x := p.x-trace[0].x
+		var target := camera.unproject_position(rig.actor.to_global(Vector3(0,0.9,0.72)))
+		if not baited and absf(delta_x)>=45*unit and absf(p.y-target.y)<90*unit and absf(p.x-target.x)<117*unit:
+			guard = -1 if p.x<target.x else 1
+			baited = true
+			phase = minf(phase,0.36)
+			cue("bait",1.08)
+			pose()
+		return
 	if mixed and not paused and mode=="cut" and not trace.is_empty():
 		var stroke: Vector2 = p-trace[0]
 		if stroke.length()>=36*unit and gesture==0:
@@ -383,6 +471,9 @@ func deflect():
 			return
 		parry_axis = stroke
 	perfect = caught>=PERFECT
+	if not perfect and caught>=PERFECT-0.09 and not boxing:
+		perfect = tricks.use(self,Memory.MASTER)
+	if mixed and not boxing: parry_run += 1
 	var switch_range := plan.has("finish")
 	more = not perfect and (switch_range or cut+1<plan.cuts.size())
 	tactics.blocked(not boxing and cut==1 and plan.cuts.size()==2)
@@ -390,11 +481,16 @@ func deflect():
 	if took_bait and not more and not perfect:
 		guard = plan.bait_guard
 	if guard: tactics.reveal_guard(guard)
+	if buckler.eligible(self):
+		buckler.raised = true
+		buckler.spent = true
+		if not guard: guard = 1 if plan.cuts[0]%2==0 else -1
 	var pair_lead: int = plan.cuts[0] if cut==0 and (switch_range or plan.cuts.size()==2) else -1
 	if boxing: gloves.hold(current)
 	else: tactics.intercept(caught,pair_lead,perfect)
 	if mixed:
 		scraps.earn(self,0)
+		challenges.parry(record.data,not boxing,perfect)
 		if not boxing and perfect and cut==0 and (switch_range or plan.cuts.size()>1): scraps.earn(self,3)
 	record.data.blocks += 1
 	checkpoint()
@@ -402,13 +498,27 @@ func deflect():
 	var side := 1.0 if current.twist>=0 else -1.0
 	recoil = Motion.recoil(side,more,perfect)
 	change("block")
+	impact(0.072 if perfect else 0.036)
 	var strike := "mitt" if boxing else "parry"
 	cue("perfect" if perfect else strike,1.35 if perfect else 1.08)
 
+func impact(duration: float):
+	if mixed and not record.data.calm:
+		impact_hold = duration
+		if record.data.haptics and (OS.has_feature("android") or OS.has_feature("ios")):
+			Input.vibrate_handheld(roundi(duration*1000))
+
 func resolve(outcome: String):
+	buckler.raised = false
+	if outcome=="miss" and tactics.blob>=7 and tricks.use(self,Memory.RESCUE):
+		outcome = "escape"
+		cue("parry")
+	if outcome=="miss": parry_run = 0
 	if boxing:
 		gloves.hold(current)
 		contact = (gloves.center-screen/2)/unit
+	elif buckler.missed:
+		contact = (buckler.origin-screen/2)/unit
 	elif not ranged and outcome=="miss":
 		var hit := Geometry2D.get_closest_point_to_segment(screen/2,steel.edge[0],steel.edge[1])
 		contact = (hit-screen/2)/unit
@@ -420,6 +530,7 @@ func resolve(outcome: String):
 		travel_back = bouncing or (sent_back and not rebound)
 	if outcome=="hit":
 		record.data.tricked = mode=="toy"
+		if mixed and mode=="toy": record.data.ducks = mini(3,record.data.ducks+1)
 		if mode!="toy": wary = false
 	if mixed and not practice_feints: tactics.remember(outcome,gesture,ranged and shot.soaked)
 	tactics.resolve(outcome)
@@ -429,6 +540,8 @@ func resolve(outcome: String):
 		elif outcome=="miss": cue("glass",0.9)
 		return
 	record.record(outcome=="hit",tactics.over())
+	if mixed: challenges.score(self,outcome)
+	if tactics.over() and tactics.you==10 and tactics.blob>=8: record.data.last = "close"
 	if mixed and outcome=="hit":
 		scraps.earn(self,1)
 		if boxing and gloves.punch==gloves.RISE and mode=="reply": scraps.earn(self,2)
@@ -440,6 +553,7 @@ func resolve(outcome: String):
 			scraps.earn(self,7)
 	checkpoint()
 	change(outcome)
+	if outcome in ["hit","miss","guarded"]: impact(0.054)
 	if outcome=="hit": cue("touch",1.17)
 	if outcome=="miss": cue("glass" if ranged else "thud",0.90)
 	if outcome=="guarded": cue("thud",1.26)
@@ -455,9 +569,14 @@ func offer_toy() -> bool:
 		Memory.TOY in record.data.skills or record.points()>0)
 
 func cast():
+	buckler.raised = false
 	if boxing: gloves.hold(current)
 	toy_turn = exchanges
 	sent_back = mixed and wary
+	if sent_back and tricks.use(self,Memory.DECOY): sent_back = false
+	kicked = sent_back
+	challenges.used_duck = true
+	cheeky = sent_back and record.data.ducks>=2
 	if mixed: wary = not sent_back
 	if Memory.TOY not in record.data.skills and not record.unlock(): return
 	lure = 1.08 if record.data.tricked else 1.89
@@ -480,6 +599,7 @@ func button(i: int) -> Rect2:
 	return Rect2(screen/2+(centre-Vector2(85,21))*unit,Vector2(170,42)*unit)
 
 func finish_match():
+	impact_hold = 0
 	ended_boxing = boxing or ranged or not rig.fist.visible
 	boxing = false
 	ranged = false
@@ -500,6 +620,7 @@ func leave_match(concede: bool):
 	if concede:
 		tactics.surrendered = true
 		record.record(false,true)
+		record.data.last = "yield"
 		checkpoint()
 		finish_match()
 	else:
@@ -547,7 +668,21 @@ func press(p: Vector2):
 	if ranged and mode in ["brace","cut"]:
 		shot.press(self,p)
 		return
+	if mode=="bash":
+		if phase>=buckler.WARN:
+			trace.append(p)
+			sample_time = clock
+		return
 	if mode=="reading" and on_body(p):
+		buckler.spent = false
+		buckler.raised = false
+		buckler.missed = false
+		tricks.reset()
+		challenges.begin(record.data)
+		impact_hold = 0
+		decider = false
+		parry_run = 0
+		cheeky = false
 		exchanges = 0
 		visit = record.data.victories+record.data.losses
 		toy_turn = -9
@@ -565,12 +700,29 @@ func press(p: Vector2):
 	elif offer_toy() and toy_button().has_point(p):
 		cast()
 		return
+	elif mode=="block" and perfect and not boxing and not ranged and on_body(p) and tricks.use(self,Memory.RIPOSTE):
+		change("reply")
+		press(p)
+		return
 	elif mode in ["reply","taunt","toy"]:
 		if mode=="toy" and sent_back: return
 		var covered := mode!="toy" and behind_guard(p)
-		if not covered and not on_body(p): return
+		if not covered and not on_body(p):
+			if mode=="reply" and (guard or boxing): trace = PackedVector2Array([p])
+			return
+		if covered and tricks.use(self,Memory.DOUBLE):
+			buckler.raised = false
+			guard = 0
+			phase = 0
+			disc.visible = false
+			cue("thud")
+			return
+		if covered and buckler.raised:
+			buckler.charge(self)
+			return
 		var centre := camera.unproject_position(rig.actor.to_global(Vector3(0,0.90,0.72)))
 		last_poke = (p-screen/2)/unit
+		push = ((centre-p)/(54*unit)).limit_length(1.0)
 		var band := camera.unproject_position(rig.actor.to_global(Vector3(0.225,0.90,0.72)))
 		var middle := mixed and absf(p.x-centre.x)<absf(band.x-centre.x)
 		tactics.observe(0 if middle else (1 if p.x>=centre.x else -1))
@@ -593,6 +745,13 @@ func behind_guard(p: Vector2) -> bool:
 	return p.distance_squared_to(centre)<=centre.distance_squared_to(rim)
 
 func _process(delta: float):
+	if mixed: room.place(self)
+	# The small hold starts on compression, only after the input was judged.
+	if not paused and scraps.page=="" and impact_hold>0 and phase>=0.036:
+		var frozen := minf(impact_hold,delta)
+		impact_hold -= frozen
+		delta -= frozen
+		if delta<=0: return
 	if paused and scraps.page!="": scraps.tick(self,delta)
 	else: super._process(delta)
 
@@ -604,7 +763,10 @@ func step(delta: float):
 	clock += delta
 	toy_cooldown = maxf(0.0,toy_cooldown-delta)
 	var prev := phase
-	var timed := mode in ["brace","cut","reply","hop","taunt","toy"] or (ranged and mode in ["block","glance"])
+	if mode=="cut" and not boxing and not ranged and phase>=0.81:
+		if not tricks.slowing: tricks.slowing = tricks.use(self,Memory.WIDE)
+		if tricks.slowing: delta *= 0.625
+	var timed := mode in ["brace","cut","reply","hop","taunt","toy","bash"] or (ranged and mode in ["block","glance"])
 	phase += delta*(0.625 if slow and timed else 1.0)*(shot.speed if ranged and mode=="cut" else 1.0)
 	# Evaluate the outgoing pose up to the boundary before changing states.
 	var before := mode
@@ -614,6 +776,8 @@ func step(delta: float):
 		if mode!=before: pose()
 		return
 	match mode:
+		"bash","topple":
+			buckler.step(self,prev)
 		"notice":
 			if prev<0.54 and phase>=0.54 and mixed and not has_cup(): cue("book")
 			if phase>=1.35: prepare()
@@ -647,14 +811,18 @@ func step(delta: float):
 						cut += 1
 						if plan.hop==cut: begin_step()
 						else: brace()
-				else: change("reply")
+				else:
+					trace.clear()
+					change("reply")
 		"hop":
 			if phase>=STEP:
 				x = plan.goal
 				cue("step",1.08)
 				brace()
 		"reply":
-			if phase>=COUNTER: resolve("escape")
+			if buckler.raised:
+				if phase>=1.53: buckler.charge(self)
+			elif phase>=COUNTER+(0.45 if boasting else 0.0): resolve("escape")
 		"toy":
 			if phase>=lure:
 				if rebound:
@@ -668,6 +836,11 @@ func step(delta: float):
 				else: resolve("escape")
 		"miss","hit","escape","guarded","away":
 			if phase>=SETTLE:
+				if mixed and not decider and tactics.you==9 and tactics.blob==9:
+					if phase<SETTLE+0.9:
+						if prev<SETTLE: cue("wind",0.81)
+						return
+					decider = true
 				start = current
 				guard = 0
 				if practice_return:
@@ -706,7 +879,7 @@ func close_in():
 	brace()
 
 func training_visit() -> bool:
-	return mixed and record.data.blocks>0 and (record.data.streak>=3 or (record.data.victories+record.data.losses)%3==2)
+	return mixed and record.data.last!="yield" and record.data.blocks>0 and (record.data.streak>=2 or (record.data.victories+record.data.losses)%3==2)
 
 func pose():
 	if not boxing: gloves.stow()
@@ -790,6 +963,14 @@ func pose():
 			p = recoil.toward(recoil,0.0)
 			p.squash += 0.027*sin(TAU*phase/COUNTER)
 			shield = 1.0
+			if buckler.raised:
+				p.lean -= guard*0.135*sin(PI*smoothstep(0,1.53,phase))
+				p.gaze -= guard*0.09
+				shield = 1.17
+		"bash","topple":
+			p = start.toward(recoil,smoothstep(0,buckler.RECOVER,phase) if mode=="topple" else 0.0)
+			buckler.perform(self,p)
+			shield = 1.0
 		"toy":
 			p = start.toward(start,0)
 			var follow := smoothstep(0,0.27,phase)
@@ -801,6 +982,11 @@ func pose():
 			p.dip -= 0.27*follow
 			if sent_back:
 				var kick := sin(PI*clampf((phase-0.18)/0.45,0,1))
+				if cheeky:
+					p.gaze = -0.18+0.36*kick
+					if not record.data.calm:
+						p.rise += 0.225*kick
+						p.roll += 0.81*kick
 				p.glare = 1
 				p.stare = 0
 				p.lid = 0.54
@@ -813,7 +999,7 @@ func pose():
 			target.glare = 1.0
 			target.squash = 0.0
 			target.dip = -0.972
-			if mode=="miss" and aimed() and not boxing:
+			if mode=="miss" and aimed() and not boxing and not buckler.missed:
 				var sweep := 1.0-pow(1.0-clampf(phase/PASS,0,1),2)
 				var follow := start.toward(Motion.finish(direction(),x),sweep)
 				p = follow.toward(target,smoothstep(PASS,SETTLE,phase))
@@ -824,7 +1010,7 @@ func pose():
 				p.rise += 0.18*pulse
 				p.squash += 0.135*pulse
 				p.lid *= 1.0-0.945*pulse
-				p.lean -= 0.153*side*pulse
+				if not mixed: p.lean -= 0.153*side*pulse
 			if mode=="miss" and not aimed():
 				p.squash += 0.09*pulse
 				p.lean += 0.081*side*pulse
@@ -895,6 +1081,12 @@ func place_book(amount: float):
 	rig.book_shadow.position.x = rig.book.position.x
 
 func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
+	if mixed and mode=="hit" and not record.data.calm:
+		var snap := sin(PI*clampf(phase/0.36,0,1))
+		p.lean += 0.207*push.x*snap
+		p.shift += 0.117*push.x*snap
+		p.rise += 0.09*push.y*snap
+		p.squash -= 0.072*push.y*snap
 	var grin := Attitude.act(self,p) if mixed or practice_return else 0.0
 	var breathe := sin(clock*2.07)*0.013*reset
 	var height := 1.0-p.squash+breathe
@@ -938,7 +1130,9 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 	rig.blade_shadow.scale.z = cos(p.dip)
 	steel.edge = PackedVector2Array([screen_point(0.387),screen_point(Model.LENGTH-0.09)])
 	disc.visible = guard!=0 and shield>0
-	if disc.visible:
+	if mode in ["bash","topple"]:
+		buckler.place(self)
+	elif disc.visible:
 		var radius := RIM*shield
 		var cheek := guard*0.477
 		if mixed and not practice_feints:
@@ -969,7 +1163,7 @@ func draw_offer(in_pause := false):
 	if mixed:
 		text = "Distract the guard" if mode=="reply" else ("Stop the punch" if boxing else "Break the combo")
 		if wary:
-			text = "Use Rebound" if Memory.REBOUND in record.data.skills else "He’ll kick it!"
+			text = "Fake him out" if tricks.ready(self,Memory.DECOY) else ("Use Rebound" if Memory.REBOUND in record.data.skills else "He’ll kick it!")
 			if Memory.REBOUND not in record.data.skills:
 				toy_style.bg_color = Color("efad87")
 	hud.draw_style_box(toy_style,rect)
@@ -978,6 +1172,11 @@ func draw_offer(in_pause := false):
 	label(rect.get_center()+Vector2(14*unit,0),text,Model.INK,17)
 
 func remark(bet: int) -> String:
+	if mixed:
+		if record.data.last=="yield": return "Giving up again?"
+		if record.data.last=="close": return "One more. Right now."
+		if record.data.run>=2: return "I could do this with my eyes shut."
+		if record.data.ducks>=2 and record.data.tricked: return "I know that squeak."
 	match bet:
 		-1: return "Left again?"
 		1: return "Right again?"
@@ -1010,16 +1209,21 @@ func draw_hud():
 		return
 	if mode=="reading":
 		if mixed:
+			challenges.relax(self)
 			var return_gag: int = record.data.souvenir
 			if record.data.tricked: return_gag = 5
 			elif return_gag!=8:
 				if record.data.bet in [-1,1]: return_gag = 4
 				elif training_visit() and record.data.streak<3: return_gag = -1
+			if record.data.last=="yield": return_gag = 7
 			if return_gag in range(scraps.TITLES.size()) or record.data.streak>=3: scraps.visit(self,return_gag)
 		# A short aside on arrival. Let the quiet room go quiet again.
-		if record.data.bet and phase<4.5:
+		if (record.data.bet or record.data.last in ["close","yield"] or record.data.run>=2) and phase<4.5:
 			var fade := 1.0-smoothstep(3.6,4.5,phase)
 			label(screen/2-Vector2(0,(117 if record.data.souvenir==8 else 99)*unit),remark(record.data.bet),Color(Model.INK,fade),18)
+		return
+	if mixed and tactics.you==9 and tactics.blob==9 and not decider and mode in ["hit","miss"] and phase>=SETTLE:
+		scraps.deciding_point(self)
 		return
 	if mixed: Attitude.sweat(self)
 	if not ranged: draw_trail()
@@ -1027,25 +1231,27 @@ func draw_hud():
 	if not record.data.calm and (not ranged or mode=="hit"): foreground()
 	if mixed:
 		if mode=="notice" and visit>0:
-			scraps.tally(self,72)
+			scraps.tally(self,78+safe_top/unit)
 		if mode=="result":
-			scraps.tally(self,72,true)
+			challenges.celebrate(self)
+			scraps.tally(self,78+safe_top/unit,true)
 			if tactics.you==10 or tactics.surrendered:
 				scraps.visit(self,7)
 			elif phase<1.62:
 				scraps.victory_sign(self)
-		if mode=="hit" and record.data.skills.size()<3:
+		if mode=="hit" and record.data.skills.size()<Memory.MAX_SKILLS:
 			var value: int = 0 if record.points()>0 else record.data.touches%10
-			label(Vector2(screen.x/2,69*unit),scraps.goal(self),TEAL,15)
+			label(Vector2(screen.x/2,safe_top+78*unit),scraps.goal(self),TEAL,15)
 			for i in 10:
-				var pip := Vector2(screen.x/2+(i-4.5)*12*unit,84*unit)
+				var pip := Vector2(screen.x/2+(i-4.5)*12*unit,safe_top+93*unit)
 				hud.draw_circle(pip,4*unit,Model.BRASS if i<value or value==0 else Color("e4d7c7"),true,-1,true)
 		if mode=="miss" and tactics.misses>=2:
-			label(Vector2(screen.x/2,69*unit),"Try Slower play in the … menu",RUST,15)
+			label(Vector2(screen.x/2,safe_top+78*unit),"Try Slower play in the … menu",RUST,15)
 	var mid := screen.x/2
-	var bar := Vector2(mid,33*unit)
+	var bar := Vector2(mid,safe_top+33*unit)
 	var steel_clash: bool = mixed and mode=="block" and not boxing and not ranged and phase<RECOVER and not record.data.calm
 	if steel_clash: scraps.backing(self,bar,207,45)
+	if mixed: room.ribbon(self)
 	for i in [-1,0,1]:
 		hud.draw_circle(menu_at()+Vector2(9*i,0)*unit,3*unit,Model.INK,true,-1,true)
 	var pulse := 1.0-smoothstep(0.09,0.45,phase)
@@ -1081,8 +1287,8 @@ func draw_hud():
 			if feedback!="" and feedback_until>clock: hint = feedback
 			if mixed and offer_toy(): draw_offer()
 			elif mixed and mode=="brace" and (boxing or cut>0) and not feinting() and toy_cooldown>0:
-				label(Vector2(mid,69*unit),"Duck in %d s" % ceili(toy_cooldown),TEAL,15)
-			if not ranged and mode=="cut" and phase>=PERFECT:
+				label(Vector2(mid,safe_top+78*unit),"Duck in %d s" % ceili(toy_cooldown),TEAL,15)
+			if not ranged and mode=="cut" and phase>=PERFECT-(0.09 if not boxing and tricks.ready(self,Memory.MASTER) else 0.0):
 				var tip := gloves.center-Vector2.UP*gloves.radius if boxing else visible_tip()
 				for i in 4:
 					var ray := Vector2.from_angle(PI*i/2)*unit
@@ -1093,11 +1299,15 @@ func draw_hud():
 		"reply":
 			color = TEAL
 			hint = "Tap the open side!" if guard else ("Perfect! Tap him!" if perfect else "Tap him!")
+			if buckler.raised: hint = "Tap the gap or wait for his bash"
+			if guard and baited: hint = "Fooled him! Tap the gap"
+			if guard and tricks.ready(self,Memory.BREAK): hint = "Swipe the shield or tap the gap"
+			elif boxing and tricks.ready(self,Memory.SLAP): hint = "Swipe in or tap him!"
 			if offer_toy(): draw_offer()
 		"toy":
 			hint = "He's distracted! Tap him!"
 			if bouncing: hint = "It came back! Tap him!"
-			if sent_back: hint = "Wait for the rebound!" if rebound else "He kicked it away!"
+			if sent_back: hint = "Wait for the rebound!" if rebound else ("He knows that trick!" if cheeky else "He kicked it away!")
 			color = RUST if sent_back else TEAL
 			var at := screen/2+Vector2(135*toy_x(),99)*unit
 			var bounce := 9.0*absf(sin(phase*13.5))
@@ -1111,11 +1321,12 @@ func draw_hud():
 			var bar_at := screen/2+Vector2(-90,135)*unit
 			hud.draw_line(bar_at,bar_at+Vector2.RIGHT*180*unit,Color("d6c8b6"),4.5*unit,true)
 			hud.draw_line(bar_at,bar_at+Vector2.RIGHT*180*unit*soon,color,4.5*unit,true)
+		"bash","topple": hint = buckler.draw(self)
 		"taunt": hint = "He's showing off!"
 		"guarded": hint = "He saw that coming!"
 		"hit":
 			color = TEAL
-			hint = "+1 skill point!" if record.data.touches%10==0 and record.data.skills.size()<3 else "Got him!"
+			hint = "+1 skill point!" if record.data.touches%10==0 and record.data.skills.size()<Memory.MAX_SKILLS else "Got him!"
 		"miss":
 			color = RUST
 			hint = "He got you!"
@@ -1124,7 +1335,7 @@ func draw_hud():
 			color = TEAL if tactics.you>=Tactics.GOAL else RUST
 			hint = "You win!" if tactics.you>=Tactics.GOAL else "He wins!"
 			if tactics.surrendered: hint = "You surrendered"
-			if tactics.you==Tactics.GOAL and record.data.touches%10==0 and record.data.skills.size()<3:
+			if tactics.you==Tactics.GOAL and record.data.touches%10==0 and record.data.skills.size()<Memory.MAX_SKILLS:
 				hint += "   +1 skill point"
 	if ranged:
 		var water_hint := shot.draw(self)
@@ -1138,12 +1349,17 @@ func draw_hud():
 		var to := (screen.x/2+36*unit)*away
 		var run := lerpf(135*exit_x*unit,to,u*u)
 		pastime.duck(hud,screen/2+Vector2(run,99*unit),unit,clock,travel_back)
+	if tricks.until>clock and mode in ["hit","escape","reply","block","toy"]:
+		if mode=="escape": hint = "Emergency guard · Safe!"
+		elif mode=="hit": hint = tricks.callout+"!"
+		elif mode=="reply" and not guard: hint = tricks.callout+" · Tap him!"
 	if hint!="":
-		var line := Vector2(mid,minf(screen.y-26*unit,screen.y/2+216*unit))
+		var line := Vector2(mid,minf(screen.y-safe_bottom-26*unit,screen.y/2+216*unit))
 		if steel_clash: scraps.backing(self,line,99,36)
 		label(line,hint,color,22 if mode=="result" else 18)
 	if mode!="block" or phase<RECOVER: draw_contact(not ranged and not boxing and not record.data.calm)
-	if mixed: scraps.notice(self)
+	if mixed:
+		scraps.notice(self)
 
 func visible_tip() -> Vector2:
 	return camera.unproject_position(rig.sword.to_global(Model.TIP))
@@ -1180,7 +1396,7 @@ func foreground():
 		var point := screen/2+contact*unit
 		var u := phase/PASS
 		var fade := 1.0-smoothstep(0.18,1,u)
-		if boxing:
+		if boxing or buckler.missed:
 			hud.draw_arc(point,(45+u*126)*unit,0,TAU,54,Color(RUST,fade),18*unit,true)
 			return
 		var axis := direction().normalized()

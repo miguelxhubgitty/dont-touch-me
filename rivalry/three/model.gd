@@ -218,13 +218,14 @@ func _weapon():
 		for p in [Vector2(0,-1),Vector2(0.036,-0.79),Vector2(0.066,0.12),Vector2(0.03,0.8),Vector2(0,1),Vector2(-0.03,0.8),Vector2(-0.066,0.12),Vector2(-0.036,-0.79)]:
 			ring.append(Vector3(p.x,p.y*row[1]*1.17+row[2],row[0]))
 		rings.append(ring)
-	var colors := ["fffdf3","86a4bd","c9ddea","405670","456179","cadae1","8aa5b8","fbf8ed"]
+	var colors := ["fffdf3","7297ae","d7ebf1","39526d","456179","d9edf2","8aa5b8","fbf8ed"]
 	for j in 8:
 		var k := (j+1)%8
 		for i in rings.size()-1:
 			var a: PackedVector3Array = rings[i]
 			var b: PackedVector3Array = rings[i+1]
-			_quad(mesh,a[j],a[k],b[k],b[j],Color(colors[j]))
+			var face := Color(colors[j]).lightened(0.135 if i==2 else 0.0)
+			_quad(mesh,a[j],a[k],b[k],b[j],face)
 			if j==0:
 				# A narrow edge separates the bright bevel from the cream wall.
 				var lip := Vector3(0,0.015,0)

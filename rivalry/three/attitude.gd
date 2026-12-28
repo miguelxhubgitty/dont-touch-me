@@ -14,7 +14,12 @@ static func act(d,p) -> float:
 		"brace":
 			if d.trick!=d.Feint.NONE or d.ranged: return 0.0
 			var prep := beat(t,0,d.wind*0.81)
-			if d.plan.get("answer",0)!=0:
+			if d.boasting:
+				grin = prep
+				p.lid *= 1-0.81*prep
+				p.lean -= 0.18*prep*strength
+				p.glare *= 1-prep
+			elif d.plan.get("answer",0)!=0:
 				# Check the cheek he expects the player to favour.
 				p.gaze += 0.108*d.plan.guard*prep if d.plan.guard else 0.081*prep
 				p.lid *= 1-0.54*prep
@@ -31,7 +36,10 @@ static func act(d,p) -> float:
 		"reply":
 			if d.ranged: return 0.0
 			var peek := beat(t,0,0.9)
-			if d.guard:
+			if d.boasting:
+				p.lid *= 1-0.945*peek
+				grin = peek
+			elif d.guard:
 				p.gaze += d.guard*0.117*peek
 				p.lid *= 1-0.45*peek
 				p.glare = maxf(p.glare,peek)
@@ -46,7 +54,11 @@ static func act(d,p) -> float:
 			var stunned := beat(t,0.18,0.63)
 			p.glare = lerpf(p.glare,0,stunned)
 			p.stare = lerpf(p.stare,1,stunned)
-			if d.tactics.recent_hits>=2:
+			if d.baited or d.boasting:
+				p.lid *= 1-0.63*stunned
+				p.gaze -= 0.171*stunned
+				p.squash += 0.153*strength*stunned
+			elif d.tactics.recent_hits>=2:
 				# Shiver with frustration and glare back just before the reset.
 				var bristle := beat(t,0.27,0.72)
 				p.glare = maxf(p.glare,bristle)
@@ -69,6 +81,10 @@ static func act(d,p) -> float:
 		"result":
 			if d.tactics.surrendered or d.tactics.blob>=10:
 				grin = smoothstep(0,0.27,t)*(1-smoothstep(1.08,1.62,t))
+				if d.tactics.surrendered:
+					p.lean += 0.189*sin(t*13.5)*strength*grin
+					p.rise += 0.18*absf(sin(t*13.5))*strength*grin
+					p.lid *= 1-0.54*grin
 				p.glare *= 1.0-grin
 			else:
 				var sulk := beat(t,0.27,1.98)

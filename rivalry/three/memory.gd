@@ -3,7 +3,32 @@ extends RefCounted
 const TOY := "Wind-up toy"
 const LONGER := "Longer lure"
 const REBOUND := "Rebound"
+const DECOY := "Decoy hand"
+const WIDE := "Long parry"
+const MASTER := "Perfect timing"
+const RESCUE := "Emergency guard"
+const REFLECT := "Reflection"
+const SLAP := "Counter slap"
+const DOUBLE := "Double poke"
+const BREAK := "Shield breaker"
+const RIPOSTE := "Riposte"
+const PATHS := [[TOY,LONGER,REBOUND,DECOY],[WIDE,MASTER,RESCUE,REFLECT],[SLAP,DOUBLE,BREAK,RIPOSTE]]
+const MAX_SKILLS := 12
+
+func available(item: String) -> bool:
+	if item in data.skills: return false
+	for path in PATHS:
+		var i: int = path.find(item)
+		if i<0: continue
+		if item==REBOUND: return TOY in data.skills
+		if item==DECOY: return LONGER in data.skills and REBOUND in data.skills
+		return i==0 or path[i-1] in data.skills
+	return false
+# Additive defaults allow a 5.6 player to keep both generations and all purchases.
+const OPTIONAL := ["news","feats","souvenir","calm","run","last","ducks","dares","daily","haptics","style","days","returns"]
 var data := {
+	"returns":0,
+	"run":0, "last":"", "ducks":0, "dares":0, "daily":{}, "days":0, "haptics":false, "style":true,
 	"feats":0, "news":false, "souvenir":-1, "calm":false,
 	"touches":0, "blocks":0, "victories":0, "losses":0, "streak":0, "best":0,
 	"skills":[], "tricked":false, "muted":false, "slow":false,
@@ -17,8 +42,7 @@ func points() -> int:
 	return maxi(0, floori(data.touches/10.0)-data.skills.size())
 
 func unlock(item := TOY) -> bool:
-	if item not in [TOY,LONGER,REBOUND] or item in data.skills or points()==0: return false
-	if item!=TOY and TOY not in data.skills: return false
+	if not available(item) or points()==0: return false
 	if not warning.is_empty(): return false
 	var pending: bool = data.news
 	data.skills.append(item)
@@ -36,14 +60,18 @@ func tea() -> bool:
 func record(hit: bool, finished: bool):
 	if hit:
 		data.touches += 1
-		if data.touches%10==0 and data.skills.size()<3: data.news = true
+		if data.touches%10==0 and data.skills.size()<MAX_SKILLS: data.news = true
 	if not finished: return
 	if hit:
 		data.victories += 1
+		data.run = 0
+		data.last = "lost"
 		data.streak += 1
 		data.best = maxi(data.best,data.streak)
 	else:
 		data.losses += 1
+		data.run += 1
+		data.last = "won"
 		data.streak = 0
 
 func _latest(base: String, legacy := false) -> Dictionary:
@@ -61,7 +89,7 @@ func _latest(base: String, legacy := false) -> Dictionary:
 		if not legacy:
 			var valid := true
 			for key in data:
-				if key in ["news","feats","souvenir","calm"] and not m.has(key): continue
+				if key in OPTIONAL and not m.has(key): continue
 				if data[key] is int:
 					if typeof(m.get(key)) not in [TYPE_INT,TYPE_FLOAT]: valid = false
 				elif typeof(m.get(key))!=typeof(data[key]): valid = false

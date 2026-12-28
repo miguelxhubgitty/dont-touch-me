@@ -24,21 +24,21 @@ static func draw(d):
 		var slide := 27*smoothstep(0,0.09,d.phase)-180*out*out
 		var at: Vector2 = point+(axis*slide+axis.orthogonal()*skew*63*out*kick)*d.unit
 		h.draw_set_transform(at,axis.angle()+skew*out*kick*0.54,Vector2.ONE*d.unit*(1-out*out))
-		blade(h,d.perfect)
+		blade(h,d.perfect,d.record.data.style and (d.record.data.dares & 1)!=0)
 	else:
 		var side := 1 if point.x>=d.screen.x/2 else -1
 		var at: Vector2 = point+Vector2(side*90*out,126*out*out)*d.unit
 		var size := (1-out*out)*(1+0.18*sin(PI*out))
 		h.draw_set_transform(at,side*(-0.54+0.45*out),Vector2.ONE*d.unit*size)
-		if d.boxing: glove(h)
+		if d.boxing: glove(h,d.record.data.style and (d.record.data.dares & 4)!=0)
 		else: pommel(h)
 	h.draw_set_transform(Vector2.ZERO)
 
-static func blade(h: Node2D,perfect: bool):
+static func blade(h: Node2D,perfect: bool,jade := false):
 	var tip := Vector2(126,0)
 	var base := Vector2(-126,0)
 	var shape := PackedVector2Array([base+Vector2(0,-15),Vector2(90,-9),tip,Vector2(90,9),base+Vector2(0,15)])
-	h.draw_colored_polygon(shape,Color("84a8b5"))
+	h.draw_colored_polygon(shape,Color("309275") if jade else Color("84a8b5"))
 	h.draw_colored_polygon(PackedVector2Array([base,shape[0],shape[1],tip]),LIGHT if perfect else Color("e2f5fa"))
 	h.draw_line(base,tip,GOLD if perfect else Color("ffffff"),3,true)
 	shape.append(shape[0])
@@ -72,12 +72,12 @@ static func pommel(h: Node2D):
 	h.draw_circle(Vector2.ZERO,12,GRIP,true,-1,true)
 	h.draw_circle(Vector2(-3,-3),4,LIGHT,true,-1,true)
 
-static func glove(h: Node2D):
+static func glove(h: Node2D,ice := false):
 	h.draw_rect(Rect2(-27,33,54,39),INK)
 	h.draw_rect(Rect2(-23,36,46,32),GRIP)
 	h.draw_line(Vector2(-22,58),Vector2(22,58),LIGHT,6,true)
 	for at in [Vector2(0,9),Vector2(-27,24)]:
 		var radius := 36 if at.x==0 else 16
 		h.draw_circle(at,radius+3,INK,true,-1,true)
-		h.draw_circle(at,radius,Color("bf5344"),true,-1,true)
-	h.draw_arc(Vector2(0,9),28,-2.52,-1.26,18,Color("ffb789"),5,true)
+		h.draw_circle(at,radius,Color("6399c4") if ice else Color("bf5344"),true,-1,true)
+	h.draw_arc(Vector2(0,9),28,-2.52,-1.26,18,LIGHT if ice else Color("ffb789"),5,true)

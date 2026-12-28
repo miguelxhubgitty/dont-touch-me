@@ -1,5 +1,11 @@
-param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed,[switch]$Flat,[switch]$Web,[switch]$Phone,[switch]$ThreeD,[switch]$Single,[switch]$Taunt,[switch]$Compare,[switch]$Feints,[switch]$Barricade)
+param([switch]$Landscape,[switch]$Check,[switch]$Capture,[switch]$Fresh,[switch]$Mixed,[switch]$Flat,[switch]$Web,[switch]$Phone,[switch]$ThreeD,[switch]$Single,[switch]$Taunt,[switch]$Compare,[switch]$Feints,[switch]$Barricade,[switch]$Candidate)
 $ErrorActionPreference = 'Stop'
+if ($Candidate) {
+    if ($Phone -or $Web -or $Check -or $Capture -or $Fresh -or $Mixed -or $Flat -or $Single -or $Taunt -or $Compare -or $Feints -or $Barricade) {
+        throw 'Use -Candidate only for a private combined Windows debug package.'
+    }
+    $ThreeD = $true
+}
 if ($Barricade) {
     if ($Compare -or $Single -or $Taunt -or $Feints) { throw 'The barricade is a separate 3D practice session.' }
     $ThreeD = $Fresh = $true
@@ -20,6 +26,10 @@ if ($Single -and !$ThreeD) { throw 'Use -ThreeD -Single for the original exchang
 if ($Taunt -and (!$ThreeD -or $Single -or $Phone -or $Web)) { throw 'The optional taunt trial uses the desktop 3D match.' }
 $lab = if ($Barricade) {'rivalry-fort'} elseif ($Feints) {'rivalry-feints'} elseif ($Compare) {'rivalry-compare'} elseif ($ThreeD -and !$Single) {'rivalry-match'} elseif ($ThreeD) {'rivalry-3d'} else {'rivalry'}
 $stage = Join-Path $PSScriptRoot "../test-output/$lab-$(if ($Web -or $Phone) {'browser-source'} else {'b'})"
+if ($Candidate) {
+    $private = Join-Path $PSScriptRoot '../test-output/rivalry-private'
+    $stage = Join-Path $private ("stage-"+[guid]::NewGuid().ToString('N'))
+}
 New-Item -ItemType Directory -Force $stage | Out-Null
 # Share the real animation sources and their preload dependencies, without
 # Alpha's project settings, save autoloads or private audio.
@@ -64,12 +74,25 @@ if ($Check -or $Capture) {
 }
 Copy-Item "$PSScriptRoot/../audio/candidate_sfx/character/*.wav" $stage
 Copy-Item "$PSScriptRoot/../audio/candidate_sfx/user/*.wav" $stage
+# Reuse the approved policy link without loading the companion HUD or save autoloads.
+if ($ThreeD -and !$Single -and !$Compare) {
+    $match = Select-String -LiteralPath "$PSScriptRoot/../scripts/privacy_policy_button.gd" -Pattern '^const POLICY_URL := "(https://[^"]+)"'
+    if (!$match) { throw 'Missing privacy link.' }
+    $settings = Get-Content "$stage/project.godot" -Raw
+    if (!$settings.Contains('[rivalry]')) { Add-Content "$stage/project.godot" "`n[rivalry]" }
+    Add-Content "$stage/project.godot" ('privacy="'+$match.Matches[0].Groups[1].Value+'"')
+}
 $engine = (Get-Command godot).Source
 if ($engine.EndsWith('.cmd')) {
     $line = Get-Content $engine | Select-String '^"([^"]+)_console.exe"' | Select-Object -First 1
     if ($line) { $engine = [Environment]::ExpandEnvironmentVariables($line.Matches[0].Groups[1].Value + '.exe') }
 }
 $size = if ($Landscape) {'900x504'} else {'450x756'}
+if ($Candidate) {
+    . "$PSScriptRoot/private_candidate.ps1"
+    New-DuelCandidate -Stage $stage -OutputRoot $private -Engine $engine -Size $size
+    exit 0
+}
 & $engine --headless --path $stage --import | Out-Null
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 if ($Web -or $Phone) {

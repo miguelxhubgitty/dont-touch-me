@@ -17,6 +17,16 @@ var tail := AudioStreamPlayer.new()
 func build(host):
 	host.add_child(tail)
 	if OS.has_feature("web"): return
+	if ProjectSettings.get_setting("rivalry/candidate",false):
+		for key in PUBLIC:
+			var bank: Array[AudioStreamWAV] = []
+			for i in 9:
+				var file := "res://duel_audio/%s-%d.wav"%[key,i]
+				if not ResourceLoader.exists(file): break
+				bank.append(load(file))
+			if bank.is_empty(): push_error("Missing packaged action "+key)
+			else: samples[key] = bank
+		return
 	var base := OS.get_environment("DTM_RIVALRY_SFX")
 	if base.is_empty(): return
 	var info := base.path_join("takes.json")

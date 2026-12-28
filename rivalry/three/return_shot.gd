@@ -82,6 +82,7 @@ func drag(d,p: Vector2):
 	# be allowed to reach the centre before judging it a grazing hit.
 	var clean := gap<=0.72
 	if not clean and (p-centre).dot(p-a)<0: return
+	if not clean and d.tricks.use(d,d.Memory.REFLECT): clean = true
 	d.anchor = near
 	stroke = d.trace[0].direction_to(p)
 	origin = props.ball.position
@@ -90,10 +91,12 @@ func drag(d,p: Vector2):
 	if clean:
 		d.tactics.blocked(false)
 		if d.mixed:
+			d.challenges.returned(d.record.data)
 			d.scraps.earn(d,0)
 			d.record.data.blocks += 1
 			d.checkpoint()
 	d.change("block" if clean else "glance")
+	d.impact(0.045)
 	d.cue("bat",1.17 if clean else 0.90)
 	d.pose()
 
@@ -190,6 +193,7 @@ func projectile(d):
 	props.toss(at,0 if still else spin,size,0 if still else squash)
 	centre = d.camera.unproject_position(at)
 	radius = centre.distance_to(d.camera.unproject_position(at+Vector3.RIGHT*Props.RADIUS))
+	props.surf.visible = d.record.data.style and (d.record.data.dares & 2)!=0
 	props.swing(d.camera,tip,grip,0.0 if still else amount)
 
 func pose(d) -> Motion.Pose:

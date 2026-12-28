@@ -17,6 +17,7 @@ var revealed := 0
 var selected := -1
 var buttons := {}
 var prize := ""
+var details_from := ""
 var mid_round := false
 var preview := ""
 var preview_time := 0.0
@@ -67,6 +68,24 @@ func press(d,p: Vector2):
 			revealed = stamps.size()
 		return
 	var m: Dictionary = d.record.data
+	if key.begins_with("dare"):
+		d.challenges.selected = int(key.right(1))
+		d.hud.queue_redraw()
+		return
+	if key.begins_with("path"):
+		d.tricks.path = int(key.right(1))
+		buttons.clear()
+		d.hud.queue_redraw()
+		return
+	if key.begins_with("about"):
+		details_from = page
+		prize = M.PATHS[d.tricks.path][int(key.right(1))]
+		show(d,"demo")
+		return
+	if key=="tree":
+		show(d,details_from)
+		details_from = ""
+		return
 	match key:
 		"surrender","quit":
 			if d.paused and not d.tactics.over(): show(d,key)
@@ -93,6 +112,8 @@ func press(d,p: Vector2):
 			back = "pause" if d.paused else "result"
 			selected = latest if latest>=0 else m.souvenir
 			show(d,"album")
+		"sketches": show(d,"album")
+		"challenges": show(d,"challenges")
 		"shop":
 			back = "pause" if d.paused else "result"
 			show(d,"shop")
@@ -100,16 +121,22 @@ func press(d,p: Vector2):
 			show(d,"")
 			d.press(d.screen/2)
 		"rest": show(d,"")
-		"calm":
-			m.calm = not m.calm
+		"settings": show(d,"settings")
+		"privacy":
+			var url: String = ProjectSettings.get_setting("rivalry/privacy","")
+			if url.begins_with("https://"): OS.shell_open(url)
+		"calm","style","haptics":
+			m[key] = not m[key]
 			d.record.save()
+			d.hud.queue_redraw()
 		"retry":
 			if d.record.warning.begins_with("Unable"):
 				d.record.warning = ""
 				d.record.save()
 				d.hud.queue_redraw()
-		M.TOY,M.LONGER,M.REBOUND:
+		M.TOY,M.LONGER,M.REBOUND,M.DECOY,M.WIDE,M.MASTER,M.RESCUE,M.REFLECT,M.SLAP,M.DOUBLE,M.BREAK,M.RIPOSTE:
 			if d.record.unlock(key):
+				details_from = ""
 				prize = key
 				show(d,"demo")
 				d.cue("wind")
@@ -144,16 +171,13 @@ func dare(m: Dictionary) -> String:
 
 func goal(d) -> String:
 	var m: Dictionary = d.record.data
-	if m.skills.size()==3: return "All tricks learned · %d hits" % m.touches
-	var next := "Wind-up Duck"
-	if M.TOY in m.skills:
-		next = "Duck upgrade" if m.skills.size()==1 else ("Rebound" if M.LONGER in m.skills else "Longer lure")
-	if d.record.points()>0: return "Ready in Tricks · "+next
+	if m.skills.size()==M.MAX_SKILLS: return "All tricks learned · %d hits" % m.touches
+	if d.record.points()>0: return "Skill point ready · Open Tricks"
 	var need: int = 10-m.touches%10
-	return "%d more %s for %s" % [need,"hit" if need==1 else "hits","a duck upgrade" if next=="Duck upgrade" else next]
+	return "%d more %s for a skill point" % [need,"hit" if need==1 else "hits"]
 
 func progress(d,y: float,animated: bool):
-	if d.record.data.skills.size()==3: return
+	if d.record.data.skills.size()==M.MAX_SKILLS: return
 	var total: int = d.record.data.touches%10
 	if d.record.points()>0: total = 10
 	var live: float = elapsed if animated and not d.record.data.calm else 1.8
@@ -170,8 +194,8 @@ func notice(d):
 	if preview_time<=d.clock or d.mode not in ["block","reply","hit","result"]: return
 	var text := "New sketch · "+preview
 	var unit: float = d.unit
-	var y: float = unit*69
-	if d.mode in ["hit","result"]: y = minf(d.screen.y-unit*57,d.screen.y/2+unit*144)
+	var y: float = d.safe_top+unit*78
+	if d.mode in ["hit","result"]: y = minf(d.screen.y-d.safe_bottom-unit*57,d.screen.y/2+unit*144)
 	var center := Vector2(d.screen.x/2,y)
 	var width := ThemeDB.fallback_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,maxi(12,roundi(15*unit))).x
 	var box := StyleBoxFlat.new()
@@ -187,6 +211,14 @@ func backing(d,centre: Vector2,w: float,h: float):
 	strip.set_corner_radius_all(roundi(18*d.unit))
 	var size: Vector2 = Vector2(w,h)*d.unit
 	d.hud.draw_style_box(strip,Rect2(centre-size/2,size))
+
+func deciding_point(d):
+	var pos := at(d,0,0)
+	var pulse := 0.0 if d.record.data.calm else sin(PI*smoothstep(0,0.9,d.phase-d.SETTLE))
+	d.hud.draw_rect(Rect2(Vector2.ZERO,d.screen),Color("3927234a"))
+	backing(d,pos,279+18*pulse,99)
+	d.label(pos-Vector2(0,16*d.unit),"9   –   9",RED,27)
+	d.label(pos+Vector2(0,19*d.unit),"Next point wins",INK,19)
 
 func tally(d,y: float,animate := false):
 	var m: Dictionary = d.record.data
@@ -213,8 +245,8 @@ func pause_menu(d):
 	tally(d,d.screen.y/(2*d.unit)-144)
 	button(d,"album","Scrapbook",-90,-27,170)
 	var tricks := "Tricks · 1 pt" if d.record.points()==1 else "Tricks · %d pts"%d.record.points()
-	button(d,"shop",tricks if m.skills.size()<3 else "Your tricks",90,-27,170)
-	button(d,"calm","Effects · "+("still" if m.calm else "full"),-90,27,170)
+	button(d,"shop",tricks if m.skills.size()<M.MAX_SKILLS else "Your tricks",90,-27,170)
+	button(d,"settings","Settings",-90,27,170)
 	if not d.tactics.over():
 		button(d,"surrender","Surrender",90,27,170)
 		button(d,"quit","Quit",-90,81,170)
@@ -236,7 +268,20 @@ func draw(d):
 	var t := 1.35 if m.calm else elapsed
 	buttons.clear()
 	d.hud.draw_rect(Rect2(Vector2.ZERO,d.screen),PAPER)
-	if page in ["surrender","quit"]:
+	if page=="settings":
+		d.label(at(d,0,-144),"Settings",INK,26)
+		button(d,"calm","Effects · "+("still" if m.calm else "full"),0,-90,288)
+		button(d,"style","Earned looks · "+("on" if m.style else "off"),0,-39,288)
+		if OS.has_feature("android") or OS.has_feature("ios"):
+			button(d,"haptics","Vibration · "+("on" if m.haptics else "off"),0,12,288)
+			d.label(at(d,0,102),"Still effects also silence vibration.",INK,14)
+		else: d.label(at(d,0,12),"Swipe in from outside to fool a guard.",GREEN,16)
+		if ProjectSettings.has_setting("rivalry/privacy"):
+			button(d,"privacy","Privacy Policy",0,63,216)
+		button(d,"pause","Back",0,144,180,true)
+	elif page=="challenges":
+		d.challenges.draw(d,self,t)
+	elif page in ["surrender","quit"]:
 		var give := page=="surrender"
 		d.label(at(d,0,-99),"Give him this match?" if give else "Quit this match?",INK,27)
 		d.label(at(d,0,-54),"You  %d    –    %d  Blob"%[d.tactics.you,d.tactics.blob],GREEN,22)
@@ -266,7 +311,8 @@ func draw(d):
 			d.label(at(d,0,57),TASKS[selected],INK,16)
 		else: d.label(at(d,0,36),dare(m),GREEN,16)
 		d.label(at(d,0,94),"Best streak  %d  ·  Blocks  %d  ·  Hits  %d" % [m.best,m.blocks,m.touches],INK,15)
-		button(d,back,"Back",0,141,180,true)
+		button(d,"challenges","Challenges",-90,141,171)
+		button(d,back,"Back",90,141,171,true)
 	elif page=="result":
 		var win: bool = d.tactics.you>=10
 		var title := "You win!" if win else "He wins!"
@@ -281,46 +327,42 @@ func draw(d):
 			draw_stamps(d,t)
 		d.label(at(d,0,14),goal(d),INK,16)
 		progress(d,32,true)
-		d.label(at(d,0,52),dare(m),GREEN,15)
+		d.label(at(d,0,52),d.challenges.result(m,t),GREEN,15)
 		button(d,"album","Scrapbook",-85,91,162)
-		button(d,"shop",("Tricks · %d pt"%points if points==1 else "Tricks · %d pts"%points) if m.skills.size()<3 else "Your tricks",85,91,162,points>0 and m.skills.size()<3)
+		button(d,"shop",("Tricks · %d pt"%points if points==1 else "Tricks · %d pts"%points) if m.skills.size()<M.MAX_SKILLS else "Your tricks",85,91,162,points>0 and m.skills.size()<M.MAX_SKILLS)
 		button(d,"rest","Let him rest",-85,143,162)
 		button(d,"play","Rematch",85,143,162,true)
 	else:
-		var demo := page=="demo"
-		var reveal := page=="reward"
-		var heading := ("Wind-up Duck" if prize==M.TOY else prize) if demo else ("+1 skill point!" if reveal else "Your tricks")
-		d.label(at(d,0,-144),heading,INK,27)
-		show_trick(d,t,demo,reveal)
-		if demo:
-			d.label(at(d,0,-9),"Stop a punch, combo or guard.",GREEN,18)
-			d.label(at(d,0,24),"Tap the yellow button, then poke him.",INK,16)
-			if prize!=M.TOY:
-				d.label(at(d,0,63),"He looks for 0.9 s longer." if prize==M.LONGER else "Even a kick sends the duck back.",GREEN,16)
-			else:
-				d.label(at(d,0,63),"If he’s wary, land a normal poke first.",RED,15)
-			button(d,back,"Back to the duel" if back=="continue" and mid_round else "Got it",0,126,216,true)
-		else:
-			var tally := "Lifetime hits  %d   ·   %d %s available" % [m.touches,points,"point" if points==1 else "points"]
-			if m.skills.size()==3: tally = "All tricks learned · %d hits" % m.touches
-			d.label(at(d,0,-16),tally,GREEN,16)
-			if reveal and t<0.54: return
-			if M.TOY not in m.skills:
-				d.label(at(d,0,18),"Interrupt a punch or a follow-up cut.",INK,16)
-				if points: button(d,M.TOY,"Unlock Wind-up Duck · 1 pt",0,69,288,true)
-				else:
-					d.label(at(d,0,57),goal(d),INK,17)
-					progress(d,81,true)
-			else:
-				for i in 2:
-					var item: String = [M.LONGER,M.REBOUND][i]
-					var desc: String = ["Longer lure · +0.9 sec","Rebound · beat his kick"][i]
-					var y := 23+i*49
-					if points and item not in m.skills: button(d,item,desc+" · 1 pt",0,y,306,true)
-					else: d.label(at(d,0,y),desc+(" · owned" if item in m.skills else " · 1 pt"),INK,16)
-			button(d,back,"Later" if reveal else "Back",0,135,171)
+		d.tricks.draw(d,self,t)
 	if d.record.warning!="" and page not in ["result","quit","surrender"]:
 		d.label(at(d,0,168),d.record.warning,RED,13)
+
+func key_burst(d,centre: Vector2,t: float):
+	var u := smoothstep(0,0.54,t)
+	var h: Node2D = d.hud
+	h.draw_set_transform(centre,TAU*u-0.81,Vector2.ONE*d.unit*(0.63+u))
+	h.draw_circle(Vector2.ZERO,36,GOLD,true,-1,true)
+	h.draw_circle(Vector2.ZERO,30,PAPER,true,-1,true)
+	for ray in 9:
+		var dir := Vector2.from_angle(TAU*ray/9)
+		h.draw_line(dir*45,dir*(45+27*sin(u*PI)),GOLD,4,true)
+	h.draw_line(Vector2(-16,0),Vector2(16,0),GREEN,7,true)
+	h.draw_line(Vector2(0,-16),Vector2(0,16),GREEN,7,true)
+	h.draw_set_transform(Vector2.ZERO)
+
+func demo_card(d,t: float):
+	d.label(at(d,0,-144),"Wind-up Duck" if prize==M.TOY else prize,INK,25)
+	if prize in [M.TOY,M.LONGER,M.REBOUND]:
+		show_trick(d,t,true,false)
+		d.label(at(d,0,42),"Tap the yellow button, then poke him.",GREEN,16)
+	else:
+		var a := 0.0 if d.record.data.calm else sin(PI*smoothstep(0,1.35,t))
+		icon(d,at(d,0,-72),0 if prize in M.PATHS[1] else 1,1.35+0.27*a,t)
+		d.label(at(d,0,39),d.tricks.TIP[prize],GREEN,16)
+		var limit := 2 if prize in [M.WIDE,M.MASTER] else 1
+		d.label(at(d,0,72),"%d per match"%limit,INK,15)
+	d.label(at(d,0,0),d.tricks.HELP[prize],INK,17)
+	button(d,"tree" if details_from!="" else back,"Back to the duel" if details_from=="" and back=="continue" and mid_round else "Got it",0,126,216,true)
 
 # A short preview on the reward page itself. Let the player see the
 # wind-up, his attention move, a longer roll and the second chance.
