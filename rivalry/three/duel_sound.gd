@@ -27,6 +27,7 @@ func build(host):
 			if bank.is_empty(): push_error("Missing packaged action "+key)
 			else: samples[key] = bank
 		return
+	if not OS.has_feature("editor"): return
 	var base := OS.get_environment("DTM_RIVALRY_SFX")
 	if base.is_empty(): return
 	var info := base.path_join("takes.json")
@@ -61,7 +62,15 @@ func play(host,key: String,pitch: float):
 		channel.pitch_scale = clampf(pitch,0.81,1.17)
 		channel.volume_db = -10 if key in SOFT else -7
 	else:
-		channel.stream = load("res://"+PUBLIC.get(key,key)+".wav")
+		channel.stream = fallback(PUBLIC.get(key,key))
 		channel.pitch_scale = pitch
 		channel.volume_db = -12 if key in SOFT else -9
 	channel.play()
+
+static func fallback(sound: String) -> AudioStream:
+	var path := "res://"+sound+".wav"
+	if ResourceLoader.exists(path): return load(path)
+	var group := "user" if sound in ["tap_success","tap_miss","game_start"] else "character"
+	path = "res://audio/candidate_sfx/"+group+"/"+sound+".wav"
+	if not ResourceLoader.exists(path): path = "res://audio/candidate_sfx/character/box_raise.wav"
+	return load(path)

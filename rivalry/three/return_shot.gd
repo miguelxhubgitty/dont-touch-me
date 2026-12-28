@@ -1,8 +1,8 @@
 extends RefCounted
 ## The drill and the ordinary duel share one throw, projection and bat.
 ## The host owns the clock, pointer, counter window and all scoring.
-const Props := preload("res://three/fort_props.gd")
-const Motion := preload("res://three/strokes.gd")
+const Props := preload("fort_props.gd")
+const Motion := preload("strokes.gd")
 const WIND := 2.07
 const REACH := 0.81
 const END := REACH+0.90
@@ -90,6 +90,7 @@ func drag(d,p: Vector2):
 	fresh = false
 	if clean:
 		d.tactics.blocked(false)
+		if d.mixed: d.tempo.block()
 		if d.mixed:
 			d.challenges.returned(d.record.data)
 			d.scraps.earn(d,0)

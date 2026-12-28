@@ -1,4 +1,4 @@
-extends "res://three/duel.gd"
+extends "duel.gd"
 ## Disposable drill. Use the same throw, gestures and body opening as the duel.
 func start_visit():
 	practice_return = true

@@ -1,4 +1,4 @@
-extends "res://three/check.gd"
+extends "check.gd"
 ## Exercises the standalone return without saving, including a slow edge crossing.
 func advance(duration: float):
 	game.step(duration*(1.6 if game.slow and game.mode in ["brace","cut","block","glance","reply"] else 1.0))

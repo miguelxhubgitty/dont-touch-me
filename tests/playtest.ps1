@@ -50,6 +50,18 @@ if ($Feature -eq 'player' -and (-not $IsWindows -or $AnnoyanceMeter)) {
     throw 'Player mode needs Windows and uses the ordinary controls.'
 }
 $root = Split-Path -Parent $PSScriptRoot
+# The Windows console shim can fail when launching from a different volume.
+# Use its sibling engine just as the standalone duel launcher does.
+if ($IsWindows -and $Feature -eq 'player' -and $Godot -eq 'godot' -and !$PrintOnly) {
+    $shim = (Get-Command godot).Source
+    if ($shim -like '*.cmd') {
+        $line = Get-Content -LiteralPath $shim | Select-String '^"([^"]+)_console.exe"' | Select-Object -First 1
+        if ($line) {
+            $engine = [Environment]::ExpandEnvironmentVariables($line.Matches[0].Groups[1].Value + '.exe')
+            if (Test-Path -LiteralPath $engine -PathType Leaf) { $Godot = $engine }
+        }
+    }
+}
 $base = Join-Path $root "test-output/playtest/$Feature"
 if ($Spatial -and $Feature -eq 'combined') { $base = Join-Path $root 'test-output/playtest/spatial' }
 if ($Discovery) { $base = Join-Path $base 'discovery' }
@@ -65,6 +77,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $reports '.gdignore'))) { New-Item -
 $profileDir = (Resolve-Path -LiteralPath $profileDir).Path
 $size = if ($Orientation -eq 'landscape') { '1280x720' } else { '432x768' }
 $arguments = @('--path', $root, '--resolution', $size)
+if ($Feature -ne 'player' -and (Test-Path "$root/rivalry/app.tscn")) { $arguments += 'res://main.tscn' }
 if ($QuitAfterFrames) { $arguments += @('--quit-after', "$QuitAfterFrames") }
 if ($TimeScale -ne 1.0) { $arguments += @('--time-scale', $TimeScale.ToString([Globalization.CultureInfo]::InvariantCulture)) }
 $playtestMode = $Feature
@@ -83,7 +96,8 @@ if ($Relationship) { $arguments += '--dtm-relationship' }
 
 Write-Host "Checkout: $root"
 Write-Host "Isolated profile: $profileDir"
-Write-Host "Save file: $(Join-Path $profileDir "Godot/app_userdata/Don't Touch Me/save.json")"
+$saveName = if ($Feature -eq 'player') { 'rematch{0,1}.json' } else { 'save.json' }
+Write-Host "Save file: $(Join-Path $profileDir "Godot/app_userdata/Don't Touch Me/$saveName")"
 Write-Host "Command: $Godot --path `"$root`" $($arguments[2..($arguments.Length - 1)] -join ' ')"
 if ($PrintOnly) { return }
 
@@ -91,6 +105,7 @@ foreach ($name in @('APPDATA', 'LOCALAPPDATA', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME
     [Environment]::SetEnvironmentVariable($name, $profileDir, 'Process')
 }
 $env:DTM_TEST_PROFILE = if ($Feature -eq 'player') { $null } else { $profileDir }
+if ($Feature -eq 'player' -and !$env:DTM_RIVALRY_SFX) { $env:DTM_RIVALRY_SFX = Join-Path $root 'test-output/rivalry-sfx' }
 if ($IsMacOS) { $env:HOME = $profileDir }
 # The cache directory can survive a branch change or import-sidecar cleanup.
 Write-Host 'Checking Godot resource importsâ€¦'

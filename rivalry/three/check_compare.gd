@@ -1,4 +1,4 @@
-extends "res://three/check.gd"
+extends "check.gd"
 ## The lab must change only one thing at a time. Exercise the visible buttons
 ## with the same mouse and touch events as a swipe, plus desktop switching.
 func key(code: Key):

@@ -51,6 +51,7 @@ func swipe(d,p: Vector2):
 	d.anchor = near
 	toss = 1 if delta.x>0 else -1
 	d.tactics.blocked(false)
+	if d.mixed: d.tempo.block()
 	d.record.data.blocks += 1
 	d.challenges.event(d.record.data,1)
 	d.checkpoint()

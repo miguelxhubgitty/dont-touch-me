@@ -1,6 +1,6 @@
 extends RefCounted
 ## All pages use a centred 450 x 360 safe frame. No input reaches combat beneath them.
-const M := preload("res://three/memory.gd")
+const M := preload("memory.gd")
 const INK := Color("312b2b")
 const PAPER := Color("fff8ea")
 const GREEN := Color("266861")
@@ -35,7 +35,10 @@ func earn(d,id: int):
 
 func show(d,name: String):
 	page = name
-	if name=="result": revealed = 0
+	if name=="result":
+		revealed = 0
+		if not d.challenges.won.is_empty() or d.tempo.rank_id(d.record.data)>d.tempo.prior_rank:
+			d.cue("prize",1.08)
 	elapsed = 0
 	buttons.clear()
 	d.clear_pointer()
@@ -49,7 +52,7 @@ func offer(d,during: bool):
 
 func tick(d,dt: float):
 	var old := elapsed
-	if page=="result" and not d.record.data.calm and revealed<stamps.size() and elapsed>=revealed*0.45:
+	if page=="result" and not d.record.data.calm and revealed<stamps.size() and elapsed>=revealed*0.45+stamp_delay(d):
 		d.cue("stamp",0.99+revealed*0.09)
 		revealed += 1
 	elapsed += dt
@@ -114,6 +117,10 @@ func press(d,p: Vector2):
 			show(d,"album")
 		"sketches": show(d,"album")
 		"challenges": show(d,"challenges")
+		"earned":
+			back = "result"
+			d.challenges.selected = d.challenges.won[0]
+			show(d,"challenges")
 		"shop":
 			back = "pause" if d.paused else "result"
 			show(d,"shop")
@@ -172,14 +179,14 @@ func dare(m: Dictionary) -> String:
 func goal(d) -> String:
 	var m: Dictionary = d.record.data
 	if m.skills.size()==M.MAX_SKILLS: return "All tricks learned · %d hits" % m.touches
-	if d.record.points()>0: return "Skill point ready · Open Tricks"
+	if d.record.points()>0: return "%d saved  ·  %d hits to next point"%[d.record.points(),10-m.touches%10]
 	var need: int = 10-m.touches%10
 	return "%d more %s for a skill point" % [need,"hit" if need==1 else "hits"]
 
 func progress(d,y: float,animated: bool):
 	if d.record.data.skills.size()==M.MAX_SKILLS: return
 	var total: int = d.record.data.touches%10
-	if d.record.points()>0: total = 10
+	if d.record.points()>0 and total==0: total = 10
 	var live: float = elapsed if animated and not d.record.data.calm else 1.8
 	for i in 10:
 		var pressed := smoothstep(0.045*i,0.045*i+0.18,live) if i<total else 0.0
@@ -243,6 +250,7 @@ func pause_menu(d):
 	paint_button(d,d.button(1),"Sound on" if d.muted else "Mute",false)
 	paint_button(d,d.button(2),"Resume",true)
 	tally(d,d.screen.y/(2*d.unit)-144)
+	d.label(at(d,0,-116),d.tempo.rank_text(m),GREEN,15)
 	button(d,"album","Scrapbook",-90,-27,170)
 	var tricks := "Tricks · 1 pt" if d.record.points()==1 else "Tricks · %d pts"%d.record.points()
 	button(d,"shop",tricks if m.skills.size()<M.MAX_SKILLS else "Your tricks",90,-27,170)
@@ -310,7 +318,8 @@ func draw(d):
 			d.label(at(d,0,30),"To earn this sketch",GREEN,18)
 			d.label(at(d,0,57),TASKS[selected],INK,16)
 		else: d.label(at(d,0,36),dare(m),GREEN,16)
-		d.label(at(d,0,94),"Best streak  %d  ·  Blocks  %d  ·  Hits  %d" % [m.best,m.blocks,m.touches],INK,15)
+		d.label(at(d,0,90),"Win streak  %d   ·   Best chain  %d   ·   Best lead  %d"%[m.best,m.best_chain,m.best_margin],INK,14)
+		d.label(at(d,0,109),"%d blocks   ·   %d hits"%[m.blocks,m.touches],GREEN,13)
 		button(d,"challenges","Challenges",-90,141,171)
 		button(d,back,"Back",90,141,171,true)
 	elif page=="result":
@@ -320,14 +329,23 @@ func draw(d):
 		d.label(at(d,0,-157),title+"   %d – %d" % [d.tactics.you,d.tactics.blob],INK,24)
 		if d.record.warning!="": save_status(d,-117,"")
 		else: tally(d,d.screen.y/(2*d.unit)-126)
-		if stamps.is_empty():
+		var promotion: bool = d.tempo.rank_id(m)>d.tempo.prior_rank
+		var reward: bool = not d.challenges.won.is_empty()
+		if (promotion or reward) and ((t<1.8 and not m.calm) or stamps.is_empty()):
+			d.challenges.spotlight(d,self,t,promotion)
+		elif stamps.is_empty():
 			icon(d,at(d,0,-69),7 if win else 0,1.17,t)
-			d.label(at(d,0,-12),"Another round?" if win else "He looks pleased.",GREEN,19)
+			d.label(at(d,0,-12),d.tempo.rank_text(m),GREEN,16)
 		else:
 			draw_stamps(d,t)
 		d.label(at(d,0,14),goal(d),INK,16)
 		progress(d,32,true)
-		d.label(at(d,0,52),d.challenges.result(m,t),GREEN,15)
+		if reward:
+			buttons["earned"] = Rect2(at(d,-171,34),Vector2(342,36)*d.unit)
+			d.label(at(d,0,52),"View reward  ·  "+d.challenges.REWARDS[d.challenges.won[0]]+"  >",GREEN,16)
+		elif d.tempo.best>d.tempo.old_best and d.tempo.best>=3:
+			d.label(at(d,0,52),"New record  ·  %d blocks in a row"%d.tempo.best,GREEN,15)
+		else: d.label(at(d,0,52),d.challenges.result(m,t),GREEN,15)
 		button(d,"album","Scrapbook",-85,91,162)
 		button(d,"shop",("Tricks · %d pt"%points if points==1 else "Tricks · %d pts"%points) if m.skills.size()<M.MAX_SKILLS else "Your tricks",85,91,162,points>0 and m.skills.size()<M.MAX_SKILLS)
 		button(d,"rest","Let him rest",-85,143,162)
@@ -422,7 +440,11 @@ func show_trick(d,t: float,demo: bool,reveal: bool):
 			h.draw_line(trail,trail+Vector2(18 if back_again else -18,0)*unit,GOLD,2.7*unit,true)
 	d.pastime.duck(h,duck,unit*scale_duck,0.0 if still else t,back_again)
 
+func stamp_delay(d) -> float:
+	return 1.8 if not d.challenges.won.is_empty() or d.tempo.rank_id(d.record.data)>d.tempo.prior_rank else 0.0
+
 func draw_stamps(d,t: float):
+	t -= stamp_delay(d)
 	var total := stamps.size()
 	var spacing := minf(76,378.0/total)
 	var visible_count := total if d.record.data.calm else mini(total,1+int(t/0.45))

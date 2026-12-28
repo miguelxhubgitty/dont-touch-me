@@ -10,6 +10,9 @@ config/description="A tiny comedy about personal space."
 config/icon="res://icon.svg"
 boot_splash/show_image=false
 boot_splash/bg_color=Color(0.965, 0.949, 0.914, 1)
+; Keep the companion scene address stable for the isolated legacy launcher.
+run/main_scene.debug="res://rivalry/app.tscn"
+run/main_scene.release="res://rivalry/app.tscn"
 
 [autoload]
 
@@ -23,7 +26,7 @@ window/size/window_width_override=432
 window/size/window_height_override=768
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
-window/handheld/orientation=1
+window/handheld/orientation=6
 
 [input_devices]
 pointing/emulate_touch_from_mouse=false

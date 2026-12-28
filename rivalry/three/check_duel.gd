@@ -1,7 +1,7 @@
-extends "res://three/check.gd"
+extends "check.gd"
 ## Verify the isolated match with the real pose, camera, input and timing.
-const Tactics := preload("res://three/tactics.gd")
-const Memory := preload("res://three/memory.gd")
+const Tactics := preload("tactics.gd")
+const Memory := preload("memory.gd")
 
 func advance(seconds: float):
 	game.step(seconds*(1.6 if game.slow and game.mode in ["brace","cut","reply","hop","taunt","toy"] else 1.0))
@@ -535,8 +535,14 @@ func combined(win: bool):
 		await page_tap("result")
 		assert(game.record.data.feats & 128 and game.record.data.feats & 4)
 	assert(game.scraps.page=="result")
-	advance(3.69)
+	advance(0.72)
+	if win: await snapshot("promotion")
+	advance(2.97)
 	await snapshot("summary-"+str(win))
+	if win:
+		await page_tap("earned")
+		await snapshot("jade")
+		await page_tap("result")
 	await page_tap("album")
 	await snapshot("album-"+str(win))
 	await page_tap("8")
@@ -833,7 +839,7 @@ func read_fakes():
 	# Use the interactive drill's scheduler, then exercise each gesture on
 	# the real projection. Nothing can bank a contact before the reload.
 	game.practice_feints = true
-	const F = preload("res://three/feint.gd")
+	const F = preload("feint.gd")
 	for direction: Vector2 in game.Steel.CUTS:
 		var loaded = game.Motion.loaded(direction,0.54)
 		var p = F.blade(game.Motion.drawn(),direction,0.54,F.RESET+F.RELOAD)
@@ -1311,6 +1317,48 @@ func build_six():
 	game.pose()
 	print("Checked shield, counter, match point, old saves, 12 skills, daily rollover and prizes ",game.screen)
 
+func initiative():
+	game.record = Memory.new()
+	game.mixed = true
+	game.change("reading")
+	game.pose()
+	tap(game.screen/2)
+	var memory := Tactics.new()
+	for i in 7: memory.observe(1)
+	assert(memory.lean==7)
+	memory.reveal_guard(1)
+	assert(memory.hunch()==1)
+	for i in 4: memory.observe(-1)
+	assert(memory.hunch()==-1)
+	for attempt in 3:
+		game.plan = {"cuts":[0,1],"guard":0,"goal":0.0,"easy":false,"answer":0,"hop":-1}
+		game.cut = 1
+		game.boxing = false
+		game.ranged = false
+		for i in 3: game.tempo.block()
+		game.brace()
+		advance(0.36)
+		assert(game.tempo.live(game))
+		if attempt==1: await snapshot("rush-read")
+		var point := body(0)
+		var id := 3 if attempt==0 else -1
+		send(id,"down",point+Vector2.RIGHT*(117 if attempt<2 else -117)*game.unit)
+		send(id,"drag",point)
+		send(id,"up",point)
+		assert(game.mode==("guarded" if attempt==1 else "hit"))
+		assert(not game.tempo.ready)
+		if attempt==0:
+			advance(0.135)
+			await snapshot("rush-hit")
+	assert(game.tactics.you==2 and game.record.data.touches==2)
+	assert(game.record.data.best_chain==9)
+	game.record = Memory.new()
+	game.tempo.begin(game.record.data)
+	game.mixed = false
+	game.change("reading")
+	game.pose()
+	print("Checked initiative, prediction, reversal and retained chain")
+
 func check_sound():
 	var fx = game.effects
 	assert(game.muted)
@@ -1389,6 +1437,7 @@ func run(room):
 		await pressure_test()
 		await exits()
 		await build_six()
+		await initiative()
 		game.taunt_trial = trial
 	print("Checked learning, tea, rematch guard, backing up, earned toy, cooldown, upgrades, settings and timing")
 	print("Checked match directions, pairs, triples, step, guard, perfect break, touch, mouse, pause, both outcomes and replay")

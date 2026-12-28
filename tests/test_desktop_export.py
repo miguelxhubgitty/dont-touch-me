@@ -65,11 +65,12 @@ class DesktopExports(unittest.TestCase):
     def test_clean_exit_in_limited_room_is_a_failure(self):
         runner = object.__new__(release.Release)
         with patch.object(runner, 'run') as run:
-            for log in ('Godot Engine\n', 'DTM_PLAYER_READY\nSCRIPT ERROR: failed'):
+            for log in ('Godot Engine\n', 'DTM_PLAYER_READY\n', 'DTM_DUEL_READY\n',
+                        'DTM_PLAYER_READY\nDTM_DUEL_READY\nSCRIPT ERROR: failed'):
                 run.return_value = (0, log)
                 with self.assertRaisesRegex(RuntimeError, 'full player'):
                     runner.player_smoke(Path('game.exe'), 'windows')
-            run.return_value = (0, 'DTM_PLAYER_READY\n')
+            run.return_value = (0, 'DTM_DUEL_READY\nDTM_PLAYER_READY\n')
             runner.player_smoke(Path('game.exe'), 'windows')
             self.assertIn('--verify-player', run.call_args.args[0])
             self.assertFalse(Path(run.call_args.kwargs['profile']).exists())

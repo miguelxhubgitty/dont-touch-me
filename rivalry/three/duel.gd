@@ -1,10 +1,10 @@
-extends "res://three/exchange.gd"
+extends "exchange.gd"
 ## Standalone sword match with its own rematch record. Keep the single-swing scene as a control.
-const Attitude := preload("res://three/attitude.gd")
-const Motion := preload("res://three/strokes.gd")
-const Tactics := preload("res://three/tactics.gd")
-const Memory := preload("res://three/memory.gd")
-const Pastime := preload("res://three/pastime.gd")
+const Attitude := preload("attitude.gd")
+const Motion := preload("strokes.gd")
+const Tactics := preload("tactics.gd")
+const Memory := preload("memory.gd")
+const Pastime := preload("pastime.gd")
 const CHECK_BEAT := 0.45
 const PERFECT := 0.81
 const STEP := 0.45
@@ -13,20 +13,21 @@ const PASS := 0.36
 const RIM := 0.477
 const TEAL := Color("296b66")
 const RUST := Color("964322")
-var scraps := preload("res://three/scraps.gd").new()
-var tricks := preload("res://three/tricks.gd").new()
-var challenges := preload("res://three/challenges.gd").new()
+var scraps := preload("scraps.gd").new()
+var tempo := preload("tempo.gd").new()
+var tricks := preload("tricks.gd").new()
+var challenges := preload("challenges.gd").new()
 var kicked := false
-var buckler := preload("res://three/shield.gd").new()
-var room := preload("res://three/studio.gd").new()
+var buckler := preload("shield.gd").new()
+var room := preload("studio.gd").new()
 var safe_top := 0.0
 var safe_bottom := 0.0
 var safe_right := 0.0
-var gloves := preload("res://three/boxing.gd").new()
+var gloves := preload("boxing.gd").new()
 var mixed := true
 var boxing := false
-var effects := preload("res://three/duel_sound.gd").new()
-var shot := preload("res://three/return_shot.gd").new()
+var effects := preload("duel_sound.gd").new()
+var shot := preload("return_shot.gd").new()
 var ranged := false
 var practice_return := false
 var gesture := 0
@@ -43,7 +44,7 @@ var wary := false
 var sent_back := false
 var visit := 0
 var toy_turn := -9
-const Feint := preload("res://three/feint.gd")
+const Feint := preload("feint.gd")
 var practice_feints: bool = ProjectSettings.get_setting("rivalry/feints",false) and not checking
 var trick := Feint.NONE
 var wink := 0.0
@@ -59,7 +60,7 @@ var parry_run := 0
 var boasting := false
 var cheeky := false
 var parry_axis := Vector2.ZERO
-const Player := preload("res://three/player_weapon.gd")
+const Player := preload("player_weapon.gd")
 var record := Memory.new()
 var pastime: Pastime
 var greeting := 0
@@ -97,7 +98,7 @@ func _ready():
 		var title := "Balloon practice" if practice_return else "The Living Duel"
 		if practice_feints: title = "Feint practice"
 		elif mixed and record.prefix.is_empty(): title += " · Practice"
-		get_window().title = "DTM · Build 6 · The Rivalry · "+title
+		get_window().title = "DTM · Alpha 0.2.0 · "+title
 	effects.build(self)
 	shot.build(self)
 	gloves.build(self,rig)
@@ -138,6 +139,7 @@ func checkpoint():
 	if not pastime: return
 	record.data.known = tactics.known
 	record.data.bet = tactics.hunch()
+	if mixed: record.data.lean = tactics.lean
 	record.data.pair = tactics.last_pair
 	record.data.opening = opening
 	record.save()
@@ -210,6 +212,9 @@ func direction() -> Vector2:
 	return Steel.CUTS[plan.cuts[cut]]
 
 func prepare():
+	tempo.surprise = false
+	tempo.predicted = false
+	tempo.offered = false
 	buckler.raised = false
 	buckler.missed = false
 	baited = false
@@ -263,7 +268,7 @@ func prepare():
 func read_defence():
 	if plan.easy: return
 	# Showing off leaves him open. He cannot change his mind after the wind-up.
-	if record.data.run>=2 and tactics.turns==2:
+	if (record.data.run>=2 and tactics.turns==2) or (tactics.blob-tactics.you>=3 and exchanges%3==0):
 		boasting = true
 		plan.cuts.resize(1)
 		plan.hop = -1
@@ -371,6 +376,7 @@ func brace():
 		gloves.windup(plan.cuts[cut],hand if cut==0 else -hand,x)
 		if cut==0 and not plan.get("rush",false) and not plan.get("counter",false): wind += 0.36
 	if trick!=Feint.NONE: wind = Feint.RESET+Feint.RELOAD
+	tempo.windup(self)
 	change("brace")
 	if not paused: cue("equip",0.9+0.09*cut)
 
@@ -428,6 +434,7 @@ func drag(p: Vector2):
 		shot.drag(self,p)
 		return
 	if mixed and not paused and mode=="brace" and not trace.is_empty() and p.distance_to(wind_origin)>=36*unit:
+		if tempo.strike(self,p): return
 		if phase<wind-0.18: rushed = true
 		if bait_live(): took_bait = true
 		return
@@ -476,6 +483,7 @@ func deflect():
 	if mixed and not boxing: parry_run += 1
 	var switch_range := plan.has("finish")
 	more = not perfect and (switch_range or cut+1<plan.cuts.size())
+	if mixed: tempo.block()
 	tactics.blocked(not boxing and cut==1 and plan.cuts.size()==2)
 	guard = plan.guard if not more and not perfect else 0
 	if took_bait and not more and not perfect:
@@ -540,7 +548,9 @@ func resolve(outcome: String):
 		elif outcome=="miss": cue("glass",0.9)
 		return
 	record.record(outcome=="hit",tactics.over())
-	if mixed: challenges.score(self,outcome)
+	if mixed:
+		tempo.finish(self,outcome)
+		challenges.score(self,outcome)
 	if tactics.over() and tactics.you==10 and tactics.blob>=8: record.data.last = "close"
 	if mixed and outcome=="hit":
 		scraps.earn(self,1)
@@ -678,6 +688,7 @@ func press(p: Vector2):
 		buckler.raised = false
 		buckler.missed = false
 		tricks.reset()
+		tempo.begin(record.data)
 		challenges.begin(record.data)
 		impact_hold = 0
 		decider = false
@@ -693,8 +704,10 @@ func press(p: Vector2):
 		scraps.stamps.clear()
 		scraps.selected = -1
 		greeting = record.data.bet
+		if mixed and greeting==0 and absi(record.data.lean)>=5: greeting = signi(record.data.lean)
 		tactics = Tactics.new(opening,record.data.known,greeting,record.data.pair)
 		toy_cooldown = 0.0
+		tactics.lean = clampi(record.data.lean,-7,7) if mixed else 0
 		opening = tactics.leads[0]
 		current = Motion.drawn()
 	elif offer_toy() and toy_button().has_point(p):
@@ -730,6 +743,7 @@ func press(p: Vector2):
 		return
 	if mode=="brace":
 		wind_origin = p
+		tempo.armed = tempo.live(self) and not on_body(p)
 		if boxing and bait_live() and gloves.on_bait(self,p):
 			took_bait = true
 			rushed = true
@@ -787,6 +801,7 @@ func step(delta: float):
 				if prev<Feint.STOP and phase>=Feint.STOP: voice.stop()
 				if prev<Feint.RESET and phase>=Feint.RESET: cue("equip",1.17)
 			if phase>=wind:
+				tempo.armed = false
 				if mixed:
 					early_swings = mini(3,early_swings+1) if rushed else maxi(0,early_swings-1)
 					trace.clear()
@@ -1173,6 +1188,7 @@ func draw_offer(in_pause := false):
 
 func remark(bet: int) -> String:
 	if mixed:
+		if record.data.rush_side and not bet and record.data.last=="lost": return "Try rushing me again."
 		if record.data.last=="yield": return "Giving up again?"
 		if record.data.last=="close": return "One more. Right now."
 		if record.data.run>=2: return "I could do this with my eyes shut."
@@ -1240,7 +1256,7 @@ func draw_hud():
 			elif phase<1.62:
 				scraps.victory_sign(self)
 		if mode=="hit" and record.data.skills.size()<Memory.MAX_SKILLS:
-			var value: int = 0 if record.points()>0 else record.data.touches%10
+			var value: int = record.data.touches%10
 			label(Vector2(screen.x/2,safe_top+78*unit),scraps.goal(self),TEAL,15)
 			for i in 10:
 				var pip := Vector2(screen.x/2+(i-4.5)*12*unit,safe_top+93*unit)
@@ -1285,6 +1301,10 @@ func draw_hud():
 					for tip in [-1,1]:
 						hud.draw_line(arrow,arrow+(-side*normal+normal.orthogonal()*tip)*8*unit,TEAL,3*unit,true)
 			if feedback!="" and feedback_until>clock: hint = feedback
+			if tempo.live(self):
+				tempo.guide(self)
+				hint = "Swipe in to strike first!"
+				if record.data.rush_side: hint = "Swipe in from the left!" if record.data.rush_side>0 else "Swipe in from the right!"
 			if mixed and offer_toy(): draw_offer()
 			elif mixed and mode=="brace" and (boxing or cut>0) and not feinting() and toy_cooldown>0:
 				label(Vector2(mid,safe_top+78*unit),"Duck in %d s" % ceili(toy_cooldown),TEAL,15)
@@ -1296,6 +1316,7 @@ func draw_hud():
 		"block","hop":
 			if more: hint = "Again!"
 			elif perfect: hint = "Perfect!"
+			if tempo.ready and not ranged: hint = "Rush ready · Watch for arrows"
 		"reply":
 			color = TEAL
 			hint = "Tap the open side!" if guard else ("Perfect! Tap him!" if perfect else "Tap him!")
@@ -1323,7 +1344,7 @@ func draw_hud():
 			hud.draw_line(bar_at,bar_at+Vector2.RIGHT*180*unit*soon,color,4.5*unit,true)
 		"bash","topple": hint = buckler.draw(self)
 		"taunt": hint = "He's showing off!"
-		"guarded": hint = "He saw that coming!"
+		"guarded": hint = "He read your rush!" if tempo.predicted else "He saw that coming!"
 		"hit":
 			color = TEAL
 			hint = "+1 skill point!" if record.data.touches%10==0 and record.data.skills.size()<Memory.MAX_SKILLS else "Got him!"
@@ -1337,6 +1358,7 @@ func draw_hud():
 			if tactics.surrendered: hint = "You surrendered"
 			if tactics.you==Tactics.GOAL and record.data.touches%10==0 and record.data.skills.size()<Memory.MAX_SKILLS:
 				hint += "   +1 skill point"
+	if tempo.surprise and mode=="hit": hint = "Beat him to it!"
 	if ranged:
 		var water_hint := shot.draw(self)
 		if water_hint!="" or mode in ["brace","cut"]: hint = water_hint

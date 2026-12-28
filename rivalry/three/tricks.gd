@@ -1,6 +1,6 @@
 extends RefCounted
 ## Mastery is permanent. Activations last one match, including across pauses.
-const M := preload("res://three/memory.gd")
+const M := preload("memory.gd")
 const LABELS := ["Distraction","Defence","Counter"]
 const HELP := {
 	M.TOY:"Interrupt a punch, combo or guard",
@@ -57,7 +57,7 @@ func draw(d,s,t: float):
 	if s.page=="demo":
 		s.demo_card(d,t)
 		return
-	if reveal and t<0.54:
+	if reveal and t<0.54 and not m.calm:
 		d.label(s.at(d,0,-117),name,s.INK,27)
 		s.key_burst(d,s.at(d,0,0),t)
 		return
@@ -76,7 +76,7 @@ func draw(d,s,t: float):
 		if i<3:
 			d.hud.draw_line(at,at+Vector2.DOWN*50*d.unit,s.GOLD if owned else Color("e1cdb6"),3*d.unit,true)
 		d.hud.draw_circle(at,11*d.unit,s.GREEN if owned else s.GOLD if open else Color("dacbb9"),true,-1,true)
-		d.label(at,"✓" if owned else str(i+1),s.PAPER if owned else s.INK,13)
+		d.label(at,str(i+1),s.PAPER if owned else s.INK,13)
 		d.label(s.at(d,-45,y-9),title,s.INK,16)
 		d.label(s.at(d,-45,y+9),info,s.GREEN if owned else s.INK,13)
 		if owned: s.button(d,"about"+str(i),"Learned",144,y,108)

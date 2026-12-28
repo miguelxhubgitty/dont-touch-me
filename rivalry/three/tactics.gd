@@ -34,6 +34,7 @@ var last_outcome := ""
 var real_turn := 0
 var next_trick := 0
 var known := 0
+var lean := 0
 var inherited := 0
 var early: Array[bool] = []
 var broken := 0
@@ -81,6 +82,7 @@ func hunch() -> int:
 		for axis in [SWEEP,CHOP]:
 			if gestures.count(axis)>=3: return axis
 	if early.size()==4 and early.count(true)>=3: return HESITATE
+	if abs(lean)>=5: return signi(lean)
 	return 0
 
 func pressing() -> bool:
@@ -211,9 +213,12 @@ func decide(x: float) -> Dictionary:
 
 func reveal_guard(side: int):
 	covered_side = side
+	if lean*side>0: lean -= side*2
 	spend(side)
 
 func observe(side: int):
+	if side==0: lean -= signi(lean)
+	else: lean = clampi(lean+side*(2 if lean*side<0 else 1),-7,7)
 	if replies.size()==4: replies.pop_front()
 	replies.append(side)
 

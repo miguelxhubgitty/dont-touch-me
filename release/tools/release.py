@@ -722,7 +722,7 @@ class Release:
         with tempfile.TemporaryDirectory(prefix='dtm-player-') as profile:
             _, log = self.run([path, '--headless', '--quit-after', '120', '--', '--verify-player'],
                               key + '-runtime-smoke', cwd=path.parent, profile=profile)
-            if 'DTM_PLAYER_READY' not in log.splitlines() or 'SCRIPT ERROR:' in log:
+            if not {'DTM_PLAYER_READY', 'DTM_DUEL_READY'}.issubset(log.splitlines()) or 'ERROR:' in log:
                 raise RuntimeError('Export did not start full player mode: ' + key)
             return 'passed: full player startup, fresh profile, 120 headless frames'
 

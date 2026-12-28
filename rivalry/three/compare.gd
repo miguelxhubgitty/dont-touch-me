@@ -1,4 +1,4 @@
-extends "res://three/duel.gd"
+extends "duel.gd"
 ## A shared rightward exchange. The selector never loads a profile or starts a match.
 enum Trial { CAMERA, SWING, IMPACT_FX }
 const TABS := ["Camera", "Swing", "Impact"]

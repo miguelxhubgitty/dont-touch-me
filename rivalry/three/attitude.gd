@@ -19,6 +19,15 @@ static func act(d,p) -> float:
 				p.lid *= 1-0.81*prep
 				p.lean -= 0.18*prep*strength
 				p.glare *= 1-prep
+			elif d.tempo.offered:
+				p.gaze += d.record.data.rush_side*0.144*prep
+				p.lid *= 1-0.36*prep
+				p.lean += 0.126*d.record.data.rush_side*strength*prep
+			elif d.tempo.chain>=3 or d.tactics.you==9:
+				p.stare = maxf(p.stare,prep)
+				p.gaze += sin(t*12)*0.144*prep*strength
+				p.squash += prep*0.126*strength
+				p.lean -= prep*0.126*strength
 			elif d.plan.get("answer",0)!=0:
 				# Check the cheek he expects the player to favour.
 				p.gaze += 0.108*d.plan.guard*prep if d.plan.guard else 0.081*prep
@@ -54,7 +63,12 @@ static func act(d,p) -> float:
 			var stunned := beat(t,0.18,0.63)
 			p.glare = lerpf(p.glare,0,stunned)
 			p.stare = lerpf(p.stare,1,stunned)
-			if d.baited or d.boasting:
+			if d.tempo.surprise:
+				p.stare = maxf(p.stare,stunned)
+				p.glare *= 1-stunned
+				p.lean += 0.234*stunned*d.push.x*strength
+				p.rise += 0.18*stunned*strength
+			elif d.baited or d.boasting:
 				p.lid *= 1-0.63*stunned
 				p.gaze -= 0.171*stunned
 				p.squash += 0.153*strength*stunned
@@ -97,7 +111,7 @@ static func act(d,p) -> float:
 
 static func sweat(d):
 	if d.record.data.calm: return
-	var panic: bool = d.mode=="reply" and not d.guard and (d.perfect or d.tactics.you>=8)
+	var panic: bool = (d.mode=="reply" and not d.guard and (d.perfect or d.tactics.you>=8)) or (d.mode=="brace" and d.tempo.chain>=3)
 	if d.ranged or not panic: return
 	var t := clampf(d.phase/0.63,0,1)
 	var actor: Node3D = d.rig.actor

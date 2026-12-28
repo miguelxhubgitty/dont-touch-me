@@ -53,9 +53,16 @@ var _label: Label
 var _disk_snapshot := PackedStringArray()
 var _lock_handle := -1
 var _locked_path := ""
+var duel_only := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# A normal duel shares ownership of the installed profile, never companion recovery.
+	var args := OS.get_cmdline_args()
+	duel_only = self == get_node_or_null("/root/SaveStore") and not ("--script" in args or "-s" in args or "res://main.tscn" in args or "main.tscn" in args) and not Engine.is_editor_hint()
+	if duel_only:
+		saving_enabled = _acquire_profile()
+		return
 	load_save()
 
 ## Reads the save into memory. Called once at startup; tests call it again after changing save_path.

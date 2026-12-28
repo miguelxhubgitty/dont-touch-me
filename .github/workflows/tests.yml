@@ -138,6 +138,9 @@ jobs:
       - name: Check native save contention and crash recovery
         if: steps.plan.outputs.suite == '' && (steps.plan.outputs.mode == 'fast' || steps.plan.outputs.mode == 'full')
         run: python -B tests/check_profile_lock.py "$GODOT_BIN"
+      - name: Check the installed duel entry and legacy save isolation
+        if: steps.plan.outputs.suite == '' && (steps.plan.outputs.mode == 'fast' || steps.plan.outputs.mode == 'full')
+        run: python -B tests/check_duel_upgrade.py "$GODOT_BIN"
 
       - name: Check discoveries, companion play, handbook and save recovery
         if: steps.plan.outputs.suite == '' && (steps.plan.outputs.mode == 'fast' || steps.plan.outputs.mode == 'full')

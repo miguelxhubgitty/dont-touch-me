@@ -1,6 +1,6 @@
 extends Node3D
 ## One exchange. Every run is fresh. No profile, progression or Alpha scene.
-const Model := preload("res://three/model.gd")
+const Model := preload("model.gd")
 const Steel := preload("res://rivalry/sword.gd")
 const OPEN := 0.18
 const IMPACT := 1.08
@@ -75,7 +75,7 @@ func layout():
 
 func cue(sound: String, pitch := 1.0):
 	if muted: return
-	voice.stream = load("res://"+sound+".wav")
+	voice.stream = preload("duel_sound.gd").fallback(sound)
 	voice.pitch_scale = pitch
 	voice.play()
 

@@ -37,6 +37,9 @@ const CONTENT_REWARDS := ["soft-scarf", "side-table"]
 
 func _ready() -> void:
 	_store = get_node_or_null("/root/SaveStore")
+	if _store != null and _store.duel_only:
+		_store = null
+		return
 	if _store != null:
 		data = _store.register(SECTION, VERSION, Inventory.default_data(), Inventory.validate, migrate_layout)
 	var desktop := OS.has_feature("windows") or OS.has_feature("linux") or OS.has_feature("macos")

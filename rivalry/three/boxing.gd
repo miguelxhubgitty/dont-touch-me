@@ -1,6 +1,6 @@
 extends RefCounted
 ## The same camera projects both the pad and its contact area.
-const Feint := preload("res://three/feint.gd")
+const Feint := preload("feint.gd")
 enum { RISE, JAB, HOOK }
 const NAMES := ["Uppercut", "Jab", "Hook"]
 const HELP := ["Uppercut · Swipe sideways", "Jab · Tap the glove", "Hook · Swipe up or down"]

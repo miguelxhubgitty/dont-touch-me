@@ -1,6 +1,6 @@
 extends RefCounted
 ## The decoy is preparation only. Neither the fake nor the reset has a hit window.
-const Motion := preload("res://three/strokes.gd")
+const Motion := preload("strokes.gd")
 enum { NONE, BLADE, JAB, DIP, PEEK, RETREAT }
 const START := 0.54
 const STOP := 0.81
