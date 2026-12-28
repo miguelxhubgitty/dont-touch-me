@@ -1,6 +1,6 @@
 # Rivalry experiment
 
-**Current playtest** · [Build 6 · The Rivalry](#build-6-playtest-journal). Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD` for the combined sword, boxing, shield and water balloon match. Add `-Fresh` for temporary practice or `-Landscape` to start wide. Keep one persistent duel open at a time. Tap the blob to start. Use the upper-right … to see matches won, surrender or quit.
+**Current playtest** · [Alpha 0.2.0 duel](#build-65-playtest-journal). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … to quit or surrender. The older `rivalry/play.ps1 -ThreeD` lab keeps its own save.
 
 ## Approved revision — original performance
 
@@ -607,3 +607,17 @@ Today the combined duel requires a lab project. Tactics spends its prediction an
     G  prepare isolated app entry, upgrade, restart and export checks, then run them
 
 Keep the existing eight sword directions even after a successful initiative strike. Avoid banking an input through pause or rewarding a neutral turn. Retain the old skill and achievement keys. Never start a second writer on a locked profile. Verify both orientations and regular play after the full implementation. Keep physical devices, platform signing, store metadata and distribution separate.
+
+### Build 6.5 playtest journal
+
+Alpha 0.2.0 is a review target on [draft #122](https://github.com/miguelxhubgitty/dont-touch-me/pull/122). Implementation 3cb2927, packaging fixes 4e36439 and 50a0814. The release catalog, signing and distribution are untouched.
+
+- A–C. Tactics remembers a bounded side preference, spends evidence on a prediction and responds faster to a reversal. Three consecutive defenses earn a chance to strike first on an eligible wind-up. Swipe from outside into the blob on the arrow side. A cross marks the side he expects. His eyes, posture and rematch greeting react to pressure. A rush never removes one of the eight sword leads.
+- D–E. The scoreboard now shows a rank, a personal best or a prize preview. Open the earned look directly from the result. The first win earns Pest. Ten clean hits still earn one trick point. The hint and arrow remain legible with motion reduced and sound off.
+- F–G. Both debug and release scene overrides load `rivalry/app.tscn`. SaveStore takes the profile lease without loading, repairing or migrating companion records. Customization stays dormant. The app reads two generations of rematch data in that profile, leaving the isolated lab and companion profiles separate. A busy profile permits practice only. Use an explicit developer feature for older companion checks.
+
+All seven batches preceded testing. The fast tier passed 15 suites and 12 scenarios. Separate processes passed lock contention, termination, recovery and migration. The new clean/upgrade check preserved both rematch slots, companion data, recovery copy, temporary write and settings across startup in both layouts. Nine desktop export tests passed.
+
+Both rendered duel checks passed. Two browser lab matches used automated mouse and emulated touch against visible cues. Both won 10–0. Native scripted footage showed a win, a restart with the purchased toy, and a surrender. These results verify controls and persistence. Human difficulty and replay value remain open.
+
+An old lab exclusion hid combat scripts during export despite successful editor launches. Removing that marker and resolving the flat scene script relative to its scene fixed the pack. The gate now checks compiled targets behind remaps as well as runtime readiness. The unsigned Windows resource ZIP booted with the source engine and its native library path. Standalone executable, licensed store packaging, device upgrades, physical touch and store review remain separate checks.
