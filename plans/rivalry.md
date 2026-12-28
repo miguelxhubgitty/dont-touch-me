@@ -1,6 +1,6 @@
 # Rivalry experiment
 
-**Current playtest** · [Build 5.6 · Your side of the duel](#build-56-playtest-journal). Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD` for the combined sword, boxing and water balloon match. Add `-Fresh` for temporary practice or `-Landscape` to start wide. Keep one persistent duel open at a time. Tap the blob to start. Use the upper-right … to see matches won, surrender or quit.
+**Current playtest** · [Build 6 · The Rivalry](#build-6-playtest-journal). Run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD` for the combined sword, boxing, shield and water balloon match. Add `-Fresh` for temporary practice or `-Landscape` to start wide. Keep one persistent duel open at a time. Tap the blob to start. Use the upper-right … to see matches won, surrender or quit.
 
 ## Approved revision — original performance
 
@@ -578,3 +578,14 @@ Approved proposal 7bc1348. Implementation 65a4d55 and readability pass 3bbf49a. 
 ### Acceptance
 
 After F, exercise eight leads, perfect and missed contacts, cue legibility, shield turns and interruptions, duck adaptation, skill costs and charge limits, day changes, duplicate prevention, old and stale saves, both exits, mobile controls and calm feedback. Inspect both orientations. Run the lab, fast regressions and rendered inputs. Validate private staging and the public fallback separately. A human choosing to rematch, physical phone feel and signed update behavior require their own evidence.
+
+### Build 6 playtest journal
+
+Approved design a7f0510. Implementation 4e10c77 on the experimental branch in draft #122. The Alpha game, store presets and release tools remain separate.
+
+- **Play.** Poke him to start. After a parry, tap his exposed cheek. To pull the guard aside, swipe from outside toward one side and tap the other. When he raises the bash shield you can also wait for the charge and swipe horizontally across the advancing disc. Poke during the stumble. A held swipe from the wind-up cannot pay for the block. The deciding point gets its own short beat at 9–9.
+- **Return.** Wins, losses, surrender, predictable blocks and repeated duck distractions change his next performance. Perfect defence still interrupts him. All eight sword leads, gloves, barricade and balloon remain in the match. Open … → Tricks to spend a point per ten scoring pokes in Distraction, Defence or Counter. The 12 choices retain the original three purchases. Open … → Scrapbook → Challenges for six permanent goals and a rotating local daily. The first daily grows a plant. Skipping a day costs nothing.
+- **Review package.** On Windows with the licensed cache already staged, `pwsh -NoProfile -File rivalry/play.ps1 -Candidate` creates an isolated, unsigned debug export under ignored test output. Never share the source stage, cache, binary or private captures. The launcher checks 43 take hashes for 21 actions, carries notices and a separate profile into the candidate, and keeps the browser on the public effects. Use the normal `-ThreeD` launcher for owner playtesting.
+- **Verification after A–F.** The combined headless and rendered runs passed at 450×756 and 900×504. They cover eight leads, interruptions, held inputs, shield bait, bash recovery, charges, a tied decider, save generations, old records, challenge rollover and purchases. The first landscape timing assertion did not recur in two isolated repeats. Single, Compare, Taunt and the four-size balloon drill passed. Fast passed 15 suites and 12 scenarios before the final hint and match-point presentation changes.
+- **Rendered input.** Full-speed screen-guided WebGL mouse and simulated touch both finished 10–0 and bought the duck. The landscape reader initially missed the buy button because it counted the teal heading. Recalibrating the reader resolved that. A separate scripted native run showed the shield charge, deflection, stumble and poke. Direct Windows mouse practice via Godot checked settings, the 0–5 surrender, 0–1 lifetime score, rematch and Quit. Remote input missed the parries. These results cannot establish human difficulty or replay appeal.
+- **Limits.** An earlier unsigned export started headless with 21 actions. Windows denied the subsequent executable launch. Its staged game opened through Godot with all actions loaded. Standalone launch, vibration and mobile permissions, physical touch, store update compatibility, signing and distribution remain open. No release or merge.
