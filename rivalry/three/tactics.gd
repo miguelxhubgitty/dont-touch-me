@@ -62,8 +62,10 @@ func _init(previous_opening := -1, familiar := 0, bet := 0, pair_lead := -1):
 	rest.shuffle()
 	leads = first+rest
 
+var surrendered := false
+
 func over() -> bool:
-	return you>=GOAL or blob>=GOAL
+	return surrendered or you>=GOAL or blob>=GOAL
 
 func hunch() -> int:
 	if inherited and not over(): return inherited

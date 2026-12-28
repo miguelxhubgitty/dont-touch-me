@@ -67,7 +67,7 @@ static func act(d,p) -> float:
 			p.squash -= 0.099*grin*strength
 			p.rise += 0.09*grin*strength*absf(sin(18*t))
 		"result":
-			if d.tactics.blob>=10:
+			if d.tactics.surrendered or d.tactics.blob>=10:
 				grin = smoothstep(0,0.27,t)*(1-smoothstep(1.08,1.62,t))
 				p.glare *= 1.0-grin
 			else:

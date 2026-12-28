@@ -43,6 +43,8 @@ var drawing_sword := false
 var stowing_sword := false
 var ended_boxing := false
 var last_poke := Vector2.ZERO
+var parry_axis := Vector2.ZERO
+const Player := preload("res://three/player_weapon.gd")
 var record := Memory.new()
 var pastime: Pastime
 var greeting := 0
@@ -80,7 +82,7 @@ func _ready():
 		var title := "Balloon practice" if practice_return else "The Living Duel"
 		if practice_feints: title = "Feint practice"
 		elif mixed and record.prefix.is_empty(): title += " · Practice"
-		get_window().title = "DTM · Build 5.5 · "+title
+		get_window().title = "DTM · Build 5.6 · "+title
 	effects.build(self)
 	shot.build(self)
 	gloves.build(self,rig)
@@ -132,8 +134,10 @@ func aimed() -> bool:
 
 func layout():
 	trail.clear()
+	scraps.buttons.clear()
 	super.layout()
 	restart_cut()
+	hud.queue_redraw()
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
@@ -369,6 +373,7 @@ func drag(p: Vector2):
 		deflect()
 
 func deflect():
+	parry_axis = Vector2.ZERO
 	if mixed and not boxing and trace.size()>1:
 		var stroke := trace[0].direction_to(trace[-1])
 		var edge := steel.edge[0].direction_to(steel.edge[1])
@@ -376,6 +381,7 @@ func deflect():
 			pending = null
 			advise("Swipe across the blade")
 			return
+		parry_axis = stroke
 	perfect = caught>=PERFECT
 	var switch_range := plan.has("finish")
 	more = not perfect and (switch_range or cut+1<plan.cuts.size())
@@ -467,6 +473,46 @@ func cast():
 	start = current
 	change("toy")
 	cue("duck",0.81 if sent_back else 1.35)
+
+func button(i: int) -> Rect2:
+	if not mixed: return super.button(i)
+	var centre: Vector2 = [Vector2(-90,-81),Vector2(90,-81),Vector2(90,81)][i]
+	return Rect2(screen/2+(centre-Vector2(85,21))*unit,Vector2(170,42)*unit)
+
+func finish_match():
+	ended_boxing = boxing or ranged or not rig.fist.visible
+	boxing = false
+	ranged = false
+	shot.root.visible = false
+	guard = 0
+	launch_x = x
+	start = current
+	change("result")
+
+func leave_match(concede: bool):
+	if not paused or tactics.over() or mode=="reading": return
+	scraps.show(self,"")
+	paused = false
+	jab_ready = false
+	toy_end = -1
+	scraps.preview_time = 0
+	trail.clear()
+	if concede:
+		tactics.surrendered = true
+		record.record(false,true)
+		checkpoint()
+		finish_match()
+	else:
+		# Earned progress was checkpointed when awarded. Never score an abandoned turn.
+		boxing = false
+		ranged = false
+		shot.root.visible = false
+		x = 0
+		change("reading")
+		if not OS.has_feature("web") and not checking:
+			effects.stop(self)
+			get_tree().quit()
+	pose()
 
 func press(p: Vector2):
 	if scraps.page!="":
@@ -630,12 +676,7 @@ func step(delta: float):
 					clear_pointer()
 					change("ready")
 				elif tactics.over():
-					ended_boxing = boxing or ranged
-					boxing = false
-					ranged = false
-					shot.root.visible = false
-					launch_x = x
-					change("result")
+					finish_match()
 				elif mixed and record.data.news:
 					scraps.offer(self,true)
 				elif not ranged and not boxing and taunt_trial and mode=="miss" and tactics.blob%3==0:
@@ -810,7 +851,7 @@ func pose():
 			x = launch_x*(1-stow)
 			p.rise = absf(launch_x)*0.36*bounce
 			if mixed and not record.data.calm:
-				if tactics.blob>=10:
+				if tactics.surrendered or tactics.blob>=10:
 					p.rise += absf(sin(TAU*phase/0.72))*0.27*(1-stow)
 					p.lean += 0.18*sin(TAU*phase/0.72)*(1-stow)
 				else:
@@ -949,16 +990,13 @@ func draw_hud():
 		scraps.draw(self)
 		return
 	if paused:
+		if mixed:
+			scraps.pause_menu(self)
+			return
 		super.draw_hud()
 		var stats := "Wins  %d  ·  Losses  %d  ·  Hits  %d" % [record.data.victories,record.data.losses,record.data.touches]
 		label(screen/2-Vector2(0,153*unit),stats,Model.INK,16)
-		if mixed:
-			scraps.buttons.clear()
-			scraps.button(self,"album","Scrapbook",-81,108,153)
-			scraps.button(self,"shop","Tricks",81,108,153,true)
-			scraps.button(self,"calm","Effects · "+("still" if record.data.calm else "full"),0,-106,189)
-			if record.warning.begins_with("Unable"): scraps.button(self,"retry","Retry save",144,-106,99)
-		elif can_unlock(): draw_offer(true)
+		if can_unlock(): draw_offer(true)
 		else:
 			var note := "%d / 10 hits toward a point" % (record.data.touches%10)
 			if Memory.TOY in record.data.skills:
@@ -985,10 +1023,14 @@ func draw_hud():
 		return
 	if mixed: Attitude.sweat(self)
 	if not ranged: draw_trail()
+	if mixed: Player.draw(self)
 	if not record.data.calm and (not ranged or mode=="hit"): foreground()
 	if mixed:
+		if mode=="notice" and visit>0:
+			scraps.tally(self,72)
 		if mode=="result":
-			if tactics.you==10:
+			scraps.tally(self,72,true)
+			if tactics.you==10 or tactics.surrendered:
 				scraps.visit(self,7)
 			elif phase<1.62:
 				scraps.victory_sign(self)
@@ -1079,6 +1121,7 @@ func draw_hud():
 		"result":
 			color = TEAL if tactics.you>=Tactics.GOAL else RUST
 			hint = "You win!" if tactics.you>=Tactics.GOAL else "He wins!"
+			if tactics.surrendered: hint = "You surrendered"
 			if tactics.you==Tactics.GOAL and record.data.touches%10==0 and record.data.skills.size()<3:
 				hint += "   +1 skill point"
 	if ranged:

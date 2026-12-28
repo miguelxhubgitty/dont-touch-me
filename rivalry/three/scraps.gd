@@ -68,6 +68,13 @@ func press(d,p: Vector2):
 		return
 	var m: Dictionary = d.record.data
 	match key:
+		"surrender","quit":
+			if d.paused and not d.tactics.over(): show(d,key)
+		"resume":
+			show(d,"")
+			d.paused = false
+		"confirm":
+			if page in ["surrender","quit"]: d.leave_match(page=="surrender")
 		"continue":
 			if m.news:
 				m.news = false
@@ -97,8 +104,10 @@ func press(d,p: Vector2):
 			m.calm = not m.calm
 			d.record.save()
 		"retry":
-			d.record.warning = ""
-			d.record.save()
+			if d.record.warning.begins_with("Unable"):
+				d.record.warning = ""
+				d.record.save()
+				d.hud.queue_redraw()
 		M.TOY,M.LONGER,M.REBOUND:
 			if d.record.unlock(key):
 				prize = key
@@ -118,6 +127,9 @@ func at(d,x,y) -> Vector2:
 func button(d,key: String,text: String,x,y,w,active := false):
 	var rect := Rect2(at(d,x-w/2,y-21),Vector2(w,42)*d.unit)
 	buttons[key] = rect
+	paint_button(d,rect,text,active)
+
+func paint_button(d,rect: Rect2,text: String,active: bool):
 	var style := StyleBoxFlat.new()
 	style.bg_color = GREEN if active else Color("efdfc7")
 	style.set_corner_radius_all(roundi(18*d.unit))
@@ -169,13 +181,70 @@ func notice(d):
 	d.hud.draw_style_box(box,Rect2(center-size/2,size))
 	d.label(center,text,GREEN,15)
 
+func tally(d,y: float,animate := false):
+	var m: Dictionary = d.record.data
+	var win: bool = d.tactics.you>=d.Tactics.GOAL
+	var count: bool = animate and not m.calm and d.phase<0.36
+	var pop := sin(PI*smoothstep(0.27,0.72,d.phase)) if animate and not m.calm else 0.0
+	var origin := Vector2(d.screen.x/2,y*d.unit)
+	if not d.paused and page=="":
+		var strip := StyleBoxFlat.new()
+		strip.bg_color = PAPER
+		strip.set_corner_radius_all(roundi(18*d.unit))
+		d.hud.draw_style_box(strip,Rect2(origin-Vector2(171,18)*d.unit,Vector2(342,36)*d.unit))
+	d.label(origin-Vector2(90,0)*d.unit,"Matches won",INK,16)
+	for player in [true,false]:
+		var total: int = m.victories if player else m.losses
+		if count and player==win: total -= 1
+		var text := ("You  " if player else "Blob  ")+str(total)
+		var centre: Vector2 = origin+Vector2(18 if player else 117,0)*d.unit
+		d.label(centre,text,GREEN if player else d.RUST,18+roundi(6*pop) if player==win else 18)
+
+func pause_menu(d):
+	buttons.clear()
+	var m: Dictionary = d.record.data
+	d.hud.draw_rect(Rect2(Vector2.ZERO,d.screen),Color("fff7edef"))
+	paint_button(d,d.button(0),"Normal speed" if d.slow else "Slower play",false)
+	paint_button(d,d.button(1),"Sound on" if d.muted else "Mute",false)
+	paint_button(d,d.button(2),"Resume",true)
+	tally(d,d.screen.y/(2*d.unit)-144)
+	button(d,"album","Scrapbook",-90,-27,170)
+	var tricks := "Tricks · 1 pt" if d.record.points()==1 else "Tricks · %d pts"%d.record.points()
+	button(d,"shop",tricks if m.skills.size()<3 else "Your tricks",90,-27,170)
+	button(d,"calm","Effects · "+("still" if m.calm else "full"),-90,27,170)
+	if not d.tactics.over():
+		button(d,"surrender","Surrender",90,27,170)
+		button(d,"quit","Quit",-90,81,170)
+	save_status(d,139,"%d hits"%m.touches)
+
+func save_status(d,y: float,detail: String):
+	var status: String = d.record.warning
+	if status.begins_with("Unable"):
+		d.label(at(d,-63,y),"Unable to save",RED,16)
+		button(d,"retry","Retry save",90,y,144,true)
+	elif status!="": d.label(at(d,0,y),status,RED,16)
+	else:
+		if d.record.prefix.is_empty(): detail += "  ·  Practice only"
+		d.label(at(d,0,y),detail,INK,16)
+
 func draw(d):
 	var m: Dictionary = d.record.data
 	var points: int = d.record.points()
 	var t := 1.35 if m.calm else elapsed
 	buttons.clear()
 	d.hud.draw_rect(Rect2(Vector2.ZERO,d.screen),PAPER)
-	if page=="album":
+	if page in ["surrender","quit"]:
+		var give := page=="surrender"
+		d.label(at(d,0,-99),"Give him this match?" if give else "Quit this match?",INK,27)
+		d.label(at(d,0,-54),"You  %d    –    %d  Blob"%[d.tactics.you,d.tactics.blob],GREEN,22)
+		d.label(at(d,0,-9),"He wins. Your streak ends." if give else "Neither of you wins.",INK,18)
+		var detail := "Earned progress stays."
+		if d.record.prefix.is_empty():
+			detail = "Temporary session"
+		save_status(d,36,detail)
+		button(d,"resume","Keep playing",-90,108,170,true)
+		button(d,"confirm","Surrender" if give else "Quit",90,108,170)
+	elif page=="album":
 		d.label(at(d,0,-149),"Rivalry scrapbook",INK,24)
 		for i in TITLES.size():
 			var loc := at(d,(i-2)*72 if i<5 else (i-6.5)*72,-91 if i<5 else -28)
@@ -197,9 +266,13 @@ func draw(d):
 		button(d,back,"Back",0,141,180,true)
 	elif page=="result":
 		var win: bool = d.tactics.you>=10
-		d.label(at(d,0,-144),("You win!" if win else "He wins!")+"   %d – %d" % [d.tactics.you,d.tactics.blob],INK,27)
+		var title := "You win!" if win else "He wins!"
+		if d.tactics.surrendered: title = "You surrendered"
+		d.label(at(d,0,-157),title+"   %d – %d" % [d.tactics.you,d.tactics.blob],INK,24)
+		if d.record.warning!="": save_status(d,-117,"")
+		else: tally(d,d.screen.y/(2*d.unit)-126)
 		if stamps.is_empty():
-			icon(d,at(d,0,-74),7 if win else 0,1.35,t)
+			icon(d,at(d,0,-69),7 if win else 0,1.17,t)
 			d.label(at(d,0,-12),"Another round?" if win else "He looks pleased.",GREEN,19)
 		else:
 			draw_stamps(d,t)
@@ -243,7 +316,8 @@ func draw(d):
 					if points and item not in m.skills: button(d,item,desc+" · 1 pt",0,y,306,true)
 					else: d.label(at(d,0,y),desc+(" · owned" if item in m.skills else " · 1 pt"),INK,16)
 			button(d,back,"Later" if reveal else "Back",0,135,171)
-	if d.record.warning!="": d.label(at(d,0,168),d.record.warning,RED,13)
+	if d.record.warning!="" and page not in ["result","quit","surrender"]:
+		d.label(at(d,0,168),d.record.warning,RED,13)
 
 # A short preview on the reward page itself. Let the player see the
 # wind-up, his attention move, a longer roll and the second chance.
@@ -310,8 +384,8 @@ func draw_stamps(d,t: float):
 	for i in visible_count:
 		var age := t-i*0.45
 		var kick := 0.0 if d.record.data.calm else sin(PI*smoothstep(0,0.27,age))
-		var size := minf(1.08,spacing/69.0)*(1+0.27*kick)
-		var pos := at(d,(i-(total-1)*0.5)*spacing,-78-9*kick)
+		var size := minf(0.99,spacing/69.0)*(1+0.18*kick)
+		var pos := at(d,(i-(total-1)*0.5)*spacing,-66-3*kick)
 		var tilt := 0.09 if i%2 else -0.09
 		d.hud.draw_set_transform(pos,tilt,Vector2.ONE*d.unit*size)
 		d.hud.draw_rect(Rect2(-30,-33,60,66),Color("f1dfbf"))

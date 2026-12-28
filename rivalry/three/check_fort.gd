@@ -23,7 +23,7 @@ func throw_once(id: int):
 	advance(0.369)
 	assert(game.phase>game.shot.REACH and game.shot.radius>36*game.unit)
 	assert(game.shot.centre.distance_to(game.screen/2)<game.shot.radius)
-	assert(game.shot.props.bat.visible)
+	assert(not game.shot.props.bat.visible)
 
 func sweep(id: int, side: int, offset: float):
 	var mid: Vector2 = game.shot.centre+Vector2.DOWN*game.shot.radius*offset
@@ -38,10 +38,22 @@ func verify(id: int):
 	var side := 1 if id<0 else -1
 	await throw_once(id)
 	await snapshot("in-range")
+	var bat: Node3D = game.shot.props.bat
+	var off: Vector2 = game.shot.centre+Vector2.DOWN*game.shot.radius*1.8
+	send(id,"down",off)
+	advance(0.045)
+	assert(not bat.visible)
+	send(id,"drag",off+Vector2.RIGHT*54*game.unit)
+	advance(0.018)
+	assert(bat.visible)
+	advance(0.198)
+	assert(not bat.visible)
+	send(id,"up",off+Vector2.RIGHT*54*game.unit)
 	sweep(id,side,1.35)
 	assert(game.mode=="cut")
 	sweep(id,side,0.09)
 	assert(game.mode=="block" and signf(game.shot.stroke.x)==side)
+	assert(bat.visible)
 	assert(game.camera.unproject_position(game.shot.props.bat.position).distance_to(game.anchor)<1.0)
 	await snapshot("contact")
 	advance(0.18)
@@ -51,6 +63,7 @@ func verify(id: int):
 	await snapshot("smash")
 	advance(0.459)
 	assert(game.mode=="reply" and not game.shot.props.plank.visible)
+	assert(not bat.visible)
 	assert(game.shot.soaked)
 	await snapshot("opening")
 	advance(0.315)

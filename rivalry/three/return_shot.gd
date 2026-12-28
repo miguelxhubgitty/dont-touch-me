@@ -136,7 +136,7 @@ func projectile(d):
 	var fist := LAUNCH
 	var reach := 0.0
 	var amount := 0.0
-	var tip: Vector2 = d.screen/2+Vector2(108,90)*d.unit
+	var tip := Vector2.ZERO
 	var grip := Vector2(0.54,1)
 	var still: bool = d.record.data.calm
 	match d.mode:
@@ -151,22 +151,21 @@ func projectile(d):
 			var strain := sin(PI*clampf((f-1.26)/0.81,0,1))
 			squash = -0.135*strain
 			spin = side*(-0.27*pull+0.18*sin(18*f)*strain)
-			amount = smoothstep(1.26,1.89,f)
 		"cut":
 			at = incoming(d,f)
 			at.x *= side
 			fist += Vector3(-0.54,0.18,0.27)*smoothstep(0,0.27,f)
 			fist.x *= side
 			reach = 1.0-smoothstep(0.09,0.36,f)
-			amount = 1.0
 			spin = -side*0.36*sin(f*6.3)
 			squash = 0.099*sin(PI*clampf((f-REACH+0.09)/0.27,0,1))
 			squash += 0.081*sin(f*18)*maxf(0,1-f/REACH)
 			size = 1.0
-			if fresh:
-				var settle := smoothstep(0.09,0.27,d.clock-d.sample_time) if d.pointer==d.NONE else 0.0
-				tip = swing_tip.lerp(tip,settle)
-				grip = handle.lerp(grip,settle)
+			if fresh and d.trace.size()>1 and d.trace[0].distance_to(swing_tip)>=27*d.unit:
+				var away := smoothstep(0.045,0.18,d.clock-d.sample_time)
+				tip = swing_tip+d.trace[0].direction_to(swing_tip)*54*d.unit*away
+				grip = handle
+				amount = 1.0-away
 		"block","glance":
 			var u := clampf(f/RETURN,0,1)
 			var follow := smoothstep(0.045,0.36,f)
@@ -181,11 +180,17 @@ func projectile(d):
 				size = 1.0-smoothstep(0.45,0.63,f)
 			spin = return_spin-1.8*stroke.x*u
 			squash = 0.27*sin(PI*clampf(f/0.135,0,1))
+		"hit":
+			# The same barrel comes back for a short tap, then sweeps clear.
+			var out := smoothstep(0.045,0.27,f)
+			tip = d.screen/2+(d.last_poke+Vector2(126*out,72*out*out))*d.unit
+			grip = Vector2(0.72,1).rotated(0.9*out)
+			amount = 0.72*(1-out)
 	props.hand(fist,reach)
 	props.toss(at,0 if still else spin,size,0 if still else squash)
 	centre = d.camera.unproject_position(at)
 	radius = centre.distance_to(d.camera.unproject_position(at+Vector3.RIGHT*Props.RADIUS))
-	props.swing(d.camera,tip,grip,amount)
+	props.swing(d.camera,tip,grip,0.0 if still else amount)
 
 func pose(d) -> Motion.Pose:
 	var f: float = d.phase

@@ -19,6 +19,7 @@ func parry(id: int, late := false, hold := false):
 	send(id,"down",mid-normal)
 	send(id,"drag",mid+normal)
 	assert(game.mode=="block" and game.perfect==late)
+	if game.mixed: assert(game.parry_axis.dot(normal.normalized())>0.99)
 	assert(game.anchor.distance_to(mid)<1 and game.rig.actor.global_position.z>0)
 	var held: Transform3D = game.rig.sword.global_transform
 	advance(0.081)
@@ -448,6 +449,7 @@ func combined(win: bool):
 			var before: int = game.record.data.touches
 			if win:
 				advance(1.08)
+				assert(not game.shot.props.bat.visible)
 				await snapshot("duel-water")
 				var at: Vector2 = game.shot.centre
 				send(id,"down",at-Vector2.RIGHT*99*game.unit)
@@ -461,6 +463,9 @@ func combined(win: bool):
 				assert(not (game.record.data.feats & 256))
 				tap(body(1),id)
 				assert(game.mode=="hit" and game.record.data.touches==before+1)
+				game.pose()
+				assert(game.shot.props.bat.visible)
+				assert(game.camera.unproject_position(game.shot.props.bat.position).distance_to(body(1))<1)
 				assert(game.record.data.feats & 256 and game.record.data.souvenir==8)
 				await snapshot("soaking-earned")
 			else:
@@ -506,12 +511,14 @@ func combined(win: bool):
 				await snapshot("double-take")
 			tap(body(1),id)
 			assert(game.mode=="hit")
+			if turn<2: await snapshot("glove-tap" if game.boxing else "pommel-tap")
 		if turn==2:
 			advance(0.45)
 			await snapshot("frustrated" if win else "pleased")
 			advance(0.36)
 		else: advance(0.81)
 	assert(game.mode=="result" and leads.size()==8 and game.record.data.known==255)
+	assert(game.record.data.victories==int(win) and game.record.data.losses==int(not win))
 	advance(0.81)
 	await snapshot("ending-"+str(win))
 	advance(1.89)
@@ -1000,6 +1007,12 @@ func pressure_test():
 	advance(game.wind)
 	send(3,"up",game.gloves.center)
 	assert(game.mode=="cut")
+	tap(game.menu_at())
+	await page_tap("surrender")
+	await page_tap("resume")
+	assert(not game.paused and game.mode=="brace" and game.exchanges==3)
+	assert(game.gloves.punch==punch and game.tactics.you==2 and not game.tactics.over())
+	advance(game.wind)
 	glove_response(3)
 	assert(game.mode=="reply" and game.tactics.you==2)
 	tap(body(0),3)
@@ -1067,6 +1080,95 @@ func pressure_test():
 	game.change("reading")
 	game.pose()
 	print("Checked repeated centre, committed glove change, counter rush and score")
+
+func exits():
+	game.mixed = true
+	game.slow = false
+	var base := "res://test-exits-%s-"%Time.get_ticks_usec()
+	game.record = saved_record(base)
+	var m: Dictionary = game.record.data
+	m.victories = 7
+	m.losses = 5
+	m.streak = 2
+	m.best = 2
+	m.touches = 20
+	m.feats = 3
+	m.skills.append(Memory.TOY)
+	game.record.save()
+	for score in [0,9]:
+		for give in [false,true]:
+			var id := 3 if give else -1
+			var action := "surrender" if give else "quit"
+			var before: int = m.losses
+			var streak: int = m.streak
+			tap(game.screen/2,id)
+			assert(game.mode=="notice" and game.visit==7+before)
+			advance(0.54)
+			await snapshot("tally")
+			advance(0.9)
+			land()
+			game.tactics.you = score
+			game.tactics.blob = score
+			tap(game.menu_at(),id)
+			await snapshot("pause")
+			await page_tap(action)
+			var frozen: float = game.phase
+			game.layout()
+			game.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+			advance(0.9)
+			assert(game.paused and game.phase==frozen and m.losses==before)
+			await snapshot(action)
+			await page_tap("resume")
+			assert(not game.paused and game.pointer==game.NONE and game.phase==frozen)
+			tap(game.menu_at(),id)
+			await page_tap(action)
+			if score==9 and give: game.record.warning = "Unable to save · practice only"
+			await page_tap("confirm")
+			game.leave_match(give)
+			assert(m.losses==before+int(give) and m.victories==7 and m.touches==20)
+			assert(m.streak==(0 if give else streak))
+			assert(game.tactics.you==score and game.tactics.blob==score)
+			if give:
+				assert(game.mode=="result" and game.tactics.over())
+				advance(0.72)
+				await snapshot("conceded")
+				advance(1.89)
+				assert(game.scraps.page=="result")
+				if score==9:
+					assert(saved_record(base).data.losses==before)
+					await snapshot("retry")
+					await page_tap("retry")
+					advance(0.09)
+				await snapshot("concession-score")
+				await page_tap("rest")
+			assert(game.mode=="reading" and not game.paused and not game.shot.root.visible)
+			var restored := saved_record(base)
+			assert(restored.data.victories==7 and restored.data.losses==before+int(give))
+			assert(restored.points()==1 and restored.data.skills==[Memory.TOY] and restored.data.feats==3)
+	for slot in ["0","1"]:
+		assert(DirAccess.remove_absolute(ProjectSettings.globalize_path(base+slot+".json"))==OK)
+	# A concession between the tenth hit and the prize must still offer it once.
+	game.record = Memory.new()
+	game.opening = -1
+	begin(3)
+	glove_response(3)
+	game.record.data.touches = 9
+	tap(body(0),3)
+	assert(game.mode=="hit")
+	tap(game.menu_at())
+	await page_tap("surrender")
+	await page_tap("confirm")
+	advance(2.61)
+	assert(game.scraps.page=="reward" and game.record.points()==1)
+	advance(1.08)
+	await page_tap("result")
+	assert(game.record.data.losses==1 and not game.record.data.news)
+	assert(game.record.data.touches==10 and game.record.prefix.is_empty())
+	await page_tap("rest")
+	game.record = Memory.new()
+	game.mixed = false
+	game.pose()
+	print("Checked exits, retained progress, save retry and match totals ",game.screen)
 
 func check_sound():
 	var fx = game.effects
@@ -1144,6 +1246,7 @@ func run(room):
 		learned_swipe()
 		await read_fakes()
 		await pressure_test()
+		await exits()
 		game.taunt_trial = trial
 	print("Checked learning, tea, rematch guard, backing up, earned toy, cooldown, upgrades, settings and timing")
 	print("Checked match directions, pairs, triples, step, guard, perfect break, touch, mouse, pause, both outcomes and replay")
