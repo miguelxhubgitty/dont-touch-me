@@ -490,3 +490,47 @@ Even the fixed-rhythm player still won all 18 matches. A precise defender can st
 - Separate Godot recordings used scripted input at 60 fps. The same four centre taps led to a catch and a deliberately missed hook in landscape (10–1), or a successful change of cheek in portrait (10–0). The recordings stay local. A separate rendered upgrade from 1138544 in landscape to a217663 in portrait recovered ten hits, a win, sketches and the duck, then recorded one normal poke and one distracted poke.
 - The first accelerated upgrade harness expected the duck on turn one. The rematch opened with a sword, so the returning record correctly ended at twelve hits. An accelerated exit on the old revision also reported the reward WAV still active. The rendered upgrade was clean. Two headless repeats passed with the test helper watching the playbacks and enough time for the dummy mixer to retire them. Gameplay audio is unchanged.
 - Physical touch, human difficulty, non-Windows platforms and long-term replay appeal remain unverified. No new weapon, Alpha changes, merge or release.
+
+## Build 5.6 · Your side of the duel
+
+**Proposed for owner approval.** Build 5.5 remains the playable version. The owner likes the bat swing and wants the parked bat removed. They want to see their own parries and successful hits, be able to leave or concede, and keep a lasting score against the blob.
+
+### What happens now
+
+[ReturnShot.press, drag and render logic](../rivalry/three/return_shot.gd) show a bat late in the wind-up and throughout flight, even before input. [The drill](../rivalry/three/check_fort.gd) explicitly expects that pose. [Duel.deflect and resolve](../rivalry/three/duel.gd) already know where a parry and a successful poke landed. [Memory.record](../rivalry/three/memory.gd) tracks match victories and losses separately from lifetime hits. The pause menu lists them as statistics. [Result and rematch controls](../rivalry/three/scraps.gd) have no surrender action.
+
+### A player weapon appears only in motion
+
+- Leave the room quiet and the first provocative poke bare. Hide the bat until the player actually sweeps. Keep the ring, sweet spot and existing follow-through. A miss sweeps out of view. A stationary press, stalled drag or release never parks the bat.
+- On a successful sword parry, bring a slim player blade in from the near edge along the last swipe. Make it meet his blade at the actual contact point on the contact frame. Reuse the current recoil, spark and sound. Give a perfect block a gold glint and a stronger knock-away within the same recovery. A feint or missed swipe gets no clash.
+- For a scoring tap, show a quick, playful bop at the tapped spot. Use the rounded pommel after steel, a glove after boxing and a short bat swing after a balloon return. Use the original poke for a duck distraction. The existing squash starts immediately. Nothing stays on screen to hide the next cue. Reduced effects use a brief contact mark instead of a foreground sweep.
+- These are visual responses to accepted inputs. They introduce no additional aim check, damage, scoring, hit pause, weapon selection or extra gesture.
+
+### Matches and the lasting rivalry
+
+- Keep the current first-to-ten HUD. Show a separate **Matches won** line such as **You 7 · Blob 5** in pause and results, with a brief tally at the start of a rematch. Advance the winner's number once and let the blob react. The quiet opening stays clear.
+- **Surrender** during active play asks “Give him this match?” with “Keep playing” and “Surrender”. Confirming ends the match at its actual score, gives the blob one match win, resets the player's win streak and lets him grin and wear the crown. Show “You surrendered” with Rematch and Let him rest. Keep earned progress. Never fabricate hits or a ten-point score.
+- **Quit** separately confirms leaving an unfinished match. Keep earned hits, skills, sketches and completed results. Discard the current exchange and award neither side a win. Close the desktop playtest, or return to the quiet room on Web. Losing focus, rotating, dismissing a prompt or a crash cannot surrender a match.
+- Use the existing local duel record with its save conflict checks. Previous victories and losses count immediately. Practice stays temporary and clearly labelled. No new counters, cloud save, Alpha changes or migration.
+
+### Decision flow
+
+    while defending
+        show the bat only for a moving swing or its existing follow-through
+        on a confirmed steel parry, flash the player blade at the accepted anchor
+    on a scoring poke
+        draw the contextual bop at the recorded tap, use the existing score path
+    when paused
+        freeze input and the exchange while confirming the choice
+        cancel -> clear held input and return to the same exchange
+        quit -> retain earned progress and leave without recording a winner
+        surrender -> finish once with blob as winner and reason surrendered
+    when a match ends
+        latch the result before accepting another press
+        record the actual deciding hit or a concession without a new hit
+        checkpoint once and animate the match totals from the existing record
+        if saving fails, show the existing warning and retry without another result
+
+### Acceptance
+
+Test mouse and simulated touch in both orientations. Inspect all eight sword angles, ordinary and perfect contact, fake-outs, misses, a stalled bat, glances, boxing, balloon returns, the duck and reduced effects. The next cue must remain visible. Preserve timing, hit detection and input isolation. Replace the parked-bat assertion with hidden-at-rest, moving-swing and accurate-contact checks. Verify both exits at 0–0 and 9–9, cancellation during a combo, repeated confirmation, rotation, interrupted saving, pending unlocks, restart with an existing record and practice isolation. A normal win, normal loss and concession each advance exactly one total. Quit advances neither.
