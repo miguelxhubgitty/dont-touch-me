@@ -702,3 +702,14 @@ Verify the angle at preparation, during the live window and at contact, forward 
 At 60 fps, centered 1280×720 downstroke launch drift fell from 332 px to zero at measured precision. The blade was 34.3° off vertical at the previous deadline. Both verticals now stay upright and the four diagonals hold 45° within 0.02° from launch to contact in the matched portrait and landscape captures. The decoded first two swings matched Build 7.5 across all 330 frames in each orientation.
 
 Godot 4.7.2 passed both rendered layouts, all three attack positions, gesture checks, counters, rapid chains, heavy attacks, interruptions, both player starts and fast (15 suites and 12 scenarios). The recorded Windows duel used scripted mouse input and ended 10–5. The traces show deliberate misses to include the follow-through. Human readability and physical touchscreen feel still need review. No merge or release.
+
+## Build 7.7 · Edge-first grip
+
+The owner chose B in the rendered comparison, with a hint of C during wind-up, for all eight attacks. Build 7.6 aligned six projected tip paths but left the blade face broadside. Its two horizontal cuts also tilted up at contact. In strokes.gd keep the existing shoulder arcs. Level the horizontal blade, align the cutting plane with each swing and keep the beveled tip on the swipe line. Allow the brass guard to clear the floor on the downstroke.
+
+    Load with a 9° wrist turn, half the tilt in preview C.
+    Ease into B by the existing parry opening, including redirects and fake resets.
+    Keep the edge aligned through contact and the pass on a miss.
+    Test the projected guard, actual tip and swipe line from every lane.
+
+Check normal and heavy attacks, chains, interruptions, both orientations, mouse and simulated touch. Keep the timing, damage, progression, profile format and existing playtests intact. No merge or release.
