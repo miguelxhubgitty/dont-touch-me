@@ -1,14 +1,14 @@
 # Google Play Data safety — owner review draft
 
-Alpha 0.1.2 draft updated December 16, 2026. Scope includes the local save system, external privacy link and unsigned Android bundle manifest. Confirm the final signed build separately.
+Alpha 0.2.0 draft updated December 29, 2026. Scope includes the duel save system and external privacy link. Confirm the final signed build separately.
 
 ## Code findings
 
-- SaveStore writes progress locally, including relationship history, discoveries and room layout. No server account is required.
+- The duel keeps scores, unlocks, play patterns, daily challenges and preferences locally in separate rematch files. Earlier companion saves stay on the device. No server account is required.
 - The privacy button opens the public policy in a browser. Do not treat that website visit as offline play.
-- The unsigned 0.1.2 AAB manifest declares no uses-permission entries and disables Android backup. Recheck the signed artifact.
+- Inspect the signed manifest for permissions and backup settings. Check any vibration permission against the local haptics option.
 - Godot may write local technical logs/cache. The game has no code to upload them. Local engine diagnostics are not a claim that no filesystem activity occurs.
-- This is code/manifest inspection, not packet-capture testing or a source-level audit of every line of the compiled Godot engine. The iOS binary remains unbuilt and unaudited.
+- This review covers game code. Packet capture and an audit of the compiled engine are outside its scope. The Apple package has its own review.
 
 ## Suggested Console answers — verify the final release AAB
 

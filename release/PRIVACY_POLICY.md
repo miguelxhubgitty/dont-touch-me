@@ -1,14 +1,16 @@
 # Privacy Policy — Don't Touch Me
 
-Updated December 16, 2026 for Alpha 0.1.2.
+Updated December 29, 2026 for Alpha 0.2.0 and earlier versions.
 
 ## The game
 
-Don't Touch Me is an offline game. It does not ask you to create an account, enter personal information, or grant access to your contacts, location, camera, microphone, photos, or advertising identifier.
+Installed versions of Don't Touch Me work offline. The web version downloads the game from its host, which handles those requests under its own privacy policy. The game does not ask for an account, personal details or access to your contacts, location, camera, microphone, photos or advertising identifier.
 
 ## Information used during play
 
-The game processes taps and clicks, elapsed time, and the character's current mood and animation state on your device. These values are used to respond to your input. The game saves progress locally on your device, including discoveries, rewards, room layout, clothing and what the blob remembers about your interactions. The game does not send these saves to us. Opening the privacy link launches a separate website in your browser.
+The game responds to taps, clicks and swipes on your device. The duel saves scores, skills, challenges, sketches, settings and simple patterns in how you play so the blob can adapt. Your device or browser keeps these records locally. Clearing app data or browser storage can remove them. There is no cloud save service.
+
+Earlier companion versions saved discoveries, rewards, clothing and room layouts. The duel keeps its own record separate from those saves. Opening the privacy link takes you to a separate website in your browser.
 
 ## Collection and sharing
 
