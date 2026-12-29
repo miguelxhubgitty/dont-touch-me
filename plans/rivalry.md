@@ -1,6 +1,6 @@
 # Rivalry experiment
 
-**Current playtest** · [Build 7.7 · Edge-first grip](#build-77--edge-first-grip). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … for Settings, your record or surrender. For all eight sword leads in one practice match, run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD -Fresh`.
+**Current playtest** · [Build 8 · First fight and rematch](#build-8--first-fight-and-rematch). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … for Settings, your record or surrender. For all eight sword leads in one practice match, run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD -Fresh`.
 
 ## Approved revision — original performance
 
@@ -747,3 +747,26 @@ G. Audit the draft, packaging dependencies, compatibility and remaining sign-off
     Before handoff check the final staged code, both layouts, fast tests and CI.
 
 Human targets remain four of five newcomers blocking by swing three and explaining a point, and at least three choosing another fight. Leave those unscored until observed. The detailed implementation and verification log for this experimental branch stays here to avoid concurrent release and companion documentation edits.
+
+### Playtest journal · December 29
+
+Implemented on [draft #122](https://github.com/miguelxhubgitty/dont-touch-me/pull/122). The approved eight sword grips and trajectories are unchanged. The duel is the ordinary player entry on this draft. The old companion data stays separate.
+
+- **8A · 524e52a.** After 3.6 seconds of hesitation, invite the first poke. A miss on the floor can recall the hint. The first return gets a target. A shutout gives an action the player can try.
+- **8B · 977c91e.** A valid stroke could clip the visible glove but miss its smaller input circle. A short first segment could also cross it before meeting the minimum length. The visible rim now counts, with contact retained inside the same live stroke only. The player gets separate feedback for being early, blocking and scoring. A chain still requires another block.
+- **8C · 7e524ba.** The blob glances at a covered cheek, reacts when the other cheek gets poked and comments on the previous duel. Live gestures take priority. No written warning gives away a fake.
+- **8D · b0d2ccf.** Experienced opponents can commit to a repeated side before a punch. A read can be baited. Preserve the original perfect break and relief rules. An early tuning attempt suppressed too many bluffs, so the final pass kept feints and held the commitment through a weak lean.
+- **8E · 479c0a0.** The first ten scoring hits offer three illustrated tricks and a preview of how to use the chosen one. The player can save the point and return to the full tree. Results show the achievement, available points and progress to the next one. No changes to costs or the save schema.
+- **8F · 2dd4885, 2c529dc.** The emulator exposed a disappearing slash that could fail to triangulate. Use one vertex per tip, tip-relative coordinates and fewer segments on very thin tails. The same sweep went from 24 failures in 106,356 cases to zero. Grouping floor seams reduced draw calls from 43 to 25 in portrait and 48 to 25 in landscape, with identical room captures. Protect the miss caption from vertical trails. The slower-play suggestion now appears once, on the second consecutive miss at normal speed.
+
+### 8G · Alpha 0.2.0 readiness
+
+Windows player profiles launched in both orientations. For an ordinary duel use the launcher above. To try a high-rank match use the separate Nemesis fixture in the private playtest. A new named profile in a fresh checkout starts from the beginning.
+
+- Godot 4.7.2 rendered checks at 450 × 756 and 900 × 504 covered the eight cuts, boxing, chains, heavy hits, bluffs, water, interruptions, skill purchases, outcome and replay. Also ran the isolated desktop player with mouse input, and screen-driven mouse and simulated touch playtests in the local browser lab. Store Web packaging remains unverified.
+- A 540-match simulated comparison used known attack positions and assumed reaction delays. At the top rank, repeated cheek returns were caught 15 times over 36 matches. Choosing the exposed cheek avoided all 15. Both approaches won 33 matches, with 174 versus 153 points conceded. There is a reason to change aim. Human challenge and replay appeal remain open.
+- In a private Windows debug export, two profiles launched independently. A competing process could not save to an occupied profile. Reopening after exit succeeded. Quit at 2–0 kept both blocks and hits with no result awarded. Both layouts preserved six test files byte for byte, including two save generations written by the 0.1.2 store, an interrupted write, preferences and two rematch slots.
+- A separate Android debug package on a disposable emulator exercised tap, swipe, pause, rotation, resume, cold start and in-place QA updates. A screen-driven 10–4 win banked a point. Buying Wind-up Duck and reopening the game allowed an interruption and a counter. A normal-speed 10–7 win reached Long parry. Both slot hashes survived the final QA update. In landscape a 10–1 win promoted the test profile to Challenger. It held 40 hits, 44 blocks, the three starting skills and one banked point. The emulator recompiled a cached shader and briefly showed a partial frame on rotation. Check timing, touch, rotation and audio on actual devices.
+- The fast tier passed 15 suites and 12 scenarios. The packaging unit run passed 68 checks and skipped two that require prior real release artifacts. No release suite, final typography, production signing or uploads.
+
+**Before a release decision** observe the five newcomers above and review challenge on actual devices. Verify the upgrade from a real installed Alpha on each supported platform. The private QA sound cache has 43 takes for 21 actions. The ordinary export workflow checks duel resources but does not stage that cache. Review the intended sound bank, rights and notices and verify the actual packaged actions. The current catalog and listings still describe a previous Alpha, and the content questionnaire says there is no combat. Review combat disclosures, screenshots, privacy text, release numbers and channel requirements on the authorized release path. The draft remains open.
