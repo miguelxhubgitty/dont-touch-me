@@ -655,3 +655,21 @@ Implementation 9c08f29 on the experimental draft. The companion and published bu
 The lab supports `--verify --balance` after staging with `rivalry/play.ps1 -ThreeD -Check`. The final combat simulation completed 396 matches over eleven groups of 36. In the imperfect-aim groups the beginner won 30/36 at level one, the intermediate won 36/36 at level three and 34/36 at level six, and the expert won 36/36 at level six. Repeated center taps won 0/36. These scripted models know the correct gesture and the target position before adding error. The expert group faced 77 fakes against Nemesis versus 23 at level one, yet conceded only 71 points versus 65. The increase in variety is clearer than the increase in difficulty. Human win rates and the intended balance bands remain unverified. No release.
 
 A browser match also exposed a triangulation error at the edge of the surrender animation. Skip subpixel flags and close only the outline, keeping four distinct corners in the filled shape. Both rendered checks now sample the full wave including its onset and disappearance.
+
+## Build 7.5 · Heavy blows and rapid sword chains
+
+Approved experimental revision. Duel.brace currently gives every cut Steel.WIND (0.81 s). Tactics.resolve gives one point per miss. A level can already change attack selection but cannot change preparation speed. Keep the existing cuts, perfect interrupts, assistance, saved progression and practice.
+
+    Freeze speed at match start from level: 1.00 to 1.30 in steps of 0.06.
+    Accelerate movement and ordinary preparation. Keep active defense, counters,
+    fake resets and the slower play option readable.
+    Schedule a visibly charged single sword blow at most 0/0/1/2/3/4 times.
+    Space attempts apart. Allow a ready wind-up toy to interrupt.
+    Miss -> two points, one mistake. Block -> extended unguarded opening.
+    Preserve rescue, normal match point, score cap and the tied decider.
+    Mark the opening of a chain with one effect showing the number of cuts.
+    Move before the sequence. Alternate directions, building from pairs to
+    longer strings. Deflect into a short redirect with no new full wind-up.
+    Stop on miss, perfect block or a successful interruption.
+
+Verify budgets, speed steps, live timing, readable tells, loss and recovery, interruption, pause, mouse and touch, both layouts and several rendered matches. Keep playtest records separate from real player data.
