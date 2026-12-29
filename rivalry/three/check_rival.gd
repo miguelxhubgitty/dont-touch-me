@@ -172,6 +172,7 @@ func checks(host):
 	await paired_swipes()
 	await learned_opener()
 	await heavy_rhythm()
+	await clean_parries()
 	begin(0)
 	d.mixed = false
 	d.change("reading")
@@ -358,6 +359,39 @@ func heavy_rhythm():
 			assert(d.mode=="reply")
 		assert(r.heavy_count==2)
 	print("PASS Nemesis heavy rhythms, re-cue and unchanged late defense")
+
+func clean_parries():
+	for trial in 5:
+		var corrected := trial in [0,1,4]
+		var late := trial in [0,2,4]
+		var top := trial!=4
+		id = 3 if late else -1
+		begin(90 if top else 72)
+		d.record.data.skills.append(Memory.MASTER)
+		d.record.data.skills.append(Memory.RIPOSTE)
+		sword_plan(6)
+		d.plan.cuts = [0,2]
+		d.plan.chain = true
+		d.brace()
+		h.advance(d.wind)
+		h.advance(0.36)
+		if corrected: cross_sword(true)
+		h.advance(0.54 if late else 0.405)
+		cross_sword(false)
+		var clean := not top or not corrected
+		assert(d.mode=="block" and d.perfect==clean and d.more!=clean)
+		assert(d.tricks.used.get(Memory.MASTER,0)==int(clean and not late))
+		if trial==0: await h.snapshot("corrected-block")
+		h.tap(h.body(0),id)
+		assert(d.tactics.you==int(clean) and d.tricks.used.get(Memory.RIPOSTE,0)==int(clean))
+		if clean: continue
+		h.advance(0.36)
+		assert(d.mode=="brace" and d.cut==1 and d.wrong_axis==Vector2.ZERO)
+		h.advance(d.wind)
+		h.parry(id,true)
+		assert(d.mode=="reply" and d.perfect and d.tactics.blob==0)
+	id = -1
+	print("PASS Nemesis correction keeps the block, clean gold, shortened combo and perk accounting")
 
 func pressure_checks():
 	for i in 6:

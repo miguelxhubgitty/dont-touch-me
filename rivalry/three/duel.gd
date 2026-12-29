@@ -535,8 +535,10 @@ func deflect():
 			return
 		parry_axis = stroke
 		tactics.rival.sword_defense(wrong_axis if retry else Vector2.ZERO,stroke)
-	perfect = caught>=PERFECT
-	if not perfect and caught>=PERFECT-0.09 and not boxing:
+	# Let a correction save the point. Only a clean parry can take the
+	# initiative, cut the combo short or spend an earned gold-window use.
+	perfect = wrong_axis==Vector2.ZERO and caught>=PERFECT
+	if not perfect and wrong_axis==Vector2.ZERO and caught>=PERFECT-0.09 and not boxing:
 		perfect = tricks.use(self,Memory.MASTER)
 	if mixed and not boxing: parry_run += 1
 	var switch_range: bool = plan.has("finish") and cut==plan.cuts.size()-1
@@ -1440,7 +1442,7 @@ func draw_hud():
 			if mixed and offer_toy(): draw_offer()
 			elif mixed and mode=="brace" and (boxing or cut>0) and not feinting() and toy_cooldown>0:
 				label(Vector2(mid,safe_top+(105 if plan.has("chain") else 78)*unit),"Duck in %d s" % ceili(toy_cooldown),TEAL,15)
-			if not ranged and mode=="cut" and phase>=PERFECT-(0.09 if not boxing and tricks.ready(self,Memory.MASTER) else 0.0):
+			if not ranged and mode=="cut" and wrong_axis==Vector2.ZERO and phase>=PERFECT-(0.09 if not boxing and tricks.ready(self,Memory.MASTER) else 0.0):
 				var tip := gloves.center-Vector2.UP*gloves.radius if boxing else visible_tip()
 				for i in 4:
 					var ray := Vector2.from_angle(PI*i/2)*unit
