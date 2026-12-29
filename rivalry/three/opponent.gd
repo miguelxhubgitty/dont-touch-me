@@ -30,6 +30,7 @@ var remembered := 0
 var next_pose := 0
 var crossed: Array[Vector2] = []
 var jab_turn := -9
+var last_read := -9
 
 # One sample per completed sword defense. A correction is legal. Repeating
 # the same pair of crossing strokes gives him a reason to try a tap-only jab.
@@ -142,6 +143,36 @@ func choose_range(t,turn: int) -> int:
 		return t.FAR
 	if pressure>=4 and turn-t.last_close>=4 and (stage>=3 or t.recent_hits>=2): return t.CLOSE
 	return -1
+
+# Take an occasional sword turn for a learned answer. Replace a scheduled
+# move, never append another attack to a heavy or an extended combination.
+func read_sword(d) -> bool:
+	var t = d.tactics
+	var a: Dictionary = d.plan
+	var turn: int = d.exchanges
+	if level!=6 or not pressure or a.easy or a.answer or turn<4: return false
+	if turn<t.next_trick or turn-last_read<4: return false
+	var early: bool = remembered>=2 or d.early_swings>=2
+	var steady: bool = d.parry_run>=3 or fast_replies>=2 or perfects>=2
+	var switch_ok: bool = steady and turn-last_chain>=3 and turn-t.last_close>=2
+	if early and turn-last_fake>=3 and (not switch_ok or last_fake<=last_chain):
+		a.fake = d.Feint.BLADE
+		a.cuts.resize(1)
+		remembered = 0
+		d.early_swings = 0
+		last_fake = turn
+	elif switch_ok:
+		a.finish = d.switch_punch()
+		a.cuts.resize(mini(2,a.cuts.size()) if stage>=2 else 1)
+		last_chain = turn
+		fast_replies = 0
+	else:
+		return false
+	a.hop = -1
+	d.parry_run = 0
+	last_read = turn
+	t.next_trick = turn+2
+	return true
 
 # Reserve the lead before adding fakes, shields or a second weapon. Re-cueing
 # an interrupted wind-up never spends a second charge.

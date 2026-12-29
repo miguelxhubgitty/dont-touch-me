@@ -170,6 +170,7 @@ func checks(host):
 	await cheek_checks()
 	await pressure_checks()
 	await paired_swipes()
+	await learned_opener()
 	begin(0)
 	d.mixed = false
 	d.change("reading")
@@ -241,10 +242,16 @@ func paired_swipes():
 			sword_plan(turn)
 			d.brace()
 			h.advance(d.wind)
-			h.advance(0.45)
+			h.advance(0.36)
 			if turn!=5:
-				cross_sword(true)
+				if id==3: cross_sword(true)
+				else: swipe(d.screen/2,Vector2(143,59)*d.unit)
 				assert(d.mode=="cut" and d.wrong_axis!=Vector2.ZERO)
+			else:
+				swipe(d.screen/2+Vector2.DOWN*90*d.unit,Vector2.RIGHT*81*d.unit)
+				swipe(d.screen/2,Vector2.RIGHT*9*d.unit)
+				assert(d.wrong_axis==Vector2.ZERO)
+			h.advance(0.09)
 			cross_sword(false)
 			assert(d.mode=="block" and r.repeated_pair()==(turn==6))
 			h.advance(0.36)
@@ -273,6 +280,50 @@ func paired_swipes():
 		assert(not d.tactics.rival.repeated_pair())
 	id = -1
 	print("PASS paired corrections provoke a committed, beatable draw and jab only at Nemesis")
+
+func learned_opener():
+	for early in [true,false]:
+		begin(90)
+		var t = d.tactics
+		t.previous_range = t.FAR
+		t.gloves = 1
+		t.throws = 1
+		t.blocks = 3
+		t.you = 3
+		d.exchanges = 4
+		var r = t.rival
+		r.remembered = 2 if early else 0
+		r.fast_replies = 0 if early else 2
+		d.prepare()
+		assert(d.plan.has("fake")==early and d.plan.has("finish")!=early)
+		assert(r.heavy_count==0 and r.last_extended<0 and d.plan.cuts.size()==1)
+		assert(not r.read_sword(d))
+		var committed: Dictionary = d.plan.duplicate(true)
+		h.advance(0.63 if early else 0.36)
+		await h.snapshot("nemesis-fake" if early else "nemesis-link")
+		d.restart_cut()
+		assert(d.plan==committed)
+		h.advance(d.wind-d.phase+0.009)
+		h.parry(-1)
+		if not early:
+			assert(d.boxing and d.plan.rush and d.mode=="brace")
+			h.advance(d.wind)
+			h.glove_response(-1)
+		assert(d.mode=="reply")
+		h.tap(h.body(0))
+		assert(t.you==4)
+	begin(90)
+	sword_plan(8)
+	var rival = d.tactics.rival
+	rival.remembered = 3
+	d.tactics.misses = 2
+	rival.escalate(d.tactics)
+	assert(not rival.read_sword(d))
+	d.tactics.misses = 0
+	rival.escalate(d.tactics)
+	d.plan.answer = 1
+	assert(not rival.read_sword(d))
+	print("PASS Nemesis learned lead, cooldown, relief, committed answer, range switch and recovery")
 
 func pressure_checks():
 	for i in 6:

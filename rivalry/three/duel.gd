@@ -267,9 +267,11 @@ func prepare():
 			plan.answer = 0
 			plan.guard = 0
 			plan.fake = Feint.BLADE
-		elif mixed and not tactics.rival.reserve_chain(self) and not tactics.rival.charge(self):
-			read_defence()
-			tactics.rival.plan_attack(self)
+		elif mixed:
+			var rival = tactics.rival
+			if not rival.read_sword(self) and not rival.reserve_chain(self) and not rival.charge(self):
+				read_defence()
+				rival.plan_attack(self)
 	tactics.rival.chain(self)
 	if plan.has("fake"):
 		# A remembered centre tap must still produce a visible shield.
@@ -456,13 +458,8 @@ func drag(p: Vector2):
 		if stroke.length()>=36*unit and gesture==0:
 			if absf(stroke.x)>absf(stroke.y)*1.35: gesture = Tactics.SWEEP
 			elif absf(stroke.y)>absf(stroke.x)*1.35: gesture = Tactics.CHOP
-		# Steel.crossing deliberately ignores nearly parallel strokes. A full
-		# swipe through the visible blade can still be evidence of a bad read.
-		if not boxing and not ranged and tactics.rival.level==6 and phase>=OPEN and wrong_axis==Vector2.ZERO and stroke.length()>=36*unit:
-			var axis := stroke.normalized()
-			var edge := steel.edge[0].direction_to(steel.edge[1])
-			if absf(axis.cross(edge))<MIN_CROSS and Geometry2D.segment_intersects_segment(trace[0],p,steel.edge[0],steel.edge[1])!=null:
-				wrong_axis = axis
+		if not boxing and not ranged and tactics.rival.level==6 and phase>=OPEN and wrong_axis==Vector2.ZERO:
+			observe_attempt(p,stroke)
 	if ranged:
 		shot.drag(self,p)
 		return
@@ -508,6 +505,19 @@ func drag(p: Vector2):
 		anchor = pending
 		caught = phase
 		deflect()
+
+# Nearly parallel swipes cannot parry. A long stroke through the incoming
+# line at screen centre can also precede the moving blade by a few frames.
+# This observes the attempt only. Steel.crossing still decides actual hits.
+func observe_attempt(p: Vector2, stroke: Vector2):
+	if stroke.length()<36*unit or clock-sample_time>0.12: return
+	var axis := stroke.normalized()
+	var edge := steel.edge[0].direction_to(steel.edge[1])
+	if absf(axis.cross(edge))>=MIN_CROSS: return
+	var nearest := Geometry2D.get_closest_point_to_segment(screen/2,trace[0],p)
+	var swept_centre := stroke.length()>=90*unit and nearest.distance_to(screen/2)<=18*unit
+	if swept_centre or Geometry2D.segment_intersects_segment(trace[0],p,steel.edge[0],steel.edge[1])!=null:
+		wrong_axis = axis
 
 func deflect():
 	parry_axis = Vector2.ZERO
