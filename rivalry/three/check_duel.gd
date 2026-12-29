@@ -596,6 +596,7 @@ func combined(win: bool):
 		await page_tap("earned")
 		await snapshot("jade")
 		await page_tap("result")
+		assert(game.scraps.revealed==game.scraps.stamps.size() and game.scraps.elapsed>1.8)
 	await page_tap("album")
 	await snapshot("album-"+str(win))
 	await page_tap("8")
@@ -610,6 +611,38 @@ func combined(win: bool):
 		await snapshot("umbrella")
 	game.mixed = false
 	print("Mixed match win=",win," sword leads=",leads)
+
+func first_point():
+	game.mixed = true
+	for branch in Memory.PATHS.size():
+		var m := Memory.new()
+		m.data.calm = branch==2
+		for n in 10: m.record(true,false)
+		game.record = m
+		game.scraps.offer(game,true)
+		game.scraps.mid_round = false
+		if not m.data.calm: advance(0.9)
+		await get_tree().process_frame
+		if picture: await RenderingServer.frame_post_draw
+		var choices: Dictionary = game.scraps.buttons
+		assert(choices.size()==4 and choices.has("continue"))
+		for path in Memory.PATHS: assert(choices.has(path[0]))
+		var key: String = Memory.PATHS[branch][0]
+		var target: Vector2 = choices[key].get_center()
+		m.warning = "Unable to save · practice only"
+		tap(target)
+		assert(m.points()==1 and m.data.news and game.scraps.page=="reward")
+		m.warning = ""
+		tap(target,3)
+		tap(target,3)
+		assert(game.scraps.page=="demo" and m.data.skills==[key] and not m.data.news)
+		assert(m.points()==0 and game.tricks.path==branch)
+		advance(0.9)
+		await snapshot("first-trick-%d"%branch)
+		await page_tap("continue")
+	game.tricks.path = 0
+	game.mixed = false
+	game.record = Memory.new()
 
 func carry_over():
 	var base := "res://test-round-build3-%s-" % Time.get_ticks_usec()
@@ -1500,6 +1533,7 @@ func run(room):
 		await timing()
 		await combined(false)
 		await combined(true)
+		await first_point()
 		await carry_over()
 		await replay_choices()
 		learned_swipe()

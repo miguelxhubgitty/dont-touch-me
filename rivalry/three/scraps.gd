@@ -14,6 +14,7 @@ var elapsed := 0.0
 var latest := -1
 var stamps: Array[int] = []
 var revealed := 0
+var result_seen := false
 var selected := -1
 var buttons := {}
 var prize := ""
@@ -35,11 +36,14 @@ func earn(d,id: int):
 
 func show(d,name: String):
 	page = name
-	if name=="result":
-		revealed = 0
-		if not d.challenges.won.is_empty() or d.tempo.rank_id(d.record.data)>d.tempo.prior_rank:
-			d.cue("prize",1.08)
 	elapsed = 0
+	if name=="result":
+		revealed = stamps.size() if result_seen else 0
+		if result_seen:
+			elapsed = stamp_delay(d)+0.45*stamps.size()+0.54
+		elif not d.challenges.won.is_empty() or d.tempo.rank_id(d.record.data)>d.tempo.prior_rank:
+			d.cue("prize",1.08)
+		result_seen = true
 	buttons.clear()
 	d.clear_pointer()
 	d.hud.queue_redraw()
@@ -143,6 +147,8 @@ func press(d,p: Vector2):
 				d.hud.queue_redraw()
 		M.TOY,M.LONGER,M.REBOUND,M.DECOY,M.WIDE,M.MASTER,M.RESCUE,M.REFLECT,M.SLAP,M.DOUBLE,M.BREAK,M.RIPOSTE:
 			if d.record.unlock(key):
+				for branch in M.PATHS.size():
+					if key in M.PATHS[branch]: d.tricks.path = branch
 				details_from = ""
 				prize = key
 				show(d,"demo")
@@ -158,8 +164,8 @@ func press(d,p: Vector2):
 func at(d,x,y) -> Vector2:
 	return d.screen/2+Vector2(x,y)*d.unit
 
-func button(d,key: String,text: String,x,y,w,active := false):
-	var rect := Rect2(at(d,x-w/2,y-21),Vector2(w,42)*d.unit)
+func button(d,key: String,text: String,x,y,w,active := false,height := 42.0):
+	var rect := Rect2(at(d,x-w/2,y-height/2),Vector2(w,height)*d.unit)
 	buttons[key] = rect
 	paint_button(d,rect,text,active)
 
@@ -179,14 +185,17 @@ func dare(m: Dictionary) -> String:
 func goal(d) -> String:
 	var m: Dictionary = d.record.data
 	if m.skills.size()==M.MAX_SKILLS: return "All tricks learned · %d hits" % m.touches
-	if d.record.points()>0: return "%d saved  ·  %d hits to next point"%[d.record.points(),10-m.touches%10]
 	var need: int = 10-m.touches%10
+	var points: int = d.record.points()
+	if points>0:
+		if d.mode=="hit" and need==10: return "10 hits · Skill point earned!"
+		var ready := "1 point ready" if points==1 else "%d points ready"%points
+		return "%s  ·  %d %s to next"%[ready,need,"hit" if need==1 else "hits"]
 	return "%d more %s for a skill point" % [need,"hit" if need==1 else "hits"]
 
 func progress(d,y: float,animated: bool):
 	if d.record.data.skills.size()==M.MAX_SKILLS: return
 	var total: int = d.record.data.touches%10
-	if d.record.points()>0 and total==0: total = 10
 	var live: float = elapsed if animated and not d.record.data.calm else 1.8
 	for i in 10:
 		var pressed := smoothstep(0.045*i,0.045*i+0.18,live) if i<total else 0.0
@@ -345,7 +354,10 @@ func draw(d):
 		progress(d,32,true)
 		if reward:
 			buttons["earned"] = Rect2(at(d,-171,34),Vector2(342,36)*d.unit)
-			d.label(at(d,0,52),"View reward  ·  "+d.challenges.REWARDS[d.challenges.won[0]]+"  >",GREEN,16)
+			var extra: int = d.challenges.won.size()-1
+			var title_reward: String = d.challenges.REWARDS[d.challenges.won[0]]
+			if extra>0: title_reward += " + %d more"%extra
+			d.label(at(d,0,52),"View  ·  "+title_reward+"  >",GREEN,16)
 		elif not d.tactics.surrendered and d.tactics.you==0:
 			var tip := "After a block, tap him before he recovers."
 			if d.tactics.blocks==0: tip = "Swipe through the arrows when they appear."
@@ -365,7 +377,7 @@ func draw(d):
 func key_burst(d,centre: Vector2,t: float):
 	var u := smoothstep(0,0.54,t)
 	var h: Node2D = d.hud
-	h.draw_set_transform(centre,TAU*u-0.81,Vector2.ONE*d.unit*(0.63+u))
+	h.draw_set_transform(centre,TAU*u,Vector2.ONE*d.unit*(0.63+u))
 	h.draw_circle(Vector2.ZERO,36,GOLD,true,-1,true)
 	h.draw_circle(Vector2.ZERO,30,PAPER,true,-1,true)
 	for ray in 9:
@@ -382,12 +394,26 @@ func demo_card(d,t: float):
 		d.label(at(d,0,42),"Tap the yellow button, then poke him.",GREEN,16)
 	else:
 		var a := 0.0 if d.record.data.calm else sin(PI*smoothstep(0,1.35,t))
-		icon(d,at(d,0,-72),0 if prize in M.PATHS[1] else 1,1.35+0.27*a,t)
-		d.label(at(d,0,39),d.tricks.TIP[prize],GREEN,16)
+		if prize in [M.WIDE,M.SLAP]:
+			var h: Node2D = d.hud
+			if prize==M.WIDE:
+				h.draw_set_transform(at(d,27,-72),-0.54+0.45*a,Vector2.ONE*d.unit*0.45)
+				d.Player.blade(h,false)
+			else:
+				h.draw_set_transform(at(d,-36+36*a,-90),-0.27+0.36*a,Vector2.ONE*d.unit*0.81)
+				d.Player.glove(h)
+			h.draw_set_transform(Vector2.ZERO)
+		else:
+			icon(d,at(d,0,-72),0 if prize in M.PATHS[1] else 1,1.35+0.27*a,t)
+		d.label(at(d,0,36),d.tricks.TIP[prize],GREEN,16)
 		var limit := 2 if prize in [M.WIDE,M.MASTER] else 1
-		d.label(at(d,0,72),"%d per match"%limit,INK,15)
-	d.label(at(d,0,0),d.tricks.HELP[prize],INK,17)
-	button(d,"tree" if details_from!="" else back,"Back to the duel" if details_from=="" and back=="continue" and mid_round else "Got it",0,126,216,true)
+		d.label(at(d,0,63),"%d per match"%limit,INK,15)
+	var description: String = d.tricks.HELP[prize]
+	if prize==M.TOY: description = "Interrupt a heavy, punch, combo or guard"
+	d.label(at(d,0,0),description,INK,17)
+	if details_from=="" and d.record.data.skills.size()==1:
+		d.label(at(d,0,94),"Ready now" if d.paused or (mid_round and back=="continue") else "Ready for your next duel",GREEN,15)
+	button(d,"tree" if details_from!="" else back,"Back to the duel" if details_from=="" and back=="continue" and mid_round else "Got it",0,138,216,true)
 
 # A short preview on the reward page itself. Let the player see the
 # wind-up, his attention move, a longer roll and the second chance.

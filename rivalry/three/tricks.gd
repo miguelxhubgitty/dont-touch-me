@@ -3,7 +3,7 @@ extends RefCounted
 const M := preload("memory.gd")
 const LABELS := ["Distraction","Defence","Counter"]
 const HELP := {
-	M.TOY:"Interrupt a heavy, punch, combo or guard",
+	M.TOY:"Distract him during an attack",
 	M.LONGER:"Keep his attention 0.9 s longer",
 	M.REBOUND:"The duck bounces back for a poke",
 	M.DECOY:"Fake the first duck he would kick",
@@ -18,7 +18,7 @@ const HELP := {
 }
 const TIP := {
 	M.DECOY:"Even a wary rival follows the fake hand.",
-	M.WIDE:"Watch the steel slow just before impact.",
+	M.WIDE:"The sword slows just before impact.",
 	M.MASTER:"Gold strikes now start 0.09 seconds sooner.",
 	M.RESCUE:"One late miss becomes a neutral turn.",
 	M.REFLECT:"You still have to touch the balloon.",
@@ -49,6 +49,37 @@ func use(d,item: String) -> bool:
 	until = d.clock+0.63
 	return true
 
+# There are only three possible first purchases. Show their purpose together
+# before the full tree matters. The buttons use the normal purchase path.
+func first_choice(d,s,t: float):
+	var points: int = d.record.points()
+	d.label(s.at(d,0,-150),"Choose your first trick",s.INK,25)
+	var detail := "10 hits earned you a skill point" if points==1 else "%d points saved · Each trick costs 1"%points
+	d.label(s.at(d,0,-119),detail,s.GREEN,16)
+	var cards := StyleBoxFlat.new()
+	cards.bg_color = Color("f4e8d5")
+	cards.set_corner_radius_all(roundi(18*d.unit))
+	for i in M.PATHS.size():
+		var y := -68+74*i
+		var item: String = M.PATHS[i][0]
+		var bump := 0.0 if d.record.data.calm else sin(PI*smoothstep(0.54+0.09*i,0.9+0.09*i,t))
+		d.hud.draw_style_box(cards,Rect2(s.at(d,-207,y-33),Vector2(414,66)*d.unit))
+		var pos: Vector2 = s.at(d,-163,y-6*bump)
+		if item==M.TOY:
+			d.pastime.duck(d.hud,pos,0.81*d.unit,t)
+		elif item==M.WIDE:
+			d.hud.draw_set_transform(pos+Vector2.RIGHT*9*d.unit,-0.45-0.27*bump,Vector2.ONE*0.207*d.unit)
+			d.Player.blade(d.hud,false)
+		else:
+			d.hud.draw_set_transform(pos-Vector2.DOWN*9*d.unit,0.18+0.27*bump,Vector2.ONE*0.45*d.unit)
+			d.Player.glove(d.hud)
+		d.hud.draw_set_transform(Vector2.ZERO)
+		var purpose: String = ["Distract him, then poke","More time to parry twice","Swipe in after a punch"][i]
+		d.label(s.at(d,-9,y-11),"Wind-up Duck" if item==M.TOY else item,s.INK,19)
+		d.label(s.at(d,-9,y+12),purpose,s.GREEN,15)
+		s.button(d,item,"Learn",153,y,90,true,51)
+	s.button(d,s.back,"Save for later",0,145,207)
+
 func draw(d,s,t: float):
 	var m: Dictionary = d.record.data
 	var points: int = d.record.points()
@@ -58,8 +89,12 @@ func draw(d,s,t: float):
 		s.demo_card(d,t)
 		return
 	if reveal and t<0.54 and not m.calm:
-		d.label(s.at(d,0,-117),name,s.INK,27)
+		d.label(s.at(d,0,-126),name,s.INK,27)
 		s.key_burst(d,s.at(d,0,0),t)
+		d.label(s.at(d,0,126),"10 hits landed",s.GREEN,18)
+		return
+	if reveal and m.skills.is_empty() and points>0:
+		first_choice(d,s,t)
 		return
 	d.label(s.at(d,-81,-153),name,s.INK,22)
 	d.label(s.at(d,102,-153),"%d available"%points,s.GREEN,16)

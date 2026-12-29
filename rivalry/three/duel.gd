@@ -733,6 +733,7 @@ func press(p: Vector2):
 		scraps.latest = -1
 		scraps.stamps.clear()
 		scraps.selected = -1
+		scraps.result_seen = false
 		greeting = record.data.bet
 		if mixed and greeting==0 and absi(record.data.lean)>=5: greeting = signi(record.data.lean)
 		tactics = Tactics.new(opening,record.data.known,greeting,record.data.pair)
