@@ -459,7 +459,17 @@ func combined(win: bool):
 	game.change("reading")
 	game.pose()
 	var id := 3 if win else -1
+	assert(game.entry_cue()==0)
+	if not win:
+		advance(4.5)
+		assert(game.entry_cue()==1.0)
+		await snapshot("entry-poke")
+		advance(4.5)
+		assert(game.entry_cue()==0)
+		tap(Vector2(36,72)*game.unit,id)
+		assert(game.mode=="reading" and game.entry_cue()==1.0)
 	tap(game.screen/2,id)
+	assert(game.entry_cue()==0)
 	advance(1.36)
 	var leads := []
 	for turn in 10:

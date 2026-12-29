@@ -346,6 +346,10 @@ func draw(d):
 		if reward:
 			buttons["earned"] = Rect2(at(d,-171,34),Vector2(342,36)*d.unit)
 			d.label(at(d,0,52),"View reward  ·  "+d.challenges.REWARDS[d.challenges.won[0]]+"  >",GREEN,16)
+		elif not d.tactics.surrendered and d.tactics.you==0:
+			var tip := "After a block, tap him before he recovers."
+			if d.tactics.blocks==0: tip = "Swipe through the arrows when they appear."
+			d.label(at(d,0,52),tip,GREEN,16)
 		elif d.tempo.best>d.tempo.old_best and d.tempo.best>=3:
 			d.label(at(d,0,52),"New record  ·  %d blocks in a row"%d.tempo.best,GREEN,15)
 		else: d.label(at(d,0,52),d.challenges.result(m,t),GREEN,15)

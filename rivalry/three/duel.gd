@@ -40,6 +40,7 @@ var early_swings := 0
 var took_bait := false
 var feedback := ""
 var feedback_until := 0.0
+var entry_cue_until := 0.0
 var wary := false
 var sent_back := false
 var visit := 0
@@ -696,7 +697,11 @@ func press(p: Vector2):
 			trace.append(p)
 			sample_time = clock
 		return
-	if mode=="reading" and on_body(p):
+	if mode=="reading" and not on_body(p):
+		if mixed: entry_cue_until = clock+3.6
+		return
+	if mode=="reading":
+		entry_cue_until = 0.0
 		buckler.spent = false
 		buckler.raised = false
 		buckler.missed = false
@@ -1244,6 +1249,14 @@ func remark(bet: int) -> String:
 		Tactics.SINGLE: return "You keep breaking my pairs."
 	return "First to 10 · Block, then tap him" if mixed else "First to 10"
 
+func entry_cue() -> float:
+	if mode!="reading" or not mixed or practice_feints: return 0.0
+	var left := entry_cue_until-clock
+	if left>0: return smoothstep(0.0,0.54,left)
+	var m := record.data
+	if m.victories+m.losses+m.touches+m.blocks>0: return 0.0
+	return smoothstep(3.6,4.14,phase)*(1.0-smoothstep(7.2,7.74,phase))
+
 func draw_hud():
 	if scraps.page!="":
 		scraps.draw(self)
@@ -1270,6 +1283,9 @@ func draw_hud():
 	if mode=="reading":
 		if mixed:
 			challenges.relax(self)
+			var invite := entry_cue()
+			if invite>0:
+				label(screen/2+Vector2.DOWN*108*unit,"Poke him to start a duel",Color(TEAL,invite),18)
 			var return_gag: int = record.data.souvenir
 			if record.data.tricked: return_gag = 5
 			elif return_gag!=8:
@@ -1334,6 +1350,8 @@ func draw_hud():
 		"notice": hint = remark(greeting)
 		"brace","cut":
 			# Name the gesture when the target accepts it, in sync with the guide.
+			if mixed and record.data.blocks==0 and trick==Feint.NONE and (mode=="brace" or phase<OPEN):
+				hint = "Watch the glove" if boxing else "Watch the sword"
 			if cut>0 or plan.get("rush",false): hint = "Again!"
 			elif plan.get("counter",false): hint = "He counters!"
 			if help and mode=="cut" and phase>=OPEN:
@@ -1370,6 +1388,12 @@ func draw_hud():
 		"reply":
 			color = TEAL
 			hint = "Tap the open side!" if guard else ("Perfect! Tap him!" if perfect else "Tap him!")
+			if mixed and not guard and record.data.touches==0:
+				hint = "Tap him now to score!"
+				var target := camera.unproject_position(rig.actor.to_global(Vector3(0,0.72,0.72)))
+				var radius := 15.0 if record.data.calm else lerpf(27,15,smoothstep(0,0.36,phase))
+				hud.draw_arc(target,radius*unit,0,TAU,36,Model.IVORY,2.7*unit,true)
+				hud.draw_circle(target,4.5*unit,Model.BRASS,true)
 			if buckler.raised: hint = "Tap the gap or wait for his bash"
 			if guard and baited: hint = "Fooled him! Tap the gap"
 			if guard and tricks.ready(self,Memory.BREAK): hint = "Swipe the shield or tap the gap"
