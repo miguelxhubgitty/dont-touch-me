@@ -17,7 +17,10 @@ func check(ok: bool, message: String) -> void:
 
 func run() -> void:
 	audio_cleanup.attach(self)
-	check(ProjectSettings.get_setting("display/window/handheld/orientation") == 1, "portrait orientation configured")
+	# Keep a portrait reference canvas and let the duel rotate on handhelds.
+	check(ProjectSettings.get_setting("display/window/handheld/orientation") == DisplayServer.SCREEN_SENSOR, "handhelds support portrait and landscape")
+	check(ProjectSettings.get_setting("display/window/size/viewport_width") < ProjectSettings.get_setting("display/window/size/viewport_height"), "portrait reference canvas")
+	check(ProjectSettings.get_setting("display/window/stretch/aspect") == "expand", "expand the canvas for both orientations")
 	check(ProjectSettings.get_setting("display/window/stretch/mode") == "canvas_items", "responsive canvas stretch")
 	check(not ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch"), "no duplicate emulated mouse taps")
 	check(not ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse"), "no duplicate emulated touch taps")

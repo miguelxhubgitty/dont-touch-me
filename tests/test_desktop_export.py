@@ -10,6 +10,21 @@ from release.tools import release
 
 
 class DesktopExports(unittest.TestCase):
+    def test_duel_entry_alone_is_not_a_playable_pack(self):
+        with ZipFile(io.BytesIO(), 'w') as pack:
+            pack.writestr('rivalry/app.tscn', b'scene')
+            pack.writestr('rivalry/app.gd', b'entry')
+            with self.assertRaisesRegex(RuntimeError, 'three/duel'):
+                release.check_duel_resources(pack)
+            for name in ('duel', 'exchange', 'tempo'):
+                path = 'rivalry/three/' + name + '.gd'
+                pack.writestr(path + '.remap', f'[remap]\npath="res://{path}c"')
+            with self.assertRaisesRegex(RuntimeError, 'three/duel'):
+                release.check_duel_resources(pack)
+            for name in ('duel', 'exchange', 'tempo'):
+                pack.writestr('rivalry/three/' + name + '.gdc', b'compiled')
+            release.check_duel_resources(pack)
+
     def test_filters_keep_desktop_adapter_out_of_mobile_and_web(self):
         presets = (release.ROOT / 'export_presets.cfg').read_text()
         with patch.object(release, 'private_alpha', return_value=True), patch.object(
@@ -65,11 +80,12 @@ class DesktopExports(unittest.TestCase):
     def test_clean_exit_in_limited_room_is_a_failure(self):
         runner = object.__new__(release.Release)
         with patch.object(runner, 'run') as run:
-            for log in ('Godot Engine\n', 'DTM_PLAYER_READY\nSCRIPT ERROR: failed'):
+            for log in ('Godot Engine\n', 'DTM_PLAYER_READY\n', 'DTM_DUEL_READY\n',
+                        'DTM_PLAYER_READY\nDTM_DUEL_READY\nSCRIPT ERROR: failed'):
                 run.return_value = (0, log)
                 with self.assertRaisesRegex(RuntimeError, 'full player'):
                     runner.player_smoke(Path('game.exe'), 'windows')
-            run.return_value = (0, 'DTM_PLAYER_READY\n')
+            run.return_value = (0, 'DTM_DUEL_READY\nDTM_PLAYER_READY\n')
             runner.player_smoke(Path('game.exe'), 'windows')
             self.assertIn('--verify-player', run.call_args.args[0])
             self.assertFalse(Path(run.call_args.kwargs['profile']).exists())

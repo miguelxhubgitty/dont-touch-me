@@ -1,6 +1,6 @@
 # Apple App Privacy — owner review draft
 
-Based on the same Alpha 0.1.2 local storage review as `DATA_SAFETY.md`. No iOS binary has been built on this Windows PC.
+Alpha 0.2.0 stores duel history, unlocks, settings and counters for familiar player responses on the device. It keeps the earlier companion record separate. See `DATA_SAFETY.md` and verify the final iOS archive on the Mac.
 
 ## Proposed declarations
 
