@@ -1,6 +1,6 @@
 # Rivalry experiment
 
-**Current playtest** · [Build 7.6 · Sword direction and readability](#build-76--sword-direction-and-readability). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … for Settings, your record or surrender. For all eight sword leads in one practice match, run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD -Fresh`.
+**Current playtest** · [Build 7.7 · Edge-first grip](#build-77--edge-first-grip). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … for Settings, your record or surrender. For all eight sword leads in one practice match, run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD -Fresh`.
 
 ## Approved revision — original performance
 
@@ -713,3 +713,11 @@ The owner chose B in the rendered comparison, with a hint of C during wind-up, f
     Test the projected guard, actual tip and swipe line from every lane.
 
 Check normal and heavy attacks, chains, interruptions, both orientations, mouse and simulated touch. Keep the timing, damage, progression, profile format and existing playtests intact. No merge or release.
+
+### Build 7.7 verification · December 28
+
+b0051ca implements the preview choice. In strokes.gd, grip rotates the cutting edge and accounts for the offset tip. Level keeps the horizontal hand arc level in the player view. In duel.gd, screen_point projects the swipe target from that geometry. Check_duel now checks the actual blade plane as well as the projected path. The old path tests alone could pass with the broad face toward the player.
+
+At first a flank attack left 7.9 logical pixels to the edge in portrait. Bringing the starting hand inward left 14.8. The upright guard also brushed the landscape score dots on the upstroke. Lowering that sweep and shortening its lunge cleared the score without changing the attack clock. The downward grip clears the floor.
+
+Passed rendered Godot 4.7.2 checks for all eight attacks from three positions in both layouts, mouse and simulated touch, feints, chains, heavy blows and interruptions. Both isolated Windows profiles launched both ways. Fast passed 15 suites and 12 scenarios. The paired 60 fps video shows scripted poses and intentional misses. Physical touch and human feel await review. No merge or release.
