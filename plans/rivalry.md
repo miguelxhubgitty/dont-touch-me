@@ -770,3 +770,31 @@ Windows player profiles launched in both orientations. For an ordinary duel use 
 - The fast tier passed 15 suites and 12 scenarios. The packaging unit run passed 68 checks and skipped two that require prior real release artifacts. No release suite, final typography, production signing or uploads.
 
 **Before a release decision** observe the five newcomers above and review challenge on actual devices. Verify the upgrade from a real installed Alpha on each supported platform. The private QA sound cache has 43 takes for 21 actions. The ordinary export workflow checks duel resources but does not stage that cache. Review the intended sound bank, rights and notices and verify the actual packaged actions. The current catalog and listings still describe a previous Alpha, and the content questionnaire says there is no combat. Review combat disclosures, screenshots, privacy text, release numbers and channel requirements on the authorized release path. The draft remains open.
+
+## Build 8.5 · Nemesis learns a habit
+
+Owner approved A–E on the experimental branch, December 29. No release work. Keep the eight approved sword trajectories, lower bands, hit geometry, pause and recovery, slower play, skill economy, saves and existing weapon set. Isolate the new choices to the top opponent band in mixed duels.
+
+Nine normal-speed rendered games on Build 8 used screen-driven inputs. In two of them, repeating the same two mouse strokes deflected all 26 live sword cuts across all eight directions. Simulated touch was less successful. Of 98 sword exchanges, only two used an explicit feint and none ended in a punch. These are observations of input strategies. Human difficulty is still open.
+
+- A. In duel.gd a full wrong-angle crossing advises another attempt. Remember repeated pairs of deliberate, different strokes on completed sword defenses. A single correction or a small movement should never summon a counter. On a suitable later turn he can show the sword, pull it away with a delighted expression if fooled and jab. Tap his glove to beat it.
+- B. In prepare, reserve_chain and charge currently take priority over read_defence. Give an earned read a bounded chance to take the lead before those reservations. Reuse the existing feints, short weapon transitions, shield and gesture responses. Commit before the tell. No stacking an extra blow onto a five-cut chain.
+- C. In brace all heavies currently add 0.63 seconds. Give the charge two visible rhythms, one direct, one with a held crouch. Preserve the two-point warning, caps, late-match protection, recovery, and live window.
+- D. At present a wrong angle can still earn a perfect and break a combo on the same cut. A corrected block remains a block. Reserve gold, combo breaks and the perfect-related skills for clean timed parries. Do not spend a skill on a disqualified correction.
+- E. From eight apiece, a recent repeated cheek or defensive habit should matter on the deciding exchanges. Reuse the visible guard, bluff or follow-up. Leave a real opening for a switch, a clean perfect or a player who waits for the committed move.
+
+```text
+on qualifying sword contact
+    remember a substantial wrong approach for this cut only
+    if a later contact succeeds, block and remember the completed pair
+    award a perfect only for an eligible clean response at the usual timing
+before the next exchange
+    respect recovery, prior commitments, practice and cooldowns
+    if a repeated pair is due, prepare sword decoy into tap-only jab
+    otherwise consider a last-point cheek read or a learned sword response
+    otherwise use normal attack selection and vary the heavy preparation
+on pause or resize
+    re-cue the same decision without charging twice or treating lost input as a habit
+```
+
+Check clean and corrected blocks, skills, misses, counterplay, both inputs, both layouts, varying charge timing, rotation and rematches. Compare repeat vs aimed approaches on the same seeds, inspect rendered games at normal speed and check the Windows player independently. Report scripted, desktop and physical-device evidence separately.
