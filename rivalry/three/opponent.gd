@@ -152,7 +152,7 @@ func read_sword(d) -> bool:
 	var a: Dictionary = d.plan
 	var turn: int = d.exchanges
 	if level!=6 or not pressure or a.easy or a.answer or turn<4: return false
-	if turn<t.next_trick or turn-last_read<4: return false
+	if turn<t.next_trick or turn-last_read<(2 if t.close_match() else 4): return false
 	var early: bool = remembered>=2 or d.early_swings>=2
 	var steady: bool = d.parry_run>=3 or fast_replies>=2 or perfects>=2
 	var switch_ok: bool = steady and turn-last_chain>=3 and turn-t.last_close>=2
@@ -248,6 +248,9 @@ func plan_attack(d):
 			remembered = maxi(0,remembered-2)
 		return
 	if d.boasting or a.has("counter"): return
+	# Let a recent cheek prediction stand alone. The opposite side stays
+	# open, and the player can still end the exchange with a clean perfect.
+	if a.guard and t.close_match(): return
 	if not d.boxing and a.has("finish"):
 		prepare_pair(d)
 		return

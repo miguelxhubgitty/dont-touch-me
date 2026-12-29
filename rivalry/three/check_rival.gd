@@ -173,6 +173,7 @@ func checks(host):
 	await learned_opener()
 	await heavy_rhythm()
 	await clean_parries()
+	await closing_reads()
 	begin(0)
 	d.mixed = false
 	d.change("reading")
@@ -392,6 +393,46 @@ func clean_parries():
 		assert(d.mode=="reply" and d.perfect and d.tactics.blob==0)
 	id = -1
 	print("PASS Nemesis correction keeps the block, clean gold, shortened combo and perk accounting")
+
+func closing_reads():
+	for side in [-1,1]:
+		for score in [8,9]:
+			begin(90)
+			var t = d.tactics
+			t.you = score
+			t.blob = 7
+			t.gloves = 2
+			t.throws = 1
+			t.previous_range = t.FAR
+			d.exchanges = 13
+			t.observe(side)
+			t.observe(side)
+			assert(t.next_guess()==0)
+			t.blob = score
+			assert(t.next_guess()==side and t.hunch()==0)
+			d.prepare()
+			assert(d.plan.guard==side and not d.plan.has("fake") and not d.plan.has("heavy"))
+			h.advance(0.27)
+			if score==9: await h.snapshot("decider-look-%d"%side)
+			h.advance(d.wind)
+			t.observe(-side)
+			assert(d.plan.guard==side)
+			h.parry(id)
+			assert(d.mode=="reply" and d.guard==side and not d.behind_guard(h.body(-side)))
+			if score==9: await h.snapshot("decider-shield-%d"%side)
+			h.tap(h.body(side if score==8 else -side),id)
+			if score==8:
+				assert(d.mode=="guarded" and t.you==8 and t.blob==8)
+				assert(t.distance(15,1)==t.CLOSE and t.counter)
+			else:
+				assert(d.mode=="hit" and t.you==10 and t.blob==9)
+		begin(72)
+		d.tactics.you = 9
+		d.tactics.blob = 9
+		d.tactics.observe(side)
+		d.tactics.observe(side)
+		assert(d.tactics.next_guess()==0)
+	print("PASS Nemesis 8-8 catch, boxing counter, 9-9 switch, committed shield and lower bands")
 
 func pressure_checks():
 	for i in 6:

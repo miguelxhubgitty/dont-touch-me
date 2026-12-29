@@ -349,7 +349,7 @@ func choose_gloves() -> Dictionary:
 		chosen.counter = true
 		chosen.hand = tactics.covered_side
 		return chosen
-	var guess := tactics.hunch()
+	var guess := tactics.next_guess()
 	var ready := not easy and exchanges>=tactics.next_trick
 	# Commit the response before the first glove lifts. A player can
 	# deliberately teach the wrong habit and change direction on him.

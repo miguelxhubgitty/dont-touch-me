@@ -23,6 +23,12 @@ static func act(d,p) -> float:
 				p.lid *= 1-0.81*prep
 				p.lean -= 0.18*prep*strength
 				p.glare *= 1-prep
+			elif d.plan.get("guard",0) and d.tactics.close_match() and d.cut==0:
+				# His usual match-point stare gives way to a tell on the cheek
+				# he has already chosen. The look settles before the live swing.
+				p.gaze += d.plan.guard*0.216*prep
+				p.lid *= 1-0.54*prep
+				p.lean += d.plan.guard*0.09*prep*strength
 			elif d.tempo.offered:
 				p.gaze += d.record.data.rush_side*0.144*prep
 				p.lid *= 1-0.36*prep

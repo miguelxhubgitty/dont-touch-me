@@ -69,6 +69,16 @@ var surrendered := false
 func over() -> bool:
 	return surrendered or you>=GOAL or blob>=GOAL
 
+func close_match() -> bool:
+	return rival.level==6 and mini(you,blob)>=GOAL-2 and not over()
+
+func next_guess() -> int:
+	# At match point the most recent pair of clear taps beats an older bet.
+	# Keep this short read out of the next visit's saved hunch.
+	if close_match() and replies.size()>=2 and replies[-1] and replies[-1]==replies[-2]:
+		return replies[-1]
+	return hunch()
+
 func hunch() -> int:
 	if inherited and not over(): return inherited
 	if broken>=2: return SINGLE
@@ -178,7 +188,7 @@ func decide(x: float) -> Dictionary:
 	var cuts := [lead]
 	var easier := relief()
 	var ready := turns-last_answer>2 if real_turn==0 else real_turn>=next_trick
-	var answer := hunch() if ready and not easier else 0
+	var answer := next_guess() if ready and not easier else 0
 	# The centre is a short-term read. Pick the shield side from his
 	# committed stance and leave the opposite cheek clear.
 	if not easier and pressing() and ready and replies.size()==4 and replies.count(0)>=3 and answer!=SINGLE:
