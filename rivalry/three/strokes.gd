@@ -1,6 +1,12 @@
 extends RefCounted
 ## Joint angles in radians. The fist orbits the shoulder. The rigid weapon's
 ## local +Z runs from pommel to tip. A positive dip lowers the point.
+const Blade := preload("model.gd")
+const EYE := Vector3(0,1.27,4.86)
+const LOOK := Vector3(0,1,0)
+const ARM := 1.026
+const GUARD := 0.252
+
 class Pose:
 	var twist := 0.0
 	var yaw := 0.0
@@ -45,6 +51,7 @@ static func drawn() -> Pose:
 	return p
 
 static func loaded(d: Vector2, lane: float) -> Pose:
+	if d.y!=0: return aligned(d,0.0,lane,true)
 	var p := Pose.new()
 	var side := -d.x if d.x!=0 else d.y
 	p.twist = side*0.954
@@ -53,21 +60,9 @@ static func loaded(d: Vector2, lane: float) -> Pose:
 	p.shift = side*0.135
 	p.lean = side*0.216
 	p.squash = 0.117
-	if d.y>0:
-		p.lift = 0.81 if d.x==0 else 1.17
-		p.twist = side*(0.72 if d.x==0 else 0.99)
-		p.yaw = side*1.17
-		p.dip = -0.684 if d.x==0 else -0.945
-		p.squash = -0.054
-	elif d.y<0:
-		p.lift = 0.765
-		p.yaw = side*1.854
-		p.dip = 0.135
-		p.squash = 0.198
-		p.twist = side*0.936
 	p.roll = PI/2+0.9*p.yaw
 	p.gaze = side*0.063
-	p.shift -= lane*(0.9 if d.y<0 else 0.45)
+	p.shift -= lane*0.45
 	return p
 
 # A in the comparison keeps the old rightward stroke.
@@ -90,76 +85,85 @@ static func original(u: float) -> Pose:
 # across the view at impact. Straight cuts need less travel toward the lens
 # than a wide horizontal because the grip already reaches farther forward.
 static func swing(d: Vector2, u: float, lane: float) -> Pose:
+	if d.y!=0: return aligned(d,u,lane)
 	var p := Pose.new()
 	var arc := u*(1.0+0.18*(1.0-u))
-	var down := d.y>0
-	if d.y==0:
-		# The original C stroke, reflected for a backhand.
-		var bow := sin(PI*u)
-		p.twist = d.x*(-0.774+1.80*arc)
-		p.yaw = d.x*(-1.152+0.396*u)
-		p.dip = -0.261+0.081*bow-0.009*u
-		p.roll = d.x*lerpf(PI/2-0.9*1.152,-0.18,arc)
-		p.lift = 0.81-0.045*u
-		p.shift = d.x*(-0.135+0.279*arc)
-		p.lean = d.x*(-0.216+0.468*arc)
-		p.squash = -0.036*bow+0.045*u
-		p.gaze = -d.x*0.774*0.063*(1.0-u)
-		p.depth = 2.16*u*u
-	elif d.x==0:
-		p.twist = d.y*lerpf(0.234,0.18,arc)
-		p.yaw = -d.y*lerpf(0.099,0.153,arc)
-		p.dip = lerpf(-0.702,-0.414,arc) if down else lerpf(0.495,0.342,arc)
-		p.lift = lerpf(0.81,0.522,arc) if down else lerpf(1.35,1.701,arc)
-		p.squash = lerpf(-0.054,0.099,arc) if down else lerpf(0.135,-0.09,arc)
-		p.lean = d.y*0.09
-		p.shift = d.y*0.045
-		p.depth = (1.35 if down else 1.26)*u*u
-	else:
-		p.twist = d.x*lerpf(-0.63,0.693,arc)
-		p.yaw = -d.x*(lerpf(0.873,0.54,u) if down else lerpf(0.621,0.486,u))
-		p.dip = lerpf(-0.783,-0.387,arc) if down else lerpf(0.522,0.333,arc)
-		p.lift = lerpf(1.197,0.576,arc) if down else lerpf(1.368,1.701,arc)
-		p.squash = lerpf(-0.054,0.09,arc) if down else lerpf(0.135,-0.09,arc)
-		p.roll = -d.x*d.y*PI/4
-		p.lean = d.x*lerpf(-0.216,0.162,arc)
-		p.shift = d.x*lerpf(-0.135,0.135,arc)
-		p.depth = 1.62*u*u
+	# The original C stroke, reflected for a backhand.
+	var bow := sin(PI*u)
+	p.twist = d.x*(-0.774+1.80*arc)
+	p.yaw = d.x*(-1.152+0.396*u)
+	p.dip = -0.261+0.081*bow-0.009*u
+	p.roll = d.x*lerpf(PI/2-0.9*1.152,-0.18,arc)
+	p.lift = 0.81-0.045*u
+	p.shift = d.x*(-0.135+0.279*arc)
+	p.lean = d.x*(-0.216+0.468*arc)
+	p.squash = -0.036*bow+0.045*u
+	p.gaze = -d.x*0.774*0.063*(1.0-u)
+	p.depth = 2.16*u*u
 	# Commit from the current flank, converge at impact. Recoiling from
 	# this same pose returns the whole rig to the planted lane.
 	p.shift -= lane*lerpf(0.63,1.0,u*u)
 	return p
 
-# Continue past the viewer only after a missed block.
-static func finish(d: Vector2, lane: float) -> Pose:
+# Keep the guard and the clipped tip in a plane through the eye. Its
+# projection is the chosen direction in either orientation. The weapon still
+# rotates in depth, so its reach and foreshortening come from the mesh.
+static func aligned(d: Vector2, u: float, lane: float, loading := false, follow := 0.0) -> Pose:
 	var p := Pose.new()
-	if d.y==0:
-		p = original(1.0)
-		p.twist = d.x*1.53
-		p.yaw = d.x*0.63
-		p.dip = 0.171
-		p.roll = -d.x*0.54
-		p.shift = d.x*0.27
-		p.lean *= d.x
-		p.gaze *= d.x
-	elif d.x==0:
-		p.twist = d.y*0.45
-		p.yaw = d.y*0.135
-		p.dip = 0.225 if d.y>0 else -0.45
-		p.lift = 0.765 if d.y>0 else 0.864
-		p.squash = 0.117*d.y
-		p.lean = d.y*0.09
-	else:
-		p.twist = d.x*1.17
-		p.yaw = d.x*0.54
-		p.dip = 0.198 if d.y>0 else -0.54
-		p.lift = 0.765 if d.y>0 else 1.17
-		p.roll = -d.x*d.y*PI/4
-		p.shift = d.x*0.099
-		p.lean = d.x*0.198
-		p.squash = 0.09*d.y
-	p.shift -= lane
+	var diagonal := d.x!=0
+	var t := u*(1.0+0.18*(1.0-u))
+	var axis := Vector3(d.x,-d.y,0).normalized()
+	var across := Vector3(1,d.x*d.y,0).normalized()
+	var view := Basis.looking_at(LOOK-EYE,Vector3.UP)
+	var pitch := lerpf(0.738,0.48,t) if diagonal else lerpf(0.63,0.45,t)
+	# A rising diagonal starts above the floor, even with the bevel facing down.
+	var reach := (0.63 if d.y>0 else 0.522) if diagonal else 0.432
+	var travel := lerpf(-reach,-0.036,t)
+	p.depth = (1.53 if diagonal else 1.35)*u*u
+	p.squash = lerpf(-0.054,0.099,t)*d.y
+	p.lean = d.x*lerpf(-0.18,0.18,t)
+	p.twist = (d.x*0.54*t if diagonal else 0.045*d.y)-lane*0.36*(1.0-t)
+	if loading:
+		travel -= 0.018
+		pitch += 0.045
+	if follow>0:
+		pitch = lerpf(pitch,-0.45,follow)
+		var pass_by := follow*(2.0-follow) if diagonal else follow
+		travel = lerpf(travel,0.54 if diagonal else 0.396,pass_by)
+		p.depth *= 1.0-follow
+		if diagonal: p.twist = lerpf(p.twist,d.x*0.18,follow)
+	# The actual tip is off the model axis. Correct for it at the wrist.
+	var forward := Vector3.BACK*cos(pitch)-axis*sin(pitch)
+	var basis := view*Basis(across.cross(forward),across,forward)
+	basis = basis*Basis(Vector3.RIGHT,atan2(Blade.TIP.y,Blade.LENGTH-GUARD))
+	var angles := basis.get_euler()
+	p.dip = angles.x
+	p.yaw = angles.y
+	p.roll = angles.z
+	# Solve the shoulder position along the ray to the tip. Keep the
+	# existing fixed reach from shoulder to fist, including during squash.
+	var arm := ARM*(1.0+0.54*p.squash)
+	var ray := view*(Vector3.FORWARD+axis*travel)
+	var tip_offset := basis*Blade.TIP
+	var distance := (p.depth+arm*cos(p.twist)+tip_offset.z-EYE.z)/ray.z
+	var fist := EYE+ray*distance-tip_offset
+	p.shift = fist.x-lane-0.51*p.lean-arm*sin(p.twist)
+	p.lift = fist.y/(1.0-p.squash)
 	return p
+
+# Continue past the viewer only after a missed block.
+static func follow_through(start: Pose, d: Vector2, lane: float, amount: float) -> Pose:
+	if d.y!=0: return aligned(d,1.0,lane,false,amount)
+	var p := original(1.0)
+	p.twist = d.x*1.53
+	p.yaw = d.x*0.63
+	p.dip = 0.171
+	p.roll = -d.x*0.54
+	p.shift = d.x*0.27
+	p.lean *= d.x
+	p.gaze *= d.x
+	p.shift -= lane
+	return start.toward(p,amount)
 
 static func recoil(side: float, more: bool, perfect: bool) -> Pose:
 	var p := Pose.new()

@@ -105,8 +105,8 @@ func _ready():
 	disc = rig.buckler(self)
 	super._ready()
 	if mixed: room.build(self,rig)
-	camera.position = Vector3(0,1.27,4.86)
-	camera.look_at(Vector3(0,1,0))
+	camera.position = Motion.EYE
+	camera.look_at(Motion.LOOK)
 	if record.data.news and record.points()>0:
 		scraps.offer(self,true)
 		scraps.mid_round = false
@@ -1045,7 +1045,7 @@ func pose():
 			target.dip = -0.972
 			if mode=="miss" and aimed() and not boxing and not buckler.missed:
 				var sweep := 1.0-pow(1.0-clampf(phase/PASS,0,1),2)
-				var follow := start.toward(Motion.finish(direction(),x),sweep)
+				var follow := Motion.follow_through(start,direction(),x,sweep)
 				p = follow.toward(target,smoothstep(PASS,SETTLE,phase))
 			else:
 				p = start.toward(target,smoothstep(0,SETTLE,phase))
@@ -1149,7 +1149,7 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 	place_book(1.0-smoothstep(0.0,0.45,reset))
 	rig.shoulder.position = origin+Vector3(p.lean*0.51,p.lift*height,0)
 	rig.shoulder.rotation.y = p.twist
-	rig.fist.position = Vector3(0,0,1.026*wide)
+	rig.fist.position = Vector3(0,0,Motion.ARM*wide)
 	rig.sword.rotation = Vector3(p.dip,p.yaw-p.twist,p.roll)
 	rig.fist.visible = not ranged and not practice_return and not boxing and stow<1.0 and not (mode=="result" and ended_boxing)
 	if trick==Feint.DRAW and mode=="brace" and phase<Feint.RESET:
@@ -1192,6 +1192,14 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 		var pos := origin+Vector3(cheek+guard*0.36*(1-shield),0.90*height,1.08)
 		disc.transform = Transform3D(camera.basis.scaled(Vector3.ONE*radius),pos)
 	hud.queue_redraw()
+
+func screen_point(along: float) -> Vector2:
+	# Project the same line through the visible guard and tip for swipes
+	# and arrows. The original horizontal stroke uses its original edge.
+	if mode in ["cut","miss"] and not boxing and not ranged and direction().y!=0:
+		var fraction := (along-Motion.GUARD)/(Model.LENGTH-Motion.GUARD)
+		return camera.unproject_position(rig.sword.to_global(Vector3(0,Model.TIP.y*fraction,along)))
+	return super.screen_point(along)
 
 func can_unlock() -> bool:
 	return Memory.TOY not in record.data.skills and record.points()>0

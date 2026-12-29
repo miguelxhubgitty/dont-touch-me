@@ -58,6 +58,8 @@ func all_cuts():
 			var closest := INF
 			var best := -1
 			var d: Vector2 = game.direction()
+			var heading := d.normalized()
+			var last_tip := first
 			for sample in 55:
 				assert(game.camera.global_transform.is_equal_approx(eye))
 				var tip: Vector2 = game.visible_tip()
@@ -73,6 +75,15 @@ func all_cuts():
 				margin = minf(margin,clearance/game.unit)
 				var a: Vector2 = game.steel.edge[0]
 				var b: Vector2 = game.steel.edge[1]
+				if d.y!=0:
+					# The real mesh must advertise the same direction as the
+					# swipe target all the way to the player's viewpoint.
+					var guard: Vector2 = game.screen_point(game.Motion.GUARD)
+					assert(guard.direction_to(tip).dot(-heading)>0.999)
+					assert(a.direction_to(b).dot(-heading)>0.999)
+					assert(absf((tip-centre).cross(heading))<game.unit)
+					assert((tip-last_tip).dot(heading)>=-0.01)
+					last_tip = tip
 				assert(a.distance_to(game.screen_point(0.387))<0.01)
 				assert(b.distance_to(game.screen_point(game.rig.LENGTH-0.09))<0.01)
 				low = minf(low,a.distance_to(b)/game.unit)
@@ -84,6 +95,7 @@ func all_cuts():
 			# At the deadline the steel threatens the viewer. It only crosses
 			# to the far side on a miss, during the visible follow-through.
 			var at: Vector2 = game.screen_point(game.rig.LENGTH)
+			if d.y!=0: assert((at-first).dot(heading)>90*game.unit)
 			assert((at-first).dot(d.normalized())>63*game.unit)
 			var near := Geometry2D.get_closest_point_to_segment(centre,game.steel.edge[0],game.steel.edge[1])
 			worst_aim = maxf(worst_aim,near.distance_to(centre)/game.unit)
@@ -93,6 +105,9 @@ func all_cuts():
 			advance(0.081)
 			if origin==0: await snapshot("miss-%d"%i)
 			var travel: Vector2 = game.screen_point(game.rig.LENGTH)-first
+			if d.y!=0:
+				assert(game.visible_tip().distance_to(first+travel)<0.01)
+				assert(absf(travel.cross(heading))<game.unit)
 			if d.x!=0: assert(travel.x*d.x>135*game.unit)
 			if d.y!=0: assert(travel.y*d.y>90*game.unit)
 			for frame in 36:
