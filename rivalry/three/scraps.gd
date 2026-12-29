@@ -188,7 +188,7 @@ func goal(d) -> String:
 	var need: int = 10-m.touches%10
 	var points: int = d.record.points()
 	if points>0:
-		if d.mode=="hit" and need==10: return "10 hits · Skill point earned!"
+		if d.mode=="hit" and need==10: return "%d hits landed"%m.touches
 		var ready := "1 point ready" if points==1 else "%d points ready"%points
 		return "%s  ·  %d %s to next"%[ready,need,"hit" if need==1 else "hits"]
 	return "%d more %s for a skill point" % [need,"hit" if need==1 else "hits"]
@@ -270,7 +270,7 @@ func pause_menu(d):
 	if not d.tactics.over():
 		button(d,"surrender","Surrender",90,27,170)
 		button(d,"quit","Quit",-90,81,170)
-	save_status(d,139,"%d hits"%m.touches)
+	save_status(d,139,"1 hit" if m.touches==1 else "%d hits"%m.touches)
 
 func save_status(d,y: float,detail: String):
 	var status: String = d.record.warning
@@ -331,7 +331,9 @@ func draw(d):
 			d.label(at(d,0,57),TASKS[selected],INK,16)
 		else: d.label(at(d,0,36),dare(m),GREEN,16)
 		d.label(at(d,0,90),"Win streak  %d   ·   Best chain  %d   ·   Best lead  %d"%[m.best,m.best_chain,m.best_margin],INK,14)
-		d.label(at(d,0,109),"%d blocks   ·   %d hits"%[m.blocks,m.touches],GREEN,13)
+		var blocks := "1 block" if m.blocks==1 else "%d blocks"%m.blocks
+		var hits := "1 hit" if m.touches==1 else "%d hits"%m.touches
+		d.label(at(d,0,109),blocks+"   ·   "+hits,GREEN,13)
 		button(d,"challenges","Challenges",-90,141,171)
 		button(d,back,"Back",90,141,171,true)
 	elif page=="result":

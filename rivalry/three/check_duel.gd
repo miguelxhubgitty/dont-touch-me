@@ -134,6 +134,26 @@ func all_cuts():
 	game.pose()
 	assert(worst_aim<18 and low>54 and margin>9 and floor_y>0.09)
 
+func fading_cuts():
+	# Near the end of a miss, even a wide display can have less than two
+	# pixels of slash left. Exercise the renderer's polygon requirement.
+	for direction in game.Steel.CUTS:
+		var axis: Vector2 = direction.normalized()
+		var across := Vector2(-axis.y,axis.x)
+		if axis.x<0: across = -across
+		for frame in [0,108,211,212,213]:
+			var u: float = frame/216.0
+			var length := 1280.0/maxf(absf(axis.x)*0.45,absf(axis.y))
+			var extent := 416.0 if axis.x==0 else length*0.6
+			var front := lerpf(0,extent,smoothstep(0,0.36,u))
+			var back := lerpf(-extent,front,smoothstep(0.12,1,u))
+			for size in [19.8,16.2,9.0]:
+				var width: float = size*1280/360*(1.0-smoothstep(0.18,1,u))
+				if width<=0.09 or front-back<=1: continue
+				var path: PackedVector2Array = game.miss_outline(axis,across,length,back,front,width)
+				assert(Geometry2D.triangulate_polygon(path).size()==3*(path.size()-2))
+				assert(path[path.size()>>1].length()<0.001)
+
 func land():
 	if game.mode=="hop": advance(game.STEP+0.009)
 
@@ -1506,6 +1526,7 @@ func run(room):
 	assert(not get_node_or_null("/root/SaveStore"))
 	assert(game.record.prefix.is_empty())
 	predictions()
+	fading_cuts()
 	pressure_reads()
 	distance_choices()
 	var sizes := [get_window().size] if picture else [Vector2i(450,756),Vector2i(900,504)]

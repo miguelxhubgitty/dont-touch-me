@@ -1566,15 +1566,26 @@ func foreground():
 		if axis.x==0: extent = screen.y/2-(63+absf(contact.y))*unit
 		var front := lerpf(0.0,extent,smoothstep(0,0.36,u))
 		var back := lerpf(-extent,front,smoothstep(0.12,1,u))
+		var tip := point+axis*front+across*(0.09*front-0.27*front*front/length)
+		hud.draw_set_transform(tip,0,Vector2.ONE)
 		for layer in 3:
-			var ribbon := PackedVector2Array()
 			var tint: Color = [Color("874128"),Color("f6ac58"),Model.IVORY][layer]
 			var width: float = [19.8,16.2,9.0][layer]*unit*fade
-			for side in [-1,1]:
-				for i in 37:
-					var t := float(i if side<0 else 36-i)/36
-					var dx := lerpf(back,front,t)
-					var y := 0.09*dx-0.27*dx*dx/length
-					ribbon.append(point+axis*dx+across*(y+side*width*sin(PI*t)))
 			if front-back>1 and width>0.09:
-				hud.draw_colored_polygon(ribbon,Color(tint,fade))
+				hud.draw_colored_polygon(miss_outline(axis,across,length,back,front,width),Color(tint,fade))
+		hud.draw_set_transform(Vector2.ZERO)
+
+# Use one point at each tip. During the last few frames the whole slash
+# can shrink to a few pixels. Subdividing that sliver 36 times loses the
+# separation between vertices on high-resolution landscape viewports.
+static func miss_outline(axis: Vector2,across: Vector2,length: float,back: float,front: float,width: float) -> PackedVector2Array:
+	var ribbon := PackedVector2Array()
+	var steps := clampi(ceili((front-back)/4.5),3,36)
+	for i in 2*steps:
+		var t := float(i if i<=steps else 2*steps-i)/steps
+		# Evaluate the same parabola relative to its front tip.
+		var dx := (back-front)*(1-t)
+		var y := dx*(0.09-0.27*(dx+2*front)/length)
+		var offset := width*sin(PI*t)
+		ribbon.append(axis*dx+across*(y-offset if i<=steps else y+offset))
+	return ribbon
