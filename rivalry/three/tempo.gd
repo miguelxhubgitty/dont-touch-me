@@ -42,10 +42,15 @@ func finish(d,outcome):
 func windup(d):
 	armed = false
 	offered = ready and d.mixed and not d.practice_feints and not d.ranged and d.trick==d.Feint.NONE and (d.cut>0 or d.boxing)
-	if offered: d.wind += 0.36
+	if offered:
+		# In a rapid chain the redirect itself is the player's rush window.
+		# Keep all 360 ms without adding a full second preparation.
+		d.wind = 0.36 if d.plan.has("chain") else d.wind+0.36
 
 func live(d) -> bool:
-	return offered and d.mode=="brace" and d.phase>=0.09 and d.phase<d.wind-0.09
+	if not offered or d.mode!="brace": return false
+	var margin := 0.0 if d.plan.has("chain") else 0.09
+	return d.phase>=margin and d.phase<d.wind-margin
 
 func strike(d,p: Vector2) -> bool:
 	if not armed or not live(d) or not d.on_body(p): return false

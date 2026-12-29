@@ -102,7 +102,7 @@ func spend(answer: int):
 		SWEEP,CHOP: gestures.clear()
 		_: replies.clear()
 
-# Every score is worth at most one. Spend only the turns that cannot
+# Practice uses single points. Spend only the turns that cannot
 # possibly be needed to finish the eight distinct leads. A split score or
 # a neutral result gives him room to make a second choice of range.
 func distance(exchange: int, visit: int) -> int:
@@ -238,10 +238,10 @@ func blocked(pair_finished: bool):
 	if real_turn==0: misses = 0
 	if pair_finished: finished_pairs += 1
 
-func resolve(outcome: String):
+func resolve(outcome: String, heavy := false):
 	if real_turn>0 and outcome!="miss": misses = 0
 	if outcome=="miss":
-		blob += 1
+		blob = mini(GOAL,blob+(2 if heavy else 1))
 		misses += 1
 	elif outcome=="hit":
 		you += 1

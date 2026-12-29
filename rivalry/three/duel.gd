@@ -248,6 +248,7 @@ func prepare():
 		return
 	if boxing:
 		plan = choose_gloves()
+		tactics.rival.plan_attack(self)
 	else:
 		plan = tactics.decide(x)
 		# Only prior attacks inform a false start. One ordinary swing still follows.
@@ -257,9 +258,10 @@ func prepare():
 			plan.answer = 0
 			plan.guard = 0
 			plan.fake = Feint.BLADE
-		elif mixed:
+		elif mixed and not tactics.rival.reserve_chain(self) and not tactics.rival.charge(self):
 			read_defence()
-	tactics.rival.plan_attack(self)
+			tactics.rival.plan_attack(self)
+	tactics.rival.chain(self)
 	if plan.has("fake"):
 		# A remembered centre tap must still produce a visible shield.
 		plan.bait_guard = -1 if not tactics.replies.is_empty() and tactics.replies.back()<0 else 1
@@ -384,9 +386,11 @@ func brace():
 		if cut==0 and not plan.get("rush",false) and not plan.get("counter",false): wind += 0.36
 	if trick!=Feint.NONE: wind = Feint.RESET+Feint.RELOAD
 	elif cut==0: wind += plan.get("hold",0.0)
+	if plan.has("heavy"): wind += 0.63
+	elif plan.has("chain") and cut>0: wind = 0.18
 	tempo.windup(self)
 	change("brace")
-	if not paused: cue("equip",0.9+0.09*cut)
+	if not paused: cue("equip",0.63 if plan.has("heavy") else 0.9+0.09*cut)
 
 func advise(message: String):
 	feedback = message
@@ -498,7 +502,7 @@ func deflect():
 	if took_bait and not more and not perfect:
 		guard = plan.bait_guard
 	if guard: tactics.reveal_guard(guard)
-	if buckler.eligible(self) or (plan.get("pressure_guard",false) and not more and not perfect and not boxing):
+	if not plan.has("heavy") and (buckler.eligible(self) or (plan.get("pressure_guard",false) and not more and not perfect and not boxing)):
 		buckler.raised = true
 		buckler.spent = true
 		if not guard: guard = 1 if plan.cuts[0]%2==0 else -1
@@ -550,7 +554,7 @@ func resolve(outcome: String):
 		if mixed and mode=="toy": record.data.ducks = mini(3,record.data.ducks+1)
 		if mode!="toy": wary = false
 	if mixed and not practice_feints: tactics.remember(outcome,gesture,ranged and shot.soaked)
-	tactics.resolve(outcome)
+	tactics.resolve(outcome,plan.has("heavy") and mode=="cut")
 	tactics.rival.outcome(self,outcome)
 	if practice_return:
 		change(outcome)
@@ -582,8 +586,7 @@ func offer_toy() -> bool:
 	if ranged or practice_return: return false
 	if mixed:
 		if toy_cooldown>0 or toy_turn==exchanges or Memory.TOY not in record.data.skills: return false
-		# Every sword lead still plays. A duck can interrupt the next cut.
-		if mode=="brace": return (boxing and phase>=0.27 and not feinting()) or cut>0
+		if mode=="brace": return plan.has("heavy") or (boxing and phase>=0.27 and not feinting()) or cut>0
 		return mode=="reply" and guard!=0
 	return mode=="reply" and not perfect and toy_cooldown<=0 and (
 		Memory.TOY in record.data.skills or record.points()>0)
@@ -793,6 +796,9 @@ func step(delta: float):
 		if not tricks.slowing: tricks.slowing = tricks.use(self,Memory.WIDE)
 		if tricks.slowing: delta *= 0.625
 	var timed := mode in ["brace","cut","reply","hop","taunt","toy","bash"] or (ranged and mode in ["block","glance"])
+	# Speed up the approach, never the time to cross a live weapon.
+	if mode=="hop" or (mode=="brace" and not ranged and trick==Feint.NONE and not plan.easy and not tempo.offered):
+		delta *= tactics.rival.pace
 	phase += delta*(0.625 if slow and timed else 1.0)*(shot.speed if ranged and mode=="cut" else 1.0)
 	# Evaluate the outgoing pose up to the boundary before changing states.
 	var before := mode
@@ -849,7 +855,7 @@ func step(delta: float):
 		"reply":
 			if buckler.raised:
 				if phase>=1.53: buckler.charge(self)
-			elif phase>=COUNTER+(0.45 if boasting else 0.0): resolve("escape")
+			elif phase>=COUNTER+(0.54 if plan.has("heavy") else (0.45 if boasting else 0.0)): resolve("escape")
 		"toy":
 			if phase>=lure:
 				if rebound:
@@ -956,6 +962,14 @@ func pose():
 			p.squash += 0.063*sin(TAU*u)*sin(PI*u)
 			p.lift -= 0.09*sin(PI*u)
 			if direction()==Vector2.DOWN: p.dip += 0.225*sin(PI*u)
+			if plan.has("chain") and cut>0:
+				# Redirect directly from the parry. No second crouch or backswing.
+				p = start.toward(Motion.loaded(direction(),x),smoothstep(0,1,u))
+			elif plan.has("heavy"):
+				var weight := sin(PI*u)
+				p.squash += 0.18*weight
+				p.lean += 0.09*signf(p.twist)*weight
+				p.glare += 0.27*weight
 			if trick==Feint.BLADE:
 				p = Feint.blade(start,direction(),x,phase)
 			elif trick==Feint.BLUFF:
@@ -1199,6 +1213,7 @@ func draw_offer(in_pause := false):
 	var text := "Throw toy"
 	if mixed:
 		text = "Distract the guard" if mode=="reply" else ("Stop the punch" if boxing else "Break the combo")
+		if plan.has("heavy"): text = "Stop the heavy"
 		if wary:
 			text = "Fake him out" if tricks.ready(self,Memory.DECOY) else ("Use Rebound" if Memory.REBOUND in record.data.skills else "He’ll kick it!")
 			if Memory.REBOUND not in record.data.skills:
@@ -1306,6 +1321,8 @@ func draw_hud():
 	var hint := ""
 	var help := tactics.rival.guides(self)
 	var color := Model.INK
+	if mode in ["brace","cut"] and (plan.has("chain") or plan.has("heavy")):
+		draw_attack_cue(bar)
 	match mode:
 		"notice": hint = remark(greeting)
 		"brace","cut":
@@ -1333,7 +1350,7 @@ func draw_hud():
 					if record.data.rush_side: hint = "Swipe in from the left!" if record.data.rush_side>0 else "Swipe in from the right!"
 			if mixed and offer_toy(): draw_offer()
 			elif mixed and mode=="brace" and (boxing or cut>0) and not feinting() and toy_cooldown>0:
-				label(Vector2(mid,safe_top+78*unit),"Duck in %d s" % ceili(toy_cooldown),TEAL,15)
+				label(Vector2(mid,safe_top+(105 if plan.has("chain") else 78)*unit),"Duck in %d s" % ceili(toy_cooldown),TEAL,15)
 			if not ranged and mode=="cut" and phase>=PERFECT-(0.09 if not boxing and tricks.ready(self,Memory.MASTER) else 0.0):
 				var tip := gloves.center-Vector2.UP*gloves.radius if boxing else visible_tip()
 				for i in 4:
@@ -1377,7 +1394,7 @@ func draw_hud():
 			hint = "+1 skill point!" if record.data.touches%10==0 and record.data.skills.size()<Memory.MAX_SKILLS else "Got him!"
 		"miss":
 			color = RUST
-			hint = "He got you!"
+			hint = "Heavy hit!  +2" if plan.has("heavy") else "He got you!"
 		"escape": hint = "He recovered!"
 		"result":
 			color = TEAL if tactics.you>=Tactics.GOAL else RUST
@@ -1409,6 +1426,43 @@ func draw_hud():
 	if mode!="block" or phase<RECOVER: draw_contact(not ranged and not boxing and not record.data.calm)
 	if mixed:
 		scraps.notice(self)
+
+func draw_attack_cue(bar: Vector2):
+	var heavy := plan.has("heavy")
+	var at := bar+Vector2.DOWN*45*unit
+	var count: int = plan.cuts.size()
+	var ink := RUST if heavy else Model.INK
+	var width := 144 if heavy else 81+count*14
+	scraps.backing(self,at,width,27)
+	label(at+Vector2.RIGHT*(14 if heavy else 7*count)*unit,"Heavy · 2 pts" if heavy else "Combo",ink,15)
+	var u := 1.0 if mode=="cut" or record.data.calm else smoothstep(0,wind*0.54,phase)
+	# Repeat the mark beside his silhouette during anticipation so the
+	# player can keep watching the weapon. Never cover the live blade.
+	if mode=="brace" and cut==0 and not feinting():
+		var pos := camera.unproject_position(rig.actor.to_global(Vector3(0,0.99,0)))
+		var amount := 1.0 if record.data.calm else sin(PI*clampf(phase/wind,0,1))
+		for side in [-1,1]:
+			var burst := pos+Vector2(side*(69+9*amount),-21)*unit
+			for i in (2 if heavy else 3):
+				var mark := burst+Vector2(side*i*8,0)*unit
+				var tone := Color(RUST if heavy else TEAL,amount)
+				if heavy:
+					hud.draw_line(mark+Vector2(0,-8)*unit,mark+Vector2(-side*5,0)*unit,tone,3*unit,true)
+					hud.draw_line(mark+Vector2(0,8)*unit,mark+Vector2(-side*5,0)*unit,tone,3*unit,true)
+				else:
+					var slash := Vector2(4,-9)*unit
+					hud.draw_line(mark-slash,mark+slash,tone,3*unit,true)
+	if heavy:
+		var center := at-Vector2.RIGHT*48*unit
+		for i in 2:
+			hud.draw_arc(center,unit*(6+i*(3+3*(1-u))),0,TAU,32,RUST,2*unit,true)
+	else:
+		for i in count:
+			var dash := at+Vector2(-width*0.5+18+i*14,0)*unit
+			var edge := Vector2(3,-6)*unit
+			var tone := TEAL if i<cut else (RUST if i==cut else Model.INK)
+			var reveal := clampf(u*count-i,0,1) if cut==0 else 1.0
+			hud.draw_line(dash-edge,dash+edge,Color(tone,0.27+0.73*reveal),4*unit,true)
 
 func visible_tip() -> Vector2:
 	return camera.unproject_position(rig.sword.to_global(Model.TIP))

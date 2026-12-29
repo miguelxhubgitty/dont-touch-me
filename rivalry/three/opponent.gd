@@ -3,6 +3,13 @@ extends RefCounted
 ## evidence when choosing the next attack, never while resolving a gesture.
 const NAMES := ["Annoyed","Determined","Mischievous","Calculating","Ruthless","Nemesis"]
 const BAND := 18
+const HEAVIES := [0,0,1,2,3,4]
+const MAX_CUTS := [2,2,3,3,4,5]
+var pace := 1.0
+var heavy_count := 0
+var last_heavy := -9
+var last_extended := -9
+var mistakes := 0
 var level := 0
 var stage := 0
 var fatigue := false
@@ -27,6 +34,7 @@ func tier(m) -> int:
 
 func start(m):
 	level = 1+tier(m)
+	pace = 1.0+0.06*(level-1)
 	fast_replies = clampi(m.eager,0,3)
 	shield_reads = clampi(m.bypass,0,3)
 	toys = clampi(m.lures,0,3)
@@ -57,6 +65,7 @@ func outcome(d,result: String):
 		toys = clampi(toys+(1 if result=="hit" else -1),0,3)
 	elif result=="hit" and d.exchanges%9==0: toys = maxi(0,toys-1)
 	if result=="miss":
+		mistakes += 1
 		perfects = 0
 		last_time = -1
 		remembered = maxi(0,remembered-1)
@@ -64,7 +73,7 @@ func outcome(d,result: String):
 	if not t.over() or t.surrendered: return
 	# Keep the level fixed until the next match. A win alone is enough to
 	# progress slowly. Consistent defense can accelerate it by one band at most.
-	var accurate: bool = samples>=6 and 100*samples>=72*(samples+t.blob)
+	var accurate: bool = samples>=6 and 100*samples>=72*(samples+mistakes)
 	var steady := samples>=6 and consistent*2>=samples-1
 	var growth := 9 if t.you>=t.GOAL else -9
 	if accurate: growth += 5
@@ -108,9 +117,47 @@ func choose_range(t,turn: int) -> int:
 	if pressure>=4 and turn-t.last_close>=4 and (stage>=3 or t.recent_hits>=2): return t.CLOSE
 	return -1
 
+# Reserve the lead before adding fakes, shields or a second weapon. Re-cueing
+# an interrupted wind-up never spends a second charge.
+func charge(d) -> bool:
+	var a: Dictionary = d.plan
+	if level<3 or heavy_count>=HEAVIES[level-1] or d.exchanges<3: return false
+	if a.easy or a.answer!=0 or d.tactics.blob>=8 or d.exchanges-last_heavy<3: return false
+	a.heavy = true
+	a.cuts.resize(1)
+	a.hop = -1
+	last_heavy = d.exchanges
+	heavy_count += 1
+	return true
+
+# Book an occasional uninterrupted combination before a read or a heavy
+# can spend the same sword turn. A committed answer still wins priority.
+func reserve_chain(d) -> bool:
+	if level<3 or d.plan.easy or d.plan.answer or d.exchanges<4: return false
+	if d.tactics.blocks<2 or d.exchanges-last_extended<4: return false
+	last_extended = d.exchanges
+	var limit: int = MAX_CUTS[level-1]
+	var count := mini(limit,3+int(stage>=2)+int(stage>=3))
+	while d.plan.cuts.size()<count:
+		var options: Array = d.tactics.leads.duplicate()
+		var previous: int = d.plan.cuts.back()
+		options.erase(d.Tactics.OPPOSITE[previous])
+		for direction in d.plan.cuts: options.erase(direction)
+		d.plan.cuts.append(options.pick_random())
+	return true
+
+func chain(d):
+	var a: Dictionary = d.plan
+	if not level or d.boxing or d.ranged or a.cuts.size()<2: return
+	var limit: int = MAX_CUTS[level-1]
+	if a.has("finish") or a.has("fake"): limit = 2
+	if a.cuts.size()>limit: a.cuts.resize(limit)
+	if a.hop>0: a.hop = 0
+	a.chain = true
+
 func prepare_pair(d):
 	# A reliable defender can invite one extra live read, but never more
-	# than three strikes. A perfect still breaks the whole sequence.
+	# than three strikes on a weapon change. A perfect still breaks the sequence.
 	var a: Dictionary = d.plan
 	if pressure<3 or d.exchanges-last_pair<2 or a.cuts.size()!=1: return
 	if d.exchanges<3 or (pressure<4 and stage<2): return

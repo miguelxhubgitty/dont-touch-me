@@ -7,6 +7,8 @@ var h
 var d
 var id := -1
 var rng := RandomNumberGenerator.new()
+var sequences := []
+var charges := 0
 
 func begin(points: int):
 	d.record = Memory.new()
@@ -15,6 +17,7 @@ func begin(points: int):
 	d.paused = false
 	d.slow = false
 	d.ranged = false
+	d.shot.root.visible = false
 	d.boxing = false
 	d.x = 0
 	d.scraps.show(d,"")
@@ -164,11 +167,94 @@ func checks(host):
 	d.tactics.blob = 10
 	d.tactics.rival.outcome(d,"miss")
 	assert(d.record.data.proficiency==81)
+	await pressure_checks()
 	begin(0)
 	d.mixed = false
 	d.change("reading")
 	d.pose()
 	print("PASS rival bands, counter, stage, assists, five bluffs, interruption, save and rematch")
+
+func sword_plan(turn: int):
+	d.exchanges = turn
+	d.cut = 0
+	d.boasting = false
+	d.plan = {"cuts":[0],"answer":0,"easy":false,"guard":0,"hop":-1}
+
+func pressure_checks():
+	for i in 6:
+		begin(i*18)
+		var r = d.tactics.rival
+		assert(is_equal_approx(r.pace,1.0+0.06*i))
+		var total := 0
+		for n in range(3,21):
+			sword_plan(n)
+			if r.charge(d):
+				total += 1
+				sword_plan(n+1)
+				assert(not r.charge(d))
+		assert(total==[0,0,1,2,3,4][i])
+		sword_plan(24)
+		d.brace()
+		h.advance(0.81/r.pace-0.009)
+		assert(d.mode=="brace")
+		h.advance(0.018)
+		h.advance(1.071)
+		assert(d.mode=="cut")
+	for trial in 4:
+		begin(90)
+		sword_plan(4)
+		var t = d.tactics
+		t.turns = 6
+		t.blob = 8
+		assert(not t.rival.charge(d))
+		t.blob = 7
+		assert(t.rival.charge(d))
+		d.brace()
+		h.advance(0.72)
+		if trial==0: await h.snapshot("heavy")
+		if trial==1:
+			d.record.data.skills.append(Memory.TOY)
+			assert(d.offer_toy())
+			h.tap(d.toy_button().get_center(),id)
+			assert(d.mode=="toy" and t.blob==7)
+			continue
+		h.advance(0.54)
+		assert(d.mode=="cut")
+		d.restart_cut()
+		assert(t.rival.heavy_count==1 and d.plan.heavy)
+		h.advance(d.wind)
+		if trial==2:
+			h.parry(3)
+			h.advance(1.35)
+			assert(d.mode=="reply" and not d.guard and not d.buckler.raised)
+			h.tap(h.body(0),3)
+			assert(t.you==1 and t.blob==7)
+		else:
+			if trial==3: d.record.data.skills.append(Memory.RESCUE)
+			h.advance(1.09)
+			if trial==3: assert(t.blob==7 and d.mode=="escape")
+			else: assert(t.blob==9 and t.misses==1 and t.rival.mistakes==1)
+	for perfect in [false,true]:
+		begin(90)
+		sword_plan(9)
+		d.tactics.blocks = 3
+		d.tactics.rival.stage = 3
+		assert(d.tactics.rival.reserve_chain(d))
+		d.tactics.rival.chain(d)
+		assert(d.plan.cuts.size()==5 and d.plan.chain)
+		d.brace()
+		h.advance(0.45)
+		if not perfect: await h.snapshot("combo")
+		for j in 5:
+			assert(d.cut==j and d.mode=="brace")
+			if j>0:
+				assert(d.wind<=0.36)
+				assert(d.tempo.offered==(j>=3))
+			h.advance(d.wind)
+			h.parry(3 if perfect else -1,perfect)
+			if perfect: break
+		assert(d.mode=="reply" and d.cut==(0 if perfect else 4))
+	print("PASS speed, charge limits, double hit, interrupt, rescue, recovery, five cuts and perfect break")
 
 func swipe(p: Vector2,offset: Vector2):
 	h.send(id,"down",p-offset)
@@ -192,6 +278,8 @@ func play(band: int,style: int,imprecise: bool) -> Vector3i:
 			"notice": h.advance(1.36)
 			"hop": h.advance(0.39)
 			"brace":
+				if d.cut==0 and d.plan.has("chain"): sequences[d.plan.cuts.size()] += 1
+				if d.plan.has("heavy"): charges += 1
 				var fake: bool = d.trick!=d.Feint.NONE or d.plan.has("dummy_throw")
 				fell = fake and rng.randf() < [0.72,0.45,0.27,1.0][style]
 				if fake: fakes += 1
@@ -246,6 +334,8 @@ func balance(host):
 	h = host
 	d = h.game
 	for pair in [[0,0],[2,1],[5,2],[5,3],[0,2],[5,1],[0,0,1],[2,1,1],[5,2,1],[0,2,1],[5,1,1]]:
+		sequences = [0,0,0,0,0,0]
+		charges = 0
 		var wins := 0
 		var total := Vector3i.ZERO
 		for i in 36:
@@ -257,4 +347,5 @@ func balance(host):
 			total += result
 			wins += int(result.x==10)
 		print("BALANCE band ",pair[0]+1," style ",pair[1]," noise ",pair.size()==3," wins ",wins,"/36 totals player/blob/fakes ",total)
+		print("Heavy attempts ",charges,". Announced chains of 2/3/4/5 ",sequences.slice(2))
 	print("PASS balance input runs")

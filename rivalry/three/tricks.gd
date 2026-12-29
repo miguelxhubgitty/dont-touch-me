@@ -3,7 +3,7 @@ extends RefCounted
 const M := preload("memory.gd")
 const LABELS := ["Distraction","Defence","Counter"]
 const HELP := {
-	M.TOY:"Interrupt a punch, combo or guard",
+	M.TOY:"Interrupt a heavy, punch, combo or guard",
 	M.LONGER:"Keep his attention 0.9 s longer",
 	M.REBOUND:"The duck bounces back for a poke",
 	M.DECOY:"Fake the first duck he would kick",
