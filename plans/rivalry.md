@@ -721,3 +721,29 @@ b0051ca implements the preview choice. In strokes.gd, grip rotates the cutting e
 At first a flank attack left 7.9 logical pixels to the edge in portrait. Bringing the starting hand inward left 14.8. The upright guard also brushed the landscape score dots on the upstroke. Lowering that sweep and shortening its lunge cleared the score without changing the attack clock. The downward grip clears the floor.
 
 Passed rendered Godot 4.7.2 checks for all eight attacks from three positions in both layouts, mouse and simulated touch, feints, chains, heavy blows and interruptions. Both isolated Windows profiles launched both ways. Fast passed 15 suites and 12 scenarios. The paired 60 fps video shows scripted poses and intentional misses. Physical touch and human feel await review. No merge or release.
+
+## Build 8 · First fight and rematch
+
+Owner approved 8A–8G on the experimental draft. Keep the 7.7 grip, scoring, unlock costs, save format and quiet room. No additional weapon, no merge, no release. The Windows first visit had no actionable entry cue. A hands-off loss surfaced rank, points and a daily goal without teaching a successful return. A screen-driven touch run reached 10–4. It could poke the same side repeatedly, but a shield did catch it. The skill point opened the full tree immediately. Do not draw human balance conclusions from automated inputs.
+
+A. Duel.draw_hud and press. Let a fresh visitor watch uninterrupted first. If they hesitate or miss the body, briefly show how to provoke him. Teach the first block while watching the actual glove or sword, then mark the opportunity to poke. Remove guidance as soon as learned. Give the correct retry advice after a shutout.
+
+B. Duel.drag, deflect, resolve and player_weapon. Distinguish an early stroke from a bad angle, a live parry from a scored return and a multi-cut block from a free opening. Keep contact feedback near the action. Preserve attack clocks, valid swipes, earned riposte, interruption handling, mute and still effects.
+
+C. Attitude, duel and scraps. Use the existing face, poses, remembered side and score for short reactions to reads, reversals and returning opponents. Let the player see when a habit worked against them. Never announce a fake or displace a live cue.
+
+D. Opponent, tactics and scheduling. Compare novice, repeat, varied and accurate styles. Prefer an earned, visibly committed read to artificial points or smaller reaction windows. Keep the first match learnable, relief available, every plan answerable, and the practice deck complete. Keep difficulty between matches and preserve skill advantages.
+
+E. Scraps, challenges and tricks. Highlight the concrete achievement, show what a point buys and explain how to use it. Give the next match a clear purpose. Respect Later, repeated taps, pending points, quiet effects, failed writes and the fully learned tree. Do not change the economy.
+
+F. Test real layout and gesture paths on Windows and available touch targets, including pause, resume and resize. Exercise upgrade, new saves and fresh standalone launches in disposable isolated profiles. Keep the installed application and actual save folders untouched. Distinguish emulators from hands on glass.
+
+G. Audit the draft, packaging dependencies, compatibility and remaining sign-off for Alpha 0.2.0. Give the owner an isolated combined playtest. No production signing, deployment, release build or publication.
+
+    For each stage, play the rendered game and refine the observed issue.
+    During play prefer the active gesture over commentary or notices.
+    Commit an exchange only through the existing resolution and save paths.
+    After a match explain its outcome and offer rematch or rest.
+    Before handoff check the final staged code, both layouts, fast tests and CI.
+
+Human targets remain four of five newcomers blocking by swing three and explaining a point, and at least three choosing another fight. Leave those unscored until observed. The detailed implementation and verification log for this experimental branch stays here to avoid concurrent release and companion documentation edits.
