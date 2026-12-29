@@ -7,7 +7,7 @@ class Cover extends Node2D:
 	func _draw() -> void:
 		draw_rect(Rect2(0, 0, 630, 500), Color("f6f2e9"))
 		Typography.draw_text(self, "Don't Touch Me", Vector2(36, 89), 52, Color("202124"), true)
-		Typography.draw_text(self, "a little personal space, please.", Vector2(39, 131), 24, Color("7f786c"))
+		Typography.draw_text(self, "One poke starts a duel.", Vector2(39, 131), 24, Color("7f786c"))
 
 func _initialize() -> void:
 	if not OS.get_cmdline_user_args().has("--finalize-release"):
@@ -35,8 +35,10 @@ func run() -> void:
 	await RenderingServer.frame_post_draw
 	var image := viewport.get_texture().get_image()
 	image.convert(Image.FORMAT_RGB8)
-	DirAccess.make_dir_recursive_absolute("res://release/catalog/branding")
-	var error := image.save_png("res://release/catalog/branding/itch-cover-630x500.png")
+	var stage := OS.get_environment("DTM_RENDER_ROOT")
+	var folder := "res://release/catalog/branding" if stage.is_empty() else stage.replace("\\", "/").path_join("catalog/branding")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var error := image.save_png(folder.path_join("itch-cover-630x500.png"))
 	print("Actual-renderer 630x500 cover: ", error)
 	viewport.queue_free()
 	quit(error)

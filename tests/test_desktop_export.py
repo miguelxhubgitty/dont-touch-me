@@ -89,6 +89,11 @@ class DesktopExports(unittest.TestCase):
             runner.player_smoke(Path('game.exe'), 'windows')
             self.assertIn('--verify-player', run.call_args.args[0])
             self.assertFalse(Path(run.call_args.kwargs['profile']).exists())
+            with patch.object(release, 'private_alpha', return_value=True):
+                with self.assertRaisesRegex(RuntimeError, 'duel sound actions'):
+                    runner.player_smoke(Path('game.exe'), 'windows')
+                run.return_value = (0, 'DTM_DUEL_READY\nDTM_PLAYER_READY\nDTM_DUEL_AUDIO_READY 21\n')
+                runner.player_smoke(Path('game.exe'), 'windows')
 
     def test_universal_mac_lock_must_match_the_local_build(self):
         with tempfile.TemporaryDirectory() as tmp:

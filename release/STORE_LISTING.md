@@ -1,87 +1,53 @@
-# Don't Touch Me — store listing copy
+# Store listing — generated from release/catalog/game.json
 
-English (US), version 1.0.0. Copy fields below without the headings. Pricing, publisher identity, support email, target audience, and final ratings require owner confirmation. No store record has been created.
-
-## App name
+## name
 
 Don't Touch Me
 
-## Categories
+## google_play_short
 
-- Google Play: Game → Casual.
-- Apple: Games → Casual. Confirm available classifications in the current store console.
-- Avoid Kids Category or child-directed claims until the owner explicitly selects and checks that audience.
+You poked the blob. He brought a sword. Block, counter and win the rematch.
 
-## Google Play short description
+## google_play_full
 
-A tiny blob. A big need for personal space. Tap at your own risk.
+He asked for one thing. You tapped him anyway.
 
-## Google Play full description
+The little black blob has a sword now. And boxing gloves. And a suspiciously full water balloon.
 
-Meet a tiny black blob with two white eyes and one very reasonable request: don't touch it.
+Swipe across the blade, tap a jab or bat the balloon back. When his guard drops, poke him. First to ten wins. He'll try a fake swing, hide behind a shield and watch for the side you always pick.
 
-Naturally, you can tap it.
+Earn a skill point for every ten hits you land. Learn tricks, collect sketches and see who’s ahead across rematches. Choose the pace, turn on extra cues or take on Nemesis.
 
-Watch it blink, squish, give you the side-eye, and question your manners. Keep poking and its patience wears thin. It might jump away, hold up a tiny NO sign, hide behind a cardboard box, or make a dramatic exit.
+Play offline with a finger or mouse. No ads, accounts or purchases.
 
-Leave it alone and it gradually calms down. Wait a little longer and it falls asleep. Yes, you can wake it. No, it won't appreciate that.
+Updating from the companion Alpha? The duel replaces the room and its menus. Your earlier progress stays on this device. The duel has its own local record.
 
-Discover 15 regular reactions and a special wake-up reaction, brought to life with simple shapes and expressive animation. There are no levels, scores, or tasks to complete. The comedy is in the character.
+## apple_subtitle
 
-Plays offline. No ads, accounts, or in-app purchases. Just a small blob with a shrinking supply of patience.
+One poke starts a duel
 
-## Apple subtitle
+## apple_promotional
 
-A tiny comedy about boundaries
+The blob wants a rematch. Parry his sword, catch a fake and send his water balloon right back. First to ten wins.
 
-## Apple promotional text
+## apple_description
 
-Meet a tiny blob with one reasonable request: don't touch it. Discover 16 expressive reactions, then leave it alone long enough to dream.
+He asked for one thing. You tapped him anyway.
 
-## Apple full description
+The little black blob has a sword now. And boxing gloves. And a suspiciously full water balloon.
 
-A tiny blob would like a little personal space.
+Swipe across the blade, tap a jab or bat the balloon back. When his guard drops, poke him. First to ten wins. He'll try a fake swing, hide behind a shield and watch for the side you always pick.
 
-You have a finger. This may be a problem.
+Earn a skill point for every ten hits you land. Learn tricks, collect sketches and see who’s ahead across rematches. Choose the pace, turn on extra cues or take on Nemesis.
 
-Tap to meet a small character with a surprisingly expressive objection to being poked. At first it blinks, squishes, and gives you the side-eye. Keep going and the complaints get firmer. The blob jumps away, produces a tiny NO sign, hides in a cardboard box, and sometimes runs off altogether.
+Play offline with a finger. No ads, accounts or purchases.
 
-Give it a break and it slowly relaxes. Leave it in peace and it drifts off to sleep. Wake it up to discover how it feels about that.
+Updating from the companion Alpha? The duel replaces the room and its menus. Your earlier progress stays on this device. The duel has its own local record.
 
-Don't Touch Me is a minimalist interactive comedy with 15 regular reactions and one special wake-up reaction. There are no levels to finish and no scores to chase. Just a character, a tap, and an increasingly strained relationship.
+## apple_keywords
 
-Plays offline, with no ads, accounts, or in-app purchases.
+duel,blob,swipe,reflexes,parry,boxing,sword,balloon,offline,cartoon,casual,rematch
 
-## Apple keywords
+## release_notes
 
-blob,comedy,casual,minimalist,offline,interactive,character,funny,expressions
-
-## Version 1.0 release notes
-
-Meet the blob. Discover 15 expressive reactions, a special wake-up reaction, and a firm objection to being poked. Version 1.0 introduces the complete offline game.
-
-## Rating and audience guidance
-
-See CONTENT_RATING.md. Suggested answers are drafts, not assigned ratings. Confirm cartoon behavior, audience selection, content rights, countries, and pricing yourself. The game has no ads, in-app purchases, accounts, or user-generated content.
-
-## Support and policy fields
-
-- Support website: https://miguelxhubgitty.github.io/dont-touch-me/ (published and verified); issue tracker linked there.
-- Store support email: support@wandiel.com (owner-provided; confirm mailbox access before submission).
-- General business contact: hello@wandiel.com.
-- Privacy policy URL: https://miguelxhubgitty.github.io/dont-touch-me/privacy.html (published and verified). Source: PRIVACY_POLICY.md and ../docs/privacy.html.
-- Screenshots: assets/screenshots/google-play/ contains actual renderer captures. Apple-sized reference folders require Mac/iOS validation before store use.
-
-## Character-limit validation
-
-- name: 14 / 30 characters.
-- google_play_short: 65 / 80 characters.
-- google_play_full: 789 / 4000 characters.
-- apple_subtitle: 30 / 30 characters.
-- apple_promotional: 137 / 170 characters.
-- apple_description: 812 / 4000 characters.
-- apple_keywords: 77 / 100 characters.
-
-Canonical fields are in listing.json. Keywords are ASCII and also fit the 100-byte constraint.
-
-References: [Google Play metadata](https://support.google.com/googleplay/android-developer/answer/9859152), [Apple product page](https://developer.apple.com/app-store/product-page/).
+One poke starts a duel. Parry sword swings, block punches and bat back water balloons. First to ten wins. Earn tricks as you land hits and see who’s ahead across rematches. This update replaces the companion room and its menus. Earlier saves stay on this device, separate from your duel record.

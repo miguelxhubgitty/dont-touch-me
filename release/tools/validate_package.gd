@@ -17,7 +17,8 @@ func _initialize() -> void:
 	check(listing.apple_keywords.to_utf8_buffer().size() <= 100, "Apple keyword byte limit")
 	var manifest = JSON.parse_string(FileAccess.get_file_as_string("res://release/assets/manifest.json"))
 	var hash_mode: String = manifest.get("source_hash_mode", "")
-	check(Fingerprint.matches("res://scripts/blob.gd", manifest.source_script_sha256, hash_mode), "screenshots match current gameplay source (regenerate only during release finalization)")
+	check(Fingerprint.matches("res://rivalry/three/duel.gd", manifest.source_script_sha256, hash_mode), "screenshots match current gameplay source (regenerate only during release finalization)")
+	check(Fingerprint.matches("res://release/tools/duel_capture.gd", manifest.capture_sha256, hash_mode), "current release capture sequence")
 	for source in manifest.get("typography_sources_sha256", {}):
 		check(Fingerprint.matches("res://" + source, manifest.typography_sources_sha256[source], hash_mode), "captures match typography source: " + source)
 	check(manifest.assets.size() == 39, "complete 39-PNG graphics package")
@@ -45,9 +46,10 @@ func _initialize() -> void:
 			image_preview.blit_rect(image, Rect2i(Vector2i.ZERO, image.get_size()), Vector2i(col * 216, row * 480))
 	DirAccess.make_dir_recursive_absolute("res://test-output")
 	check(image_preview.save_png("res://test-output/store-capture-contact-sheet.png") == OK, "QA contact sheet saved")
-	var gameplay := FileAccess.get_file_as_string("res://scripts/blob.gd")
-	for forbidden in ["HTTPRequest", "HTTPClient", "WebSocket", "ENet", "FileAccess", "DirAccess", "OS.execute", "https://", "http://"]:
-		check(not gameplay.contains(forbidden), "offline/no-persistence source check: " + forbidden)
+	for script in ["rivalry/app.gd", "rivalry/three/duel.gd", "rivalry/three/memory.gd", "scripts/blob.gd"]:
+		var gameplay := FileAccess.get_file_as_string("res://" + script)
+		for forbidden in ["HTTPRequest", "HTTPClient", "WebSocket", "ENet", "OS.execute", "https://", "http://"]:
+			check(not gameplay.contains(forbidden), "offline gameplay source check for %s in %s" % [forbidden, script])
 	var presets := ConfigFile.new()
 	check(presets.load("res://export_presets.cfg") == OK, "export presets load")
 	for section in presets.get_sections():

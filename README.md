@@ -1,5 +1,7 @@
 # Don't Touch Me
 
+**Alpha 0.2.0** starts a first-to-ten duel with one poke. Swipe across his sword, tap a jab or send a water balloon back. When his guard drops, tap him. Hits earn new tricks and your rematch score stays on this device. The companion menus are unavailable in this version. Updating keeps the old local records separate. [What's new](release/catalog/RELEASE_NOTES.md).
+
 Local multi-platform release preparation is documented in [release/RELEASE_SYSTEM.md](release/RELEASE_SYSTEM.md). The approved Windows export can also be packaged into Microsoft Store desktop MSIX using [release/MSIX.md](release/MSIX.md), only at final release time. Shared store data lives in `release/catalog/game.json`; the 25-platform registry is `release/distribution/platforms.json`. Nothing is uploaded by these tools.
 
 A tiny offline comedy about a blob and its personal space, built with Godot 4.7.2 stable and GDScript. See [CURRENT_STATE.md](CURRENT_STATE.md) for the development baseline, pending work and release boundaries.

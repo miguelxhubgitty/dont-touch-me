@@ -76,16 +76,53 @@ class AudioApprovalTests(unittest.TestCase):
                 release, 'licensed_streams', return_value={}):
             private = release.audio_export_filters(ordinary)
             self.assertIn('manual_ios_orientation,dtm_alpha', private)
-            self.assertIn('audio/licensed/IMPORTED.json', private)
-            self.assertNotIn('audio/licensed/*', private)
-            self.assertIn('audio/room_sounds.json', private)
+            self.assertIn('audio/licensed/*', private)
+            self.assertIn('audio/room_sounds.json', private.split('exclude_filter="')[1])
+            self.assertNotIn('duel_audio/*', private)
+            self.assertIn('duel_audio/*', release.release_filters(
+                '[preset.0]\nplatform="Web"\nexclude_filter=""\n'))
             self.assertEqual(private, release.audio_export_filters(private))
         self.assertEqual(ordinary, release.audio_export_filters(private))
+        self.assertIn('duel_audio/*', ordinary)
 
-    def test_stale_receipt_is_refused(self):
-        with patch.object(release, 'load', return_value={'manifest_sha256': 'stale'}):
-            with self.assertRaisesRegex(RuntimeError, 'Stale licensed'):
+    def test_only_exact_duel_takes_are_valid(self):
+        import hashlib
+        reviewed = release.load(ROOT / release.DUEL_AUDIO)
+        self.assertEqual(len(reviewed), 21)
+        self.assertEqual(sum(map(len, reviewed.values())), 43)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(release, 'ROOT', Path(tmp)), \
+                patch.dict(release.os.environ, {'DTM_DUEL_AUDIO_ROOT': str(Path(tmp).resolve() / 'duel_audio')}):
+            folder = Path(tmp) / 'duel_audio'
+            folder.mkdir()
+            for action, takes in reviewed.items():
+                for i in range(len(takes)):
+                    path = folder / f'{action}-{i}.wav'
+                    path.write_bytes(path.name.encode())
+                    takes[i] = hashlib.sha256(path.read_bytes()).hexdigest()
+            release.save(Path(tmp) / release.DUEL_AUDIO, reviewed)
+            self.assertEqual(len(release.licensed_streams()), 43)
+            other = folder / 'extra.wav'
+            other.write_bytes(b'test')
+            with self.assertRaisesRegex(RuntimeError, 'Unexpected file'):
                 release.licensed_streams()
+            other.unlink()
+            path.write_bytes(b'wrong')
+            with self.assertRaisesRegex(RuntimeError, 'invalid licensed'):
+                release.licensed_streams()
+            path.unlink()
+            with self.assertRaisesRegex(RuntimeError, 'invalid licensed'):
+                release.licensed_streams()
+
+    def test_staged_presets_restored_on_error(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(release, 'ROOT', Path(tmp)), \
+                patch.object(release, 'private_alpha', return_value=True), \
+                patch.object(release, 'release_filters', return_value='private'):
+            path = Path(tmp) / 'export_presets.cfg'
+            path.write_bytes(b'public\r\n')
+            with self.assertRaisesRegex(RuntimeError, 'interrupted'), release.staging_presets():
+                self.assertEqual(path.read_bytes(), b'private')
+                raise RuntimeError('interrupted')
+            self.assertEqual(path.read_bytes(), b'public\r\n')
 
 
 class AudioPackTests(unittest.TestCase):
@@ -166,7 +203,7 @@ class AudioPackTests(unittest.TestCase):
 class AudioReceiptTests(unittest.TestCase):
     def test_audio_and_scene_edits_invalidate_validation_receipts(self):
         for relative in ('audio/blob_events.json', 'audio/voice/sample.wav', 'scenes/blob/blob.tscn',
-                         release.AUDIO_MANIFEST, 'release/licenses/cureje-mit.txt'):
+                         release.AUDIO_MANIFEST, release.DUEL_AUDIO, 'rivalry/three/duel.gd', 'release/licenses/cureje-mit.txt'):
             with self.subTest(path=relative), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 file = root / relative

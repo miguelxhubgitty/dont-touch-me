@@ -1,5 +1,11 @@
 # Internal Development Journal — Don't Touch Me
 
+## 2026-12-29 · Preparing the first duel update
+
+The previous release checked a companion room, a muted introduction and a different sound bank. Those checks could pass while missing the actual duel. The new release verifies the exported duel scene, both startup markers, loaded native actions and a Web match with a pause-menu mute cycle. Audio import checks use the exact 43 reviewed effects. The browser uses the public fallback. A Windows upgrade trial preserved both files from a populated 0.1.2 installation through two duel restarts.
+
+The first screenshot selection hid most of the character during a jab and a throw. The capture script now selects earlier moments in both movements. The previous captures remain in release history. [Duel implementation](../plans/rivalry.md) · [Release checks](../release/RELEASE_SYSTEM.md).
+
 **Audience:** project owner. Internal, detailed, source-grounded. Not public devlog content.
 
 ## Purpose

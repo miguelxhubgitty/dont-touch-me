@@ -78,30 +78,45 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
       assert.equal(await second.evaluate(() => Boolean(window.dtmProfileLocked)), false);
       await second.close();
     }
-    // Skip the Blob Store on a fresh Alpha profile, or poke the classic room.
-    await canvas.click({ position: alpha ? {x: 271, y: 468} : {x: 216, y: 398} });
-    await page.waitForTimeout(1100);
-    const after = await canvas.screenshot();
-    assert(!first.equals(after), 'Rendered game responds/advances after input');
-    // Audio: off by default, audible after Sound On, silent again when muted.
-    // HUD Sound button: (619, 60) in the 720x1280 base layout, scaled to this viewport.
-    const viewport = page.viewportSize();
-    const soundButton = alpha ? {x: 403, y: 29} : { x: 619 * viewport.width / 720, y: 60 * viewport.height / 1280 };
-    const peakAfterPokes = async count => {
-      await page.evaluate(() => { window.__smokePeak = 0; });
-      for (let i = 0; i < count; i++) { await canvas.click({ position: { x: 216, y: 398 } }); await page.waitForTimeout(1200); }
-      return page.evaluate(() => window.__smokePeak);
+    // Begin a real duel. The pause menu owns Mute and Resume on this layout.
+    const resetPeak = () => page.evaluate(() => { window.__smokePeak = 0; });
+    const peak = () => page.evaluate(() => window.__smokePeak);
+    const press = async (x, y) => {
+      await canvas.click({ position: { x, y } });
+      await page.waitForTimeout(300);
     };
-    const audio = { soundOff: await peakAfterPokes(1) };
-    await canvas.click({ position: soundButton });
-    await page.waitForTimeout(400);
-    audio.soundOn = await peakAfterPokes(3);
-    await canvas.click({ position: soundButton });
-    await page.waitForTimeout(400);
-    audio.mutedAgain = await peakAfterPokes(2);
-    assert.equal(audio.soundOff, 0, 'Sound is silent before it is turned on');
-    assert(audio.soundOn > 0.01, `Sound reaches the speakers after Sound On (peak ${audio.soundOn})`);
-    assert.equal(audio.mutedAgain, 0, 'Sound is silent again after muting');
+    const pause = () => press(397, 35);
+    const sound = () => press(302, 306);
+    const resume = () => press(302, 462);
+    await resetPeak();
+    await press(216, 398);
+    await page.waitForTimeout(1100);
+    const after = await canvas.screenshot({ path: path.join(output, 'web-exchange.png') });
+    assert(!first.equals(after), 'The first poke starts the duel');
+    const audio = { initial: await peak() };
+    assert(audio.initial > 0.01, 'Fresh duel starts with audible effects');
+    await pause();
+    await sound();
+    await canvas.screenshot({ path: path.join(output, 'web-pause.png') });
+    await resetPeak();
+    await resume();
+    await page.waitForTimeout(2600);
+    audio.muted = await peak();
+    assert.equal(audio.muted, 0, 'Combat is silent while muted');
+    await pause();
+    await resetPeak();
+    await sound();
+    await resume();
+    await page.waitForTimeout(1600);
+    audio.soundOn = await peak();
+    assert(audio.soundOn > 0.01, `Re-enabled effects reach audio output (peak ${audio.soundOn})`);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.waitForTimeout(500);
+    await canvas.screenshot({ path: path.join(output, 'web-landscape.png') });
+    await page.mouse.move(396, 90);
+    await page.mouse.down();
+    await page.mouse.move(425, 290, { steps: 5 });
+    await page.mouse.up();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(350);
     const box = await canvas.boundingBox();
@@ -112,6 +127,9 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
     if (alpha) {
       await page.close();
       const returning = await context.newPage();
+      returning.on('pageerror', error => errors.push(error.message));
+      returning.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+      returning.on('requestfailed', request => failedRequests.push(request.url()));
       await returning.goto(url);
       await returning.waitForFunction(() => window.dtmProfileLocked && !document.getElementById('status'));
       await returning.waitForTimeout(900);
@@ -122,7 +140,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || 'playwright')
     fs.writeFileSync(path.join(output, 'web-smoke.json'), JSON.stringify({
       passed: true, browser: browser.version(), desktop: '432x768', mobile: '390x844', audio,
       checks: ['HTTP files', 'WebAssembly/WebGL startup', 'rendered canvas', 'click/animation',
-        'audio silent by default, audible after Sound On, silent when muted', 'resize', 'touch dispatch', 'no runtime errors'],
+        'duel effects audible, muted, restored', 'portrait and landscape', 'mouse swipe', 'resize', 'touch dispatch', 'no runtime errors'],
       limits: 'Automated desktop browser with software WebGL; not physical-device performance certification.'
     }, null, 2));
     console.log(`Web runtime smoke passed: desktop click, audio (peak ${audio.soundOn.toFixed(3)}), mobile-sized touch/resize, no errors.`);

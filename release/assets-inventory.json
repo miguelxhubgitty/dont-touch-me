@@ -1,5 +1,5 @@
 {
-  "audited": "2026-10-29",
+  "audited": "2026-12-29",
   "files": [
     {
       "file": "assets/android/res/mipmap-anydpi-v26/ic_launcher.xml",
@@ -94,7 +94,7 @@
     {
       "file": "assets/google-play-feature-1024x500.png",
       "hash_mode": "binary",
-      "sha256": "eb3ce329f453fa9fb23ddd9ff28f0b8ba9f32bce06f3766961e0d512488616cf"
+      "sha256": "ed5232bf27e96359b8e6844fafd684ecb606607068399f999d3123df6a17f3d2"
     },
     {
       "file": "assets/icons/google-play-512.png",
@@ -119,112 +119,117 @@
     {
       "file": "assets/manifest.json",
       "hash_mode": "utf8-lf",
-      "sha256": "ef2798e68e1d0273fd9386a948afc5fce244e25539d0718d33d37a54fbd4c38f"
+      "sha256": "2c69fc1bc3200eac28dbd64c630174f8e5c73a890d1a53854b20871abb758017"
     },
     {
       "file": "assets/README.md",
       "hash_mode": "utf8-lf",
-      "sha256": "9b2b0061dd5463c4d5073d328b95e73e32cbbef9100a03733a1bc07d8214e9d3"
+      "sha256": "906e4bf8621778631124f2f45b232dad56d6882843b3908bc66b33b4828248b8"
     },
     {
-      "file": "assets/screenshots/google-play/01-calm.png",
+      "file": "assets/screenshots/google-play/01-sword.png",
       "hash_mode": "binary",
-      "sha256": "28e3a9f29b3da29a9f77e64b8d4fb8eea721f248915efaec9e09109a432b61fe"
+      "sha256": "7ac4fa10269570c81a7369a1729ff8647b6cb4a570e1ad536a5190c2855f2795"
     },
     {
-      "file": "assets/screenshots/google-play/02-annoyed.png",
+      "file": "assets/screenshots/google-play/02-jab.png",
       "hash_mode": "binary",
-      "sha256": "ecbfbcf072af92b0996bcb06ed4736a60b994fe1b8a731f8ce4d99499c04de23"
+      "sha256": "b1cb57d8955a73cb36bdf818a5388c4a7a163bfa2b351a19b29b32b8acd2d9fc"
     },
     {
-      "file": "assets/screenshots/google-play/03-angry.png",
+      "file": "assets/screenshots/google-play/03-balloon.png",
       "hash_mode": "binary",
-      "sha256": "4e9c445c6d5c4baa303dfbade0da2b6b1860882b439c3b41146d91cc5716ff0b"
+      "sha256": "65b8d48bb990d9b85943e63ec9c5ccf30805b05a77f4ca38db688945da1c0939"
     },
     {
-      "file": "assets/screenshots/google-play/04-hiding.png",
+      "file": "assets/screenshots/google-play/04-parry.png",
       "hash_mode": "binary",
-      "sha256": "2b337470e6f6825a643b9a66a3271b39203129900a00793a4ba1e8a083b2c487"
+      "sha256": "c89eaedd9c0ab1a663cbe9f1c00f37603bc52f22fe5c35a0684a17310200a348"
     },
     {
-      "file": "assets/screenshots/google-play/05-sleeping.png",
+      "file": "assets/screenshots/google-play/05-one-poke.png",
       "hash_mode": "binary",
-      "sha256": "4f392cd2136758d783d513f0471983303ba059368b40de8a6415c0e909dc2941"
+      "sha256": "27e1b382abcba751dd2ca347c7c5197de293653851bd5d8156489cedbf273d11"
     },
     {
-      "file": "assets/screenshots/ipad-reference/01-calm.png",
+      "file": "assets/screenshots/iphone-medium-reference/01-sword.png",
       "hash_mode": "binary",
-      "sha256": "79c2aa624bcb4d56135ab797a8bb3e7a2848aed03baf7528b984862fd0c1826e"
+      "sha256": "13c76ba08dbd31f30112844ff3822c2d61434f6b9eb74ac0ae27062870562f59"
     },
     {
-      "file": "assets/screenshots/ipad-reference/02-annoyed.png",
+      "file": "assets/screenshots/iphone-medium-reference/02-jab.png",
       "hash_mode": "binary",
-      "sha256": "bb375257102db1eaa17b61134718905ae3bce4b0355a376d9111e9816fc1b502"
+      "sha256": "9280bb961db07be54ced3343a8f3642ba22c7b47a1560ecabc11e3183f47e3e9"
     },
     {
-      "file": "assets/screenshots/ipad-reference/03-angry.png",
+      "file": "assets/screenshots/iphone-medium-reference/03-balloon.png",
       "hash_mode": "binary",
-      "sha256": "551ae4d59584fd418029832f131986bb4116d9440591397103731b2653c267c9"
+      "sha256": "9757ea1d6df2fbd3d460637352c9ad993a90a538c56eec89d526254d71abf838"
     },
     {
-      "file": "assets/screenshots/ipad-reference/04-hiding.png",
+      "file": "assets/screenshots/iphone-medium-reference/04-parry.png",
       "hash_mode": "binary",
-      "sha256": "ec9d85528c1eab1930a39334d2682db74a5dadfb608225cd42dd765a4276cade"
+      "sha256": "fa363ee791f677e4b2f009050418a56aa4d08c9df8e0d8f3ff79fe2ffb41d09d"
     },
     {
-      "file": "assets/screenshots/ipad-reference/05-sleeping.png",
+      "file": "assets/screenshots/iphone-medium-reference/05-one-poke.png",
       "hash_mode": "binary",
-      "sha256": "88594fc97a1b7b7d4a1be107b8890da5bdec99adae1eeaf0193ce92d0b5b1fbf"
+      "sha256": "c03552ac885ea24fa542bb97439efd3d6e662f24b378757da0f28c0a585a015f"
     },
     {
-      "file": "assets/screenshots/iphone-large-reference/01-calm.png",
+      "file": "assets/screenshots/iphone-large-reference/01-sword.png",
       "hash_mode": "binary",
-      "sha256": "b2eed9622ecc197c81c7d333322b706df70b17de7752d7c9cf3e8613d35a0226"
+      "sha256": "e8ea9e9fafb90424ba09aedcf022d8f2e9fc2625ab2dd554f968cfe7ef0b57b2"
     },
     {
-      "file": "assets/screenshots/iphone-large-reference/02-annoyed.png",
+      "file": "assets/screenshots/iphone-large-reference/02-jab.png",
       "hash_mode": "binary",
-      "sha256": "25e1c5a28d983174536d442d4df97ade14253b486574b819d1d106780d591d3d"
+      "sha256": "0c3f4ff282f821889015230b113dd0776e45406b7464c0d98e06509909d1f700"
     },
     {
-      "file": "assets/screenshots/iphone-large-reference/03-angry.png",
+      "file": "assets/screenshots/iphone-large-reference/03-balloon.png",
       "hash_mode": "binary",
-      "sha256": "2c06dd46c9ff36931f3fcab19a94c20603747ab017108c96aae5f71fcbea3944"
+      "sha256": "eb30e9308671fdf9bda644c33279a212312977e6354d313b6e0aa0cb5a604d49"
     },
     {
-      "file": "assets/screenshots/iphone-large-reference/04-hiding.png",
+      "file": "assets/screenshots/iphone-large-reference/04-parry.png",
       "hash_mode": "binary",
-      "sha256": "e07e88f30118353865654626e142a155c628b5b3611932bb65d1540468e3cfe4"
+      "sha256": "8a99bb440b48871c9a7aaf6fb61b31cff8188ac869f3209a9ee41332f1de9c1a"
     },
     {
-      "file": "assets/screenshots/iphone-large-reference/05-sleeping.png",
+      "file": "assets/screenshots/iphone-large-reference/05-one-poke.png",
       "hash_mode": "binary",
-      "sha256": "d57b74383024575848b85f196de6fa09bf60b4b026b7130214aa8f65171db0f8"
+      "sha256": "bd03d0afc9b808e466a2b97b85270267ff05ca1f0a62db5a2b3a4cda1cb976db"
     },
     {
-      "file": "assets/screenshots/iphone-medium-reference/01-calm.png",
+      "file": "assets/screenshots/ipad-reference/01-sword.png",
       "hash_mode": "binary",
-      "sha256": "7369a4d42a1faafda6eef0acce596131ab24d75d89a03b512b6337dc16b4b315"
+      "sha256": "fd681be2a5fdba4023cf8cd33ff10d5a56407493a4d58e3aafac47b69fae4a95"
     },
     {
-      "file": "assets/screenshots/iphone-medium-reference/02-annoyed.png",
+      "file": "assets/screenshots/ipad-reference/02-jab.png",
       "hash_mode": "binary",
-      "sha256": "7c5c3a64364433ec354c6304d2a3ef816c0f1b43de182428493424a71532fe8e"
+      "sha256": "84bac0b9f8d670fb3021462b0607ba9ba95e2e5c898a671084991df50fb1ef51"
     },
     {
-      "file": "assets/screenshots/iphone-medium-reference/03-angry.png",
+      "file": "assets/screenshots/ipad-reference/03-balloon.png",
       "hash_mode": "binary",
-      "sha256": "861f1e5d95c2adb29166570c2c2de0a92ec2ddcb5bf6c0720146288960e82059"
+      "sha256": "6ad0e2a942db002a7a1f3e946425183751ad6ea22ee310d791cfd24c5172acc9"
     },
     {
-      "file": "assets/screenshots/iphone-medium-reference/04-hiding.png",
+      "file": "assets/screenshots/ipad-reference/04-parry.png",
       "hash_mode": "binary",
-      "sha256": "d5653fb51084de726bdf700286ea082f69bdb622b48b8acd1ca24a4c8344c010"
+      "sha256": "59dbf7dbe3a8df30916520336dd731cac53a17734a3c8be7579b9e1d71457e4f"
     },
     {
-      "file": "assets/screenshots/iphone-medium-reference/05-sleeping.png",
+      "file": "assets/screenshots/ipad-reference/05-one-poke.png",
       "hash_mode": "binary",
-      "sha256": "4409d55f45af36eefe622c6e6b6b61f0a7befd5afc3a8d5c358d18b23e616255"
+      "sha256": "7fe5826aa04f3b1c8280b67c2f3a8746649dccd69ee9647818f010a3351af4e1"
+    },
+    {
+      "file": "catalog/branding/itch-cover-630x500.png",
+      "hash_mode": "binary",
+      "sha256": "11f5c11944494c7d7f042cc576c7078dc11c83b159b5b426c4a90ba9675cc272"
     }
   ]
 }

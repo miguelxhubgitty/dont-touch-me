@@ -1,5 +1,6 @@
 """Local release preparation; explicit owner-approved GitHub upload adapter. Standard library only."""
 from __future__ import annotations
+from contextlib import contextmanager
 import argparse
 import configparser
 import hashlib
@@ -45,7 +46,7 @@ NOTICES = 'THIRD_PARTY_NOTICES.txt'
 AUDIO_SOURCE_EXTENSIONS = {'.wav', '.ogg', '.mp3', '.flac', '.aif', '.aiff', '.opus', '.m4a'}
 AUDIO_IMPORT_EXTENSIONS = {'.sample', '.oggvorbisstr', '.mp3str', '.wavstr'}
 PLAY_ANDROID_ID = 'com.wandiel.donttouchme'
-LAST_VERIFIED_PLAY_ARTIFACT_CODE = 3
+LAST_VERIFIED_PLAY_ARTIFACT_CODE = 5
 PLAY_MIN_TARGET_SDK = 36
 ANDROID_NS = '{http://schemas.android.com/apk/res/android}'
 
@@ -157,31 +158,33 @@ def private_alpha():
     return os.environ.get('DTM_PRIVATE_ALPHA') == '1'
 
 
+DUEL_AUDIO = 'release/duel-audio.json'
+
+
 def licensed_streams():
-    manifest = ROOT / LICENSED_MANIFEST
-    folder = ROOT / 'audio/licensed'
-    receipt = load(folder / 'IMPORTED.json')
-    if receipt['manifest_sha256'] != sha(manifest):
-        raise RuntimeError('Stale licensed audio import. Import the reviewed manifest again.')
-    entries = load(manifest)['files']
-    expected = {item['out'] for item in entries}
-    hashes = {item['out']: item['sha256'] for item in receipt['files']}
-    if len(expected) != len(entries) or len(hashes) != len(receipt['files']) or expected != hashes.keys():
-        raise RuntimeError('Licensed audio receipt does not match the allowlist.')
-    bank = load(ROOT / ROOM_BANK)
-    cues = [*bank['events'].values(), bank['ambience'], bank['music'], *load(ROOT / AUDIO_MAP)['events'].values()]
-    used = {take for cue in cues for take in cue.get('takes', [])}
-    if used != {'res://audio/licensed/' + name for name in expected}:
-        raise RuntimeError('Licensed bank and source selection differ.')
-    actual = {p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file()}
-    if actual - expected - {s + '.import' for s in expected} - {'IMPORTED.json'}:
-        raise RuntimeError('Unexpected file in licensed audio directory.')
+    """Only the approved native duel takes. No room bank or unreviewed media."""
+    bank = load(ROOT / DUEL_AUDIO)
+    if (set(bank) != set('bait bat book cover drip duck equip glass jab mitt parry perfect prize slice stamp step thud toss touch water wind'.split())
+            or any(not isinstance(v, list) or not 1 <= len(v) <= 9 for v in bank.values())):
+        raise RuntimeError('Wrong duel action list')
+    hashes = {f'duel_audio/{action}-{i}.wav': digest
+              for action, takes in bank.items() for i, digest in enumerate(takes)}
+    if len(hashes) != 43:
+        raise RuntimeError('Wrong duel take count')
+    folder = ROOT / 'duel_audio'
+    # A Windows workstation may use a verified project-volume junction.
+    approved = Path(os.environ.get('DTM_DUEL_AUDIO_ROOT', str(ROOT.resolve() / 'duel_audio')))
+    if not approved.is_absolute() or folder.resolve() != approved:
+        raise RuntimeError('Unverified duel audio directory')
     for name, digest in hashes.items():
-        path = folder / name
-        if (not path.resolve().is_relative_to(folder.resolve()) or path.suffix != '.ogg'
-                or not path.is_file() or sha(path) != digest):
+        path = ROOT / name
+        if path.resolve() != approved / path.name or not path.is_file() or sha(path) != digest:
             raise RuntimeError('Missing or invalid licensed take: ' + name)
-    return {'audio/licensed/' + name: digest for name, digest in hashes.items()}
+    allowed = set(hashes) | {name + '.import' for name in hashes}
+    for path in folder.iterdir():
+        if path.is_symlink() or not path.is_file() or path.relative_to(ROOT).as_posix() not in allowed:
+            raise RuntimeError('Unexpected file in duel audio directory.')
+    return hashes
 
 
 LOCK_DIR = 'native/save_lock'
@@ -236,8 +239,32 @@ def release_filters(text):
     for i, section in enumerate(sections):
         desktop = re.search(r'^platform="(Windows Desktop|Linux|macOS)"$', section, re.M)
         prefix = '' if desktop and private_alpha() else 'native/*,'
+        # Web uses the public bank even when native targets use purchased effects.
+        if private_alpha() and re.search(r'^platform="Web"$', section, re.M):
+            prefix += 'duel_audio/*,'
         sections[i] = re.sub(r'^exclude_filter="(?:native/\*,)?', 'exclude_filter="' + prefix, section, flags=re.M)
     return ''.join(sections)
+
+
+@contextmanager
+def staging_presets():
+    """Keep the version tag reproducible without committing private export settings."""
+    if not private_alpha():
+        yield
+        return
+    path = ROOT / 'export_presets.cfg'
+    original = path.read_bytes()
+    effective = release_filters(path.read_text(encoding='utf-8')).encode('utf-8')
+    if original == effective:
+        yield
+        return
+    path.write_bytes(effective)
+    try:
+        yield
+    finally:
+        if path.read_bytes() != effective:
+            raise RuntimeError('Presets changed during export. Preserve changes and review before continuing.')
+        path.write_bytes(original)
 
 
 def check_duel_resources(pack):
@@ -260,7 +287,7 @@ def check_player_pack(pack, key):
     desktop = key in DESKTOP_LIBS
     cfg = '.godot/extension_list.cfg'
     registered = pack.read(cfg).splitlines() if cfg in pack.namelist() else []
-    if (desktop or key == 'ios') and b'dtm_alpha' not in pack.read('project.binary'):
+    if (private_alpha() or desktop or key == 'ios') and b'dtm_alpha' not in pack.read('project.binary'):
         raise RuntimeError('Missing full player feature: ' + key)
     if desktop:
         if ('res://' + DESCRIPTOR).encode() not in registered or DESCRIPTOR not in pack.namelist():
@@ -285,12 +312,12 @@ def check_library(folder, key):
 
 def audio_export_filters(text):
     streams = approved_audio()
-    excludes = {'audio/candidate_pack/*', 'audio/prototypes/*', LICENSED_MANIFEST}
+    excludes = {'audio/candidate_pack/*', 'audio/prototypes/*', LICENSED_MANIFEST,
+                'audio/licensed/*', ROOM_BANK}
     if private_alpha():
-        streams.update(licensed_streams())
-        excludes.add('audio/licensed/IMPORTED.json')
+        licensed_streams()
     else:
-        excludes.update(('audio/licensed/*', ROOM_BANK))
+        excludes.add('duel_audio/*')
     def features(match):
         tags = [v for v in match[1].split(',') if v and v != 'dtm_alpha']
         if private_alpha():
@@ -303,17 +330,17 @@ def audio_export_filters(text):
             if not any(relative.startswith(folder[:-1]) for folder in excludes if folder.endswith('*')):
                 excludes.update((relative, relative + '.import'))
     def update(match):
-        existing = [path for path in match[2].split(',') if path and not path.startswith('audio/') and path not in RUNTIME_DATA and path != LICENSED_MANIFEST]
-        added = RUNTIME_DATA + [AUDIO_MAP] + ([ROOM_BANK] if private_alpha() else []) if match[1] == 'include' else sorted(excludes)
+        existing = [path for path in match[2].split(',') if path and not path.startswith('audio/') and path not in RUNTIME_DATA and path not in (LICENSED_MANIFEST, 'duel_audio/*')]
+        added = RUNTIME_DATA + [AUDIO_MAP] if match[1] == 'include' else sorted(excludes)
         return f'{match[1]}_filter="{",".join(existing + added)}"'
     return re.sub(r'(?m)^(include|exclude)_filter="([^"]*)"$', update, text)
 
 def runtime_data_files():
     return sorted(path.relative_to(ROOT).as_posix() for pattern in RUNTIME_DATA for path in ROOT.glob(pattern) if path.is_file())
 
-def inspect_audio_pack(path, key=None):
+def inspect_audio_pack(path, key=None, source=None):
     streams = approved_audio()
-    if private_alpha():
+    if private_alpha() and key != 'web':
         streams.update(licensed_streams())
     with zipfile.ZipFile(path) as pack:
         if key:
@@ -328,10 +355,6 @@ def inspect_audio_pack(path, key=None):
             if name not in names or pack.read(name).replace(b'\r\n', b'\n') != (ROOT / name).read_bytes().replace(b'\r\n', b'\n'):
                 raise RuntimeError('Missing or stale packaged file: ' + name)
         expected = {AUDIO_MAP}
-        if private_alpha():
-            if ROOM_BANK not in names or pack.read(ROOM_BANK).replace(b'\r\n', b'\n') != (ROOT / ROOM_BANK).read_bytes().replace(b'\r\n', b'\n'):
-                raise RuntimeError('Missing or stale packaged room bank')
-            expected.add(ROOM_BANK)
         payloads = {}
         for stream in streams:
             sidecar = stream + '.import'
@@ -342,9 +365,14 @@ def inspect_audio_pack(path, key=None):
             if (not payload.startswith('.godot/imported/') or payload not in names
                     or Path(payload).suffix not in AUDIO_IMPORT_EXTENSIONS or not pack.getinfo(payload).file_size):
                 raise RuntimeError('Missing packaged audio payload: ' + stream)
+            if stream.startswith('duel_audio/'):
+                imported = (source or ROOT) / payload
+                if (not payload.startswith('.godot/imported/' + Path(stream).name + '-')
+                        or not imported.is_file() or pack.read(payload) != imported.read_bytes()):
+                    raise RuntimeError('Wrong packaged duel cue: ' + stream)
             expected.update((sidecar, payload))
             payloads[stream] = hashlib.sha256(pack.read(payload)).hexdigest()
-        actual = {name for name in names if name.startswith('audio/') or Path(name).suffix.lower() in AUDIO_SOURCE_EXTENSIONS | AUDIO_IMPORT_EXTENSIONS}
+        actual = {name for name in names if name.startswith(('audio/', 'duel_audio/')) or Path(name).suffix.lower() in AUDIO_SOURCE_EXTENSIONS | AUDIO_IMPORT_EXTENSIONS}
         if actual - expected:
             raise RuntimeError('Unexpected packaged audio: ' + ', '.join(sorted(actual - expected)))
         return {'pack_sha256': sha(path), 'stream_payload_sha256': payloads, 'notices_sha256': sha(ROOT / NOTICES, normalized=True),
@@ -375,7 +403,7 @@ def check_catalog(catalog=None, registry=None):
         raise ValueError('Android application ID must match the existing Google Play app')
     code = c.get('android_version_code')
     if type(code) is not int or code <= LAST_VERIFIED_PLAY_ARTIFACT_CODE:
-        raise ValueError('Android version code must exceed the verified code-3 artifact')
+        raise ValueError('Android version code must exceed the previous code-5 artifact')
     if not re.fullmatch(r'\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?', c['version']):
         raise ValueError('Invalid release version')
     if c['pricing'] != {'model':'free','payments':False,'donations':False,'in_app_purchases':False,'currency_integration':False}:
@@ -422,6 +450,9 @@ def check_bundle_metadata(manifest, config, catalog):
     if (root.get(ANDROID_NS + 'versionCode') != str(catalog['android_version_code'])
             or root.get(ANDROID_NS + 'versionName') != catalog['version']):
         raise RuntimeError('AAB version mismatch')
+    permissions = {p.get(ANDROID_NS + 'name') for p in root.findall('uses-permission')}
+    if 'android.permission.VIBRATE' not in permissions or 'android.permission.INTERNET' in permissions:
+        raise RuntimeError('AAB expected offline play with haptics')
     sdk = root.find('uses-sdk')
     target = int(sdk.get(ANDROID_NS + 'targetSdkVersion', '0')) if sdk is not None else 0
     if target < PLAY_MIN_TARGET_SDK:
@@ -459,6 +490,9 @@ def sync():
         if f'name="{name}"' not in text:
             index = len(re.findall(r'(?m)^\[preset\.\d+\]$', text))
             text += f'\n[preset.{index}]\nname="{name}"\nplatform="{target}"\n' + common + f'\n[preset.{index}.options]\n' + options
+    # Haptics are opt-in in the duel. The Android packages remain offline.
+    text = re.sub(r'(?m)^permissions/internet=false(?:\npermissions/vibrate=(?:true|false))?$',
+                  'permissions/internet=false\\npermissions/vibrate=true', text)
     # Ensure future syncs update existing macOS numeric versions too.
     text = re.sub(r'(?m)^application/short_version="[^"]+"', f'application/short_version="{c["native_version"]}"', text)
     text = re.sub(r'(?m)^application/version="[^"]+"', f'application/version="{c["macos_build_version"]}"', text)
@@ -477,6 +511,10 @@ def inventory_refresh():
     if not archive.exists():
         archive.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, archive)
+    data['files'] = [e for e in data['files'] if not e['file'].startswith('assets/screenshots/')]
+    for item in load(ROOT / 'release/assets/manifest.json')['assets']:
+        if item['kind'] == 'actual_gameplay_render':
+            data['files'].append({'file': 'assets/' + item['file'], 'hash_mode': 'binary', 'sha256': ''})
     cover='catalog/branding/itch-cover-630x500.png'
     if not any(e['file']==cover for e in data['files']):
         data['files'].append({'file':cover,'hash_mode':'binary','sha256':''})
@@ -487,7 +525,8 @@ def inventory_refresh():
 
 def asset_input():
     # Source-only invalidation: a docs change must not re-render screenshots.
-    paths = ['scripts/blob.gd','scripts/typography.gd','release/tools/generate_assets.gd','release/tools/generate_branding.gd','icon.svg']
+    paths = ['scripts/blob.gd','scripts/typography.gd','release/tools/generate_assets.gd','release/tools/generate_branding.gd','release/tools/duel_capture.gd','icon.svg']
+    paths += [p.relative_to(ROOT).as_posix() for p in (ROOT / 'rivalry').rglob('*') if p.suffix in ('.gd', '.tscn')]
     paths += [p.relative_to(ROOT).as_posix() for p in (ROOT / 'assets').rglob('*') if p.is_file() and p.suffix != '.uid']
     return {p: sha(ROOT / p, True) for p in sorted(set(paths))}
 
@@ -569,6 +608,10 @@ class Release:
         return result
 
     def validate(self):
+        with staging_presets():
+            self._validate()
+
+    def _validate(self):
         check_catalog()
         if load(ROOT / 'release/listing.json') != self.catalog['store_text']:
             raise RuntimeError('Generated listing is stale; run sync.')
@@ -598,21 +641,43 @@ class Release:
         # Cached approved phrase images stay unchanged unless wording/fonts change.
         self.engine('--editor','--import','--quit', label='finalization-import')
         self.engine('--script','tests/typography.gd', label='pre-capture-typography')
-        self.run([self.godot,'--path',ROOT,'--script','release/tools/generate_assets.gd','--','--finalize-release'], 'finalize-assets')
-        self.run([self.godot,'--path',ROOT,'--script','release/tools/generate_branding.gd','--','--finalize-release'], 'finalize-branding')
+        with tempfile.TemporaryDirectory(prefix='dtm-store-', dir=self.out) as profile:
+            for script, label in [('generate_assets', 'finalize-assets'), ('generate_branding', 'finalize-branding')]:
+                self.run([self.godot,'--path',ROOT,'--script',f'release/tools/{script}.gd','--','--finalize-release'],
+                         label, profile=profile)
+        if stage := os.environ.get('DTM_RENDER_ROOT'):
+            # Render to the configured asset drive first, then pin the approved views in this branch.
+            folder = Path(stage)
+            manifest = load(folder / 'assets/manifest.json')
+            if len(manifest['assets']) != 39:
+                raise RuntimeError('Incomplete store graphics')
+            files = ['assets/manifest.json', 'catalog/branding/itch-cover-630x500.png']
+            files.extend('assets/' + item['file'] for item in manifest['assets'])
+            files.extend(entry['file'] for entry in load(ROOT / 'release/assets-inventory.json')['files']
+                         if entry['file'].startswith('assets/') and entry['file'].endswith(('.xml', '/Contents.json')))
+            for name in files:
+                source, target = folder / name, ROOT / 'release' / name
+                if not source.resolve().is_relative_to(folder.resolve()) or not target.resolve().is_relative_to(ROOT / 'release'):
+                    raise RuntimeError('Unexpected destination for store art')
+                target.parent.mkdir(exist_ok=True, parents=True)
+                shutil.copyfile(source, target)
+                if sha(source) != sha(target):
+                    raise RuntimeError('Store asset checksum mismatch')
         inventory_refresh()
         save(receipt, {'inputs':inputs,'generated_at':stamp(),'phrases':'Reused approved complete-phrase graphics; no phrase regeneration.'})
         print('Final store captures generated once; inventory refreshed.')
 
     def runtime_hash(self):
-        inputs = {'main.tscn', 'project.godot', 'export_presets.cfg', 'icon.svg', NOTICES, AUDIO_MANIFEST,
+        inputs = {'main.tscn', 'project.godot', 'export_presets.cfg', 'icon.svg', NOTICES, AUDIO_MANIFEST, DUEL_AUDIO,
                   'release/tools/generate_notices.gd', 'release/tools/release.py', 'release/tools/web_profile.js'}
         if private_alpha():
             inputs.add(DESCRIPTOR)
             inputs.update(LOCK_DIR + '/' + name for name in DESKTOP_LIBS.values())
-        paths = [p for p in git('ls-files').splitlines() if p in inputs or p.startswith(('assets/', 'scripts/', 'audio/', 'scenes/', 'release/licenses/'))]
+        paths = [p for p in git('ls-files').splitlines() if p in inputs or p.startswith(('assets/', 'scripts/', 'audio/', 'scenes/', 'rivalry/', 'release/licenses/'))]
         hashes = {p:sha(ROOT/p,True) for p in paths}
         if private_alpha():
+            effective = release_filters((ROOT / 'export_presets.cfg').read_text(encoding='utf-8'))
+            hashes['export_presets.cfg'] = hashlib.sha256(effective.encode('utf-8')).hexdigest()
             hashes.update(licensed_streams())
             mac_library = LOCK_DIR + '/' + DESKTOP_LIBS['macos']
             if (ROOT / mac_library).is_file():
@@ -647,7 +712,7 @@ class Release:
             pack = stage.parent / (stage.name + '.zip')
             try:
                 self.run([*engine, '--export-pack', 'iOS', pack], 'audio-pack-ios')
-                audit = inspect_audio_pack(pack, 'ios')
+                audit = inspect_audio_pack(pack, 'ios', stage)
             finally:
                 pack.unlink(missing_ok=True)
             self.run([*engine, '--export-release', 'iOS', raw / 'DontTouchMe.ipa'], 'export-ios', timeout=1200)
@@ -670,6 +735,10 @@ class Release:
 
     def export(self, keys):
         clean_tree()
+        with staging_presets():
+            self._export(keys)
+
+    def _export(self, keys):
         if private_alpha() and set(keys) - {'windows', 'linux', 'macos', 'ios', 'android-aab', 'android-apk', 'web'}:
             raise RuntimeError('Private Alpha target not qualified for licensed distribution.')
         if any(key.startswith('android-') for key in keys):
@@ -741,6 +810,8 @@ class Release:
                               key + '-runtime-smoke', cwd=path.parent, profile=profile)
             if not {'DTM_PLAYER_READY', 'DTM_DUEL_READY'}.issubset(log.splitlines()) or 'ERROR:' in log:
                 raise RuntimeError('Export did not start full player mode: ' + key)
+            if private_alpha() and 'DTM_DUEL_AUDIO_READY 21' not in log.splitlines():
+                raise RuntimeError('Export did not load all duel sound actions: ' + key)
             return 'passed: full player startup, fresh profile, 120 headless frames'
 
     def inspect(self, key, path):
@@ -838,7 +909,7 @@ class Release:
                         info.compress_type=zipfile.ZIP_DEFLATED
                         z.writestr(info,file.read_bytes())
                 for file in self.catalog['licenses']: z.write(ROOT/file,'LICENSES/'+Path(file).name)
-                z.writestr('README.txt',f"Don't Touch Me — Public Alpha v{self.catalog['version']}\nFree: no payments, ads, accounts or in-app purchases.\nTap/click the blob. Leave it alone to relax and sleep.\nContact: {self.catalog['publisher']['email']}\n" + ('Serve this directory over HTTP(S); index.html is the entry point. WebGL2/Wasm required.\n' if key=='web' else 'Linux: run ./DontTouchMe.x86_64 (chmod +x if your extractor loses permissions).\n' if key=='linux' else 'macOS: sealed app signature required; default is ad-hoc, not Developer ID signed or notarized. Gatekeeper may report that Apple could not verify the app. Native gameplay testing is a separate gate.\n' if key=='macos' else 'Windows: unsigned executable; see release report for validation.\n'))
+                z.writestr('README.txt',f"Don't Touch Me — Public Alpha v{self.catalog['version']}\nFree: no payments, ads, accounts or in-app purchases.\nTap or click the blob to start. Swipe across his sword or tap a jab, then tap him when his guard drops. First to 10 wins. Earlier companion saves stay on this device. The old menus are unavailable in the duel.\nContact: {self.catalog['publisher']['email']}\n" + ('Serve this directory over HTTP(S); index.html is the entry point. WebGL2/Wasm required.\n' if key=='web' else 'Linux: run ./DontTouchMe.x86_64 (chmod +x if your extractor loses permissions).\n' if key=='linux' else 'macOS: sealed app signature required; default is ad-hoc, not Developer ID signed or notarized. Gatekeeper may report that Apple could not verify the app. Native gameplay testing is a separate gate.\n' if key=='macos' else 'Windows: unsigned executable; see release report for validation.\n'))
             with zipfile.ZipFile(dest) as z:
                 if z.testzip(): raise RuntimeError('Package CRC check failed')
                 if key=='web' and 'index.html' not in z.namelist(): raise RuntimeError('Web ZIP entry point is not at root')
@@ -887,6 +958,8 @@ class Release:
         shutil.copytree(ROOT/'release/assets',self.out/'shared/release/assets',dirs_exist_ok=True)
         available={fmt:key for key,entry in self.receipts['artifacts'].items() if entry['status']=='built' and entry.get('package') for fmt in entry.get('formats',[])}
         for p in self.registry['platforms']:
+            if p['id'] == 'gamejolt':
+                continue  # Retired as a destination. Preserve existing publication evidence.
             body=f'# {p["name"]} — v{self.catalog["version"]}\n\nSubmission: {p["submission_url"]}\n\nPublication: {p["publication"]["status"]}; live URL: {p["publication"]["live_url"]}; last published: {p["publication"]["last_successfully_published_version"]}.\n\nShared canonical material: ../shared/release/catalog/game.json (all referenced descriptions, identity, assets, ratings, notices and notes).\n\n## Reusable local artifacts\n\n'
             for fmt in p['accepted_formats']:
                 if fmt in available:

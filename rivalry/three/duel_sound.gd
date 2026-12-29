@@ -1,6 +1,5 @@
 extends RefCounted
-## Optional desktop takes live outside res://. The same actions use the
-## existing public effects in the browser or without the private cache.
+## Native Alpha packs verified takes. Web and ordinary exports use the public cues.
 const PUBLIC := {
 	"book":"box_lower", "touch":"tap_success", "equip":"box_raise", "step":"jump_land",
 	"slice":"slide", "jab":"slide", "bait":"slide", "thud":"jump_land",
@@ -17,7 +16,7 @@ var tail := AudioStreamPlayer.new()
 func build(host):
 	host.add_child(tail)
 	if OS.has_feature("web"): return
-	if ProjectSettings.get_setting("rivalry/candidate",false):
+	if OS.has_feature("dtm_alpha") or ProjectSettings.get_setting("rivalry/candidate",false):
 		for key in PUBLIC:
 			var bank: Array[AudioStreamWAV] = []
 			for i in 9:
@@ -26,6 +25,7 @@ func build(host):
 				bank.append(load(file))
 			if bank.is_empty(): push_error("Missing packaged action "+key)
 			else: samples[key] = bank
+		if samples.size() == PUBLIC.size(): print("DTM_DUEL_AUDIO_READY ",samples.size())
 		return
 	if not OS.has_feature("editor"): return
 	var base := OS.get_environment("DTM_RIVALRY_SFX")

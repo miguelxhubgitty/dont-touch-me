@@ -24,7 +24,8 @@ class CatalogTests(unittest.TestCase):
 
     def test_android_identity_and_version_are_independent_of_apple(self):
         self.assertEqual(self.catalog['application_id'], 'com.littlebutterflyproductions.donttouchme')
-        self.assertEqual(self.catalog['macos_build_version'], 2)
+        self.assertEqual(self.catalog['macos_build_version'], 5)
+        self.assertEqual(self.catalog['ios_build_version'], 4)
         presets = (ROOT / 'export_presets.cfg').read_text()
         dist.check_android_presets(presets, self.catalog)
         for old in (presets.replace('com.wandiel.donttouchme', self.catalog['application_id'], 1),
@@ -35,7 +36,7 @@ class CatalogTests(unittest.TestCase):
     def test_catalog_rejects_old_android_identity_and_reused_code(self):
         for field, bad, message in [
             ('android_application_id', self.catalog['application_id'], 'Android application ID'),
-            ('android_version_code', 3, 'must exceed'),
+            ('android_version_code', 5, 'must exceed'),
         ]:
             changed = {**self.catalog, field: bad}
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, message):
@@ -164,13 +165,15 @@ class AndroidBundleTests(unittest.TestCase):
         code = str(catalog['android_version_code'])
         manifest = f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android"
             package="{package}" android:versionName="{catalog['version']}"
-            android:versionCode="{code}"><uses-sdk android:targetSdkVersion="36"/></manifest>'''
+            android:versionCode="{code}"><uses-sdk android:targetSdkVersion="36"/>
+            <uses-permission android:name="android.permission.VIBRATE"/></manifest>'''
         config = '{"optimizations":{"uncompressNativeLibraries":{"enabled":true,"alignment":"PAGE_ALIGNMENT_16K"}}}'
         self.assertEqual(dist.check_bundle_metadata(manifest, config, catalog)['target_sdk'], 36)
         for rejected_manifest, rejected_config, message in [
             (manifest.replace(package, catalog['application_id']), config, 'package ID mismatch'),
             (manifest.replace(f'versionCode="{code}"', 'versionCode="3"'), config, 'version mismatch'),
             (manifest.replace('targetSdkVersion="36"', 'targetSdkVersion="35"'), config, 'target SDK'),
+            (manifest.replace('VIBRATE', 'INTERNET'), config, 'offline play'),
             (manifest, config.replace('16K', '4K'), '16 KB APK alignment'),
         ]:
             with self.subTest(message=message), self.assertRaisesRegex(RuntimeError, message):

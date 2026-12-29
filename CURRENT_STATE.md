@@ -1,5 +1,11 @@
 # Don't Touch Me — Current state
 
+## Alpha 0.2.0 · December 29, 2026
+
+[PR #122](https://github.com/miguelxhubgitty/dont-touch-me/pull/122) made the duel the main game at `f9b69cf`. Earlier companion records remain on disk. The new alternating local record holds duel progress and settings. The release branch applies the approved presentation, native duel effects and updated captures. [Release procedure](release/RELEASE_SYSTEM.md) and [player notes](release/catalog/RELEASE_NOTES.md). This checkpoint records the source. Store status requires separate receipts.
+
+## Earlier checkpoints
+
 Development baseline: Godot 4.7.2 stable on `main`. **Repository status checked November 28, 2026:** `main` at `bf877d0178f5` (last committed November 24). The four-animation milestone remains integrated through [PR #33](https://github.com/miguelxhubgitty/dont-touch-me/pull/33), with later mobile, audio and release-process work listed below. This file describes source control; deployed packages and App Store review status require separate verification. Use [the workflow](BRANCH_WORKFLOW.md) and [local checks](TESTING.md#development-test-runner) for new work.
 
 ## Web Alpha verification

@@ -16,11 +16,11 @@ Generated with Godot 4.7.2 from the existing SVG icon and the unmodified game re
 | iPhone large references | `screenshots/iphone-large-reference/` | Five 1320 × 2868 opaque RGB PNGs, an accepted current Apple screenshot size |
 | iPad references | `screenshots/ipad-reference/` | Five 2064 × 2752 opaque RGB PNGs, an accepted 13-inch iPad screenshot size |
 
-Each screenshot set includes calm, annoyed ("Seriously?"), angry ("STOP."), hiding, and sleeping. Files are ordered `01`–`05`. No captions, frames, extra UI, fake status bars, or fabricated gameplay are composited onto them. The feature graphic is promotional artwork and is clearly separate from the raw screenshots.
+Each set shows a sword cut, a jab, a water balloon, a successful parry and the quiet opening. Files are ordered `01`–`05`. The feature graphic and itch.io cover use the original character artwork.
 
 ## What the screenshots establish
 
-These are **actual renders of the current gameplay Node2D on Windows**, captured directly from Godot SubViewports at the output resolutions. The script uses the game's normal expanding reference-canvas scaling. Each reaction is deterministically positioned at a reachable instant; sleep is reached by advancing the actual idle logic. The captured images are saved directly without resizing or stretching afterward.
+These are 3D duel renders from the runtime player camera, captured directly from Godot SubViewports on Windows. The staging script selects a reachable moment using the existing poses, weapons, input and HUD. Each image uses the normal expanding canvas at the destination resolution. There are no overlays or post-capture resizes.
 
 **Apple-sized files are dimension-ready reference renders, not verified iOS device/simulator captures.** No iOS build has run. Before final store use, compare them with the signed iOS app, and capture replacements through Xcode Simulator or an iPhone if the platform presentation differs. They do not establish iPhone compatibility, safe-area handling, launch behavior, or store acceptance. Google files likewise establish genuine game rendering and dimensions, not physical Android testing.
 

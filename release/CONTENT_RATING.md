@@ -1,28 +1,18 @@
-# Content rating and audience — owner verification required
+# Alpha 0.2.0 content review
 
-These are suggested questionnaire responses based on the visible game and complete gameplay script, not assigned IARC/ESRB/PEGI or Apple ratings. Store questionnaires determine the final regional rating. Recheck the current forms when submitting.
+The companion game's earlier answers are outdated. Complete the current forms for the existing listings before submitting the update. This file records observed content. The owner confirms the audience and declarations. Each platform determines the rating.
 
-| Topic | Suggested response | Observed content |
-| --- | --- | --- |
-| Violence, blood, injury, death | None | A blob squishes, shakes, jumps, and runs away. No victim, combat, physical harm, blood, or injury is depicted. |
-| Horror / fear | None | No monsters, threats, jump scares, frightening imagery, or horror themes. The wake reaction is a comic hop. |
-| Profanity / crude humor | None | Dialogue: "Don't.", "Seriously?", "Can't touch this.", "STOP.", and "I was DREAMING." No profanity or sexual/crude jokes. |
-| Sexual content / nudity | None | A nonhuman blob with eyes. |
-| Alcohol, tobacco, drugs | None | Not present. |
-| Gambling / simulated gambling / prizes / loot boxes | None | Random reaction selection has no stakes, currency, prizes, purchases, or wagering. |
-| Mature/suggestive themes | None | Personal-space comedy only. |
-| User-generated content / chat / messaging | None | No communication or uploads. |
-| Unrestricted web access | None in game | No browser, web view, or clickable support link inside the game. |
-| Advertising / purchases | None in game | No ad or billing SDK. Store price remains the owner's choice. |
-| Health advice / medical treatment | None | No health, therapy, stress-treatment, or educational claim is made. |
+| Topic | Evidence for the current questionnaires |
+| --- | --- |
+| Cartoon or fantasy violence | Frequent, stylized and central to the game. A nonhuman blob fights the player. Sword cuts and gloved punches come toward the camera. The player can parry, poke, strike a shield and bat water balloons back. Both sides score hits. |
+| Weapons | A drawn sword, boxing gloves, a shield and a bat used on water balloons. No guns, graphic injuries or realistic combat simulation. |
+| Blood, gore, death | None observed. Hits prompt comic reactions. Water splashes, a score and a rematch mark play. |
+| Fear | Brief lunges, impact sounds and screen effects occur. No horror scenes. Review individual form wording about surprise and threat. |
+| Gambling or paid random rewards | None. Hits earn skill points through play. No wagering, tradable items, purchases, loot boxes or cash prizes. |
+| Language, sex, drugs, health claims | None observed. |
+| User content, chat, unrestricted web browsing | No user uploads or messaging. The mobile privacy link opens a specific external policy. |
+| Ads, in-app purchases | None. The game is free. |
 
-An Apple **4+** rating and a low all-ages IARC outcome appear plausible from this content, but neither is certified, selected, or guaranteed. The owner must decide whether the comic annoyance or wake-up hop changes any answer in a store's wording.
+Keep the existing audiences, territories and pricing where compatible with the revised ratings. Do not infer a children's category, a low rating or certification from the art style. Review any mandatory audience, rights or legal declarations with the owner. Use current duel footage and screenshots.
 
-## Separate owner decisions
-
-- Choose the actual target audience. A low content rating does not mean the game is directed to children. Do not automatically select Google Play child age groups, Families participation, or Apple's Kids Category just because the character is cute.
-- Confirm publisher/legal identity, ownership/licensing of all shipped material, support contact, countries, store pricing, and any local obligations. No trademark clearance or legal classification has been performed.
-- If choosing child-directed distribution, review the applicable child-safety/privacy policies and required disclosures before submission. No parental gate or child-specific compliance certification is claimed.
-- Confirm that screenshots and promotional copy accurately match the shipped build. There are exactly 16 existing reactions and no extra levels, achievements, sound, multiplayer, or progression system.
-
-Official references: [Google Play content ratings](https://support.google.com/googleplay/android-developer/answer/9859655), [Apple age ratings](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating/), [Apple review guidelines](https://developer.apple.com/app-store/review/guidelines/).
+See [Google Play content ratings](https://support.google.com/googleplay/android-developer/answer/9859655) and [App Store Connect age ratings](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating/).

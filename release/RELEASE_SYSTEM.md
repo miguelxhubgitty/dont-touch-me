@@ -8,16 +8,26 @@ The core system prepares free Public Alpha artifacts locally; only the separatel
 
 ## Desktop gameplay gate
 
-Keep the private native setting enabled from sync through packaging in the dedicated release checkout.
-Sync generates `native/profile_lock.gdextension` from the source adapter without changing its ignored
-directory. Include the generated descriptor and UID in the local release commit before validation.
+For 0.2.0 keep public presets in Git. Run sync with the private flag unset. The release branch includes
+the save adapter descriptor and UID. Verify the descriptor against the ignored native source folder.
+Set `DTM_PRIVATE_ALPHA=1` for validation, export and packaging. The exporter stages target filters
+temporarily, checks the packaged resources and restores the exact tracked configuration on exit.
+
+Use `python rivalry/stage_sfx.py <approved-Cozy-SFX-archive>` in isolated staging. Copy only the 43
+verified takes to ignored `duel_audio/`. Compare with `release/duel-audio.json`. On Windows a project
+volume junction requires `DTM_DUEL_AUDIO_ROOT` to match the verified physical directory. All 21 actions
+use purchased effects on native platforms. Web keeps the public effects. Omit the companion room bank,
+music and source archives. Keep Spaceyyy credited in the notices.
+
+When using a separate production volume, set `DTM_RENDER_ROOT` to a dedicated store artwork directory
+on that volume. Check each game capture and stage only the catalog files in Git.
 Never push private staging files. Non-desktop packs exclude the adapter. For a private Web export, include web in the target list and run
 `web-test` before uploading. Require a secure browser context and Web Locks. A competing tab
 must wait for the owner tab to close and then reload.
 
 For Windows and Linux, export checks the player feature, extension registration and matching library.
 Keep the DLL or SO beside the executable. On a matching host, a 120-frame smoke run must report
-`DTM_PLAYER_READY` from a fresh isolated profile after the full room and introduction initialize.
+`DTM_PLAYER_READY`, `DTM_DUEL_READY` and `DTM_DUEL_AUDIO_READY 21` from a fresh isolated profile.
 A cross-built Linux package still needs a Linux launch before distribution. To repeat this gate
 on Linux, extract the ZIP and use a fresh temporary XDG_DATA_HOME, XDG_CONFIG_HOME and XDG_CACHE_HOME
 with `./DontTouchMe.x86_64 --headless --quit-after 120 -- --verify-player`. Check the marker and
@@ -40,15 +50,16 @@ override and pass it as `BROWSER_EXECUTABLE` or `--makeappx` for the command. Bu
 continue to resolve relative to the checkout and release catalog.
 
 ```powershell
-# Private native Alpha checkout with verified licensed imports (see audio/LICENSED_AUDIO.md).
-$env:DTM_PRIVATE_ALPHA = '1'
+# Dedicated release checkout with verified licensed inputs and public tracked presets.
 python release/tools/release.py sync
+$env:DTM_PRIVATE_ALPHA = '1'
 python release/tools/release.py doctor --godot <godot-executable>
 # After text/gameplay freeze: reuse cached phrases and capture the final artwork once.
 python release/tools/release.py finalize-assets --godot <godot-executable>
 python -m unittest discover -s tests -p test_distribution.py
 # Review and commit source, configuration and finalized shared assets before export.
-python release/tools/release.py prepare --targets windows linux android-aab --godot <godot-executable>
+python release/tools/release.py prepare --targets windows linux android-aab web --godot <godot-executable>
+python release/tools/release.py web-test --godot <godot-executable>
 python release/tools/release.py report
 python release/tools/release.py verify
 ```
@@ -98,14 +109,14 @@ Tag only the finished, verified release commit. Do not move an existing tag or f
 
 Use a private release checkout with the reviewed presentation layer, the released
 bundle identifier, a new catalog version and verified licensed inputs. Keep
-`DTM_PRIVATE_ALPHA=1` from sync through packaging. Before sync on the Mac run
+`DTM_PRIVATE_ALPHA=1` from validation through packaging. Before validation on the Mac run
 `sh native/save_lock/build_macos.sh`. Keep the dylib ignored. Rebuild after a C
 or engine change. The release fingerprint includes the local dylib.
 
 Set catalog `native_version` to the numeric release, `macos_build_version` to the
 new Mac build and `ios_build_version` to a fresh positive integer above the last
-uploaded build (2). Supply the organization identifier locally as `DTM_IOS_TEAM_ID`.
-After normal sync and validation run
+uploaded build (3). Supply the organization identifier locally as `DTM_IOS_TEAM_ID`.
+After checking the pinned source and validating it, run
 `python3 release/tools/release.py export --targets macos ios`.
 Check both target statuses before packaging. Never distribute the raw output tree.
 

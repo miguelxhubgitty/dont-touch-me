@@ -5,7 +5,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 REPO = 'miguelxhubgitty/dont-touch-me'
 TARGETS = {
     'windows': ('Windows ZIP — unsigned', '.zip'),
-    'linux': ('Linux ZIP — not native-tested', '.zip'),
+    'linux': ('Linux ZIP — x86-64', '.zip'),
     'macos': ('macOS ZIP — ad-hoc signing default; notarization/native testing not implied', '.zip'),
     'web': ('HTML5 Web ZIP — host over HTTP(S)', '.zip'),
 }
@@ -109,7 +109,7 @@ def notes(prepared):
     text = (ROOT/'release/catalog/RELEASE_NOTES.md').read_text(encoding='utf-8').replace('This is a prepared release, not a claim of publication or store approval.', '')
     text += '\n\n## Downloads and testing boundaries\n\n'
     text += '\n'.join('- '+a['name']+': '+a['label']+'.' for a in prepared['assets'])
-    text += '\n\nThese are the prepared Public Alpha packages. Linux has not been native-tested. macOS app-signature validation, Gatekeeper trust and native gameplay testing are separate gates; consult the release-specific evidence. Android is distributed through Google Play and Amazon only; no APK is published here. Windows is unsigned. No platform/store certification is claimed. The unsigned Android AAB is intentionally excluded. iOS is unavailable.\n\nFree, with no payments or donations. Browser play: https://wandiel.itch.io/dont-touch-me\n\nSHA256SUMS is the original full local handoff ledger, including files not uploaded here; its paths are relative to builds/'+prepared['tag']+'/. Match downloaded filenames to those paths. Package SHA-256 values:\n\n```text\n'
+    text += '\n\nWindows is unsigned. The Linux build is for x86-64. The macOS download uses an ad hoc signature and is not notarized. Gatekeeper may block it. Mobile versions follow their respective stores and review timelines. No mobile binaries or source sound files are included here.\n\nFree, with no payments or donations. Browser play: https://wandiel.itch.io/dont-touch-me\n\nSHA256SUMS is the original full local handoff ledger, including files not uploaded here; its paths are relative to builds/'+prepared['tag']+'/. Match downloaded filenames to those paths. Package SHA-256 values:\n\n```text\n'
     text += '\n'.join(a['sha256']+'  '+a['name'] for a in prepared['assets'] if a['target'] != 'checksums')+'\n```\n'
     return text
 

@@ -1,4 +1,11 @@
-# Release checklist — version 0.1.1
+# Release checklist
+
+## Alpha 0.2.0
+
+The duel replaces the companion room. Use the [current release procedure](RELEASE_SYSTEM.md), [content review](CONTENT_RATING.md), [catalog](catalog/game.json) and [release notes](catalog/RELEASE_NOTES.md). Confirm updated combat and weapons disclosures before store submissions. Verify support and privacy pages, upgrade isolation, native audio, public Web audio, device layouts and channel-specific checks. Production signing uses the existing upload identity. Game Jolt is retired from this release. Older entries below are historical.
+
+
+## Historical checklist for 0.1.1
 
 Approved by the owner on 2026-11-23. This file is the plan; it changes no version field. Versions, typography and presets are set only on `release/0.1.1`, following [BRANCH_WORKFLOW.md](../BRANCH_WORKFLOW.md).
 
