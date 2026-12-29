@@ -169,6 +169,7 @@ func checks(host):
 	assert(d.record.data.proficiency==81)
 	await cheek_checks()
 	await pressure_checks()
+	await paired_swipes()
 	begin(0)
 	d.mixed = false
 	d.change("reading")
@@ -215,8 +216,63 @@ func cheek_checks():
 func sword_plan(turn: int):
 	d.exchanges = turn
 	d.cut = 0
+	d.took_bait = false
+	d.guard = 0
 	d.boasting = false
 	d.plan = {"cuts":[0],"answer":0,"easy":false,"guard":0,"hop":-1}
+
+func cross_sword(wrong: bool):
+	var a: Vector2 = d.steel.edge[0]
+	var b: Vector2 = d.steel.edge[1]
+	var axis := a.direction_to(b)
+	# Cross through real steel in both cases. The shallow stroke is not a parry.
+	swipe(a.lerp(b,0.54),axis.rotated(0.27 if wrong else PI/2)*81*d.unit)
+
+func paired_swipes():
+	for pointer in [-1,3]:
+		id = pointer
+		begin(90)
+		var t = d.tactics
+		var r = t.rival
+		t.previous_range = t.SWORD
+		t.gloves = 1
+		t.throws = 1
+		for turn in [4,5,6]:
+			sword_plan(turn)
+			d.brace()
+			h.advance(d.wind)
+			h.advance(0.45)
+			if turn!=5:
+				cross_sword(true)
+				assert(d.mode=="cut" and d.wrong_axis!=Vector2.ZERO)
+			cross_sword(false)
+			assert(d.mode=="block" and r.repeated_pair()==(turn==6))
+			h.advance(0.36)
+			h.tap(h.body(1),id)
+			assert(d.mode=="hit")
+		d.prepare()
+		assert(d.boxing and d.trick==d.Feint.DRAW and d.plan.cuts==[d.gloves.JAB])
+		assert(not r.repeated_pair())
+		h.advance(0.63)
+		swipe(h.body(0),Vector2.RIGHT*81*d.unit)
+		h.advance(0.27)
+		assert(d.took_bait and d.wink>0 and t.blob==0)
+		if id==3: await h.snapshot("nemesis-grin")
+		d.restart_cut()
+		h.advance(d.wind-d.phase+0.009)
+		assert(d.mode=="cut" and d.gloves.punch==d.gloves.JAB)
+		h.advance(0.27)
+		swipe(d.gloves.center,Vector2.RIGHT*81*d.unit)
+		assert(d.mode=="cut")
+		h.glove_response(id,0.18)
+		assert(d.mode=="reply" and d.guard!=0)
+		h.tap(h.body(-d.guard),id)
+		assert(t.you==4 and t.blob==0)
+		begin(72)
+		for i in 3: d.tactics.rival.sword_defense(Vector2.RIGHT,Vector2.DOWN)
+		assert(not d.tactics.rival.repeated_pair())
+	id = -1
+	print("PASS paired corrections provoke a committed, beatable draw and jab only at Nemesis")
 
 func pressure_checks():
 	for i in 6:

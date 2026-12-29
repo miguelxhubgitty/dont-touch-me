@@ -28,6 +28,25 @@ var shield_reads := 0
 var toys := 0
 var remembered := 0
 var next_pose := 0
+var crossed: Array[Vector2] = []
+var jab_turn := -9
+
+# One sample per completed sword defense. A correction is legal. Repeating
+# the same pair of crossing strokes gives him a reason to try a tap-only jab.
+func sword_defense(first: Vector2, last: Vector2):
+	if level!=6: return
+	if crossed.size()==3: crossed.pop_front()
+	crossed.append(first if absf(first.cross(last))>=0.90 else Vector2.ZERO)
+
+func repeated_pair() -> bool:
+	for i in crossed.size():
+		if crossed[i]==Vector2.ZERO: continue
+		for j in i:
+			if crossed[j]==Vector2.ZERO: continue
+			# The same two axes can be drawn in either order or direction.
+			var alignment := absf(crossed[i].dot(crossed[j]))
+			if alignment>=0.95 or alignment<=0.315: return true
+	return false
 
 func tier(m) -> int:
 	return clampi(floori(m.proficiency/float(BAND)),0,5)
@@ -65,6 +84,7 @@ func outcome(d,result: String):
 		toys = clampi(toys+(1 if result=="hit" else -1),0,3)
 	elif result=="hit" and d.exchanges%9==0: toys = maxi(0,toys-1)
 	if result=="miss":
+		crossed.clear()
 		mistakes += 1
 		perfects = 0
 		last_time = -1
@@ -103,6 +123,12 @@ func choose_range(t,turn: int) -> int:
 	if not pressure or t.previous_range!=t.SWORD: return -1
 	if t.gloves==0: return t.CLOSE
 	if t.throws==0 and turn>=5: return t.FAR
+	if level==6 and turn-last_fake>=3 and turn-t.last_close>=3 and repeated_pair():
+		crossed.clear()
+		jab_turn = turn
+		last_fake = turn
+		t.next_trick = turn+2
+		return t.CLOSE
 	# A player repeatedly perfecting the opening cut can break an entire
 	# sword combo. Change range before committing to another one.
 	if pressure>=3 and turn-t.last_close>=3 and perfects>=2:

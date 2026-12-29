@@ -7,6 +7,7 @@ const Memory := preload("memory.gd")
 const Pastime := preload("pastime.gd")
 const CHECK_BEAT := 0.45
 const PERFECT := 0.81
+const MIN_CROSS := 0.81
 const STEP := 0.45
 const SETTLE := 0.72
 const PASS := 0.36
@@ -61,6 +62,8 @@ var parry_run := 0
 var boasting := false
 var cheeky := false
 var parry_axis := Vector2.ZERO
+var wrong_axis := Vector2.ZERO
+var retry := false
 const Player := preload("player_weapon.gd")
 var record := Memory.new()
 var pastime: Pastime
@@ -248,8 +251,13 @@ func prepare():
 		shot.begin(self,1 if visit%2==0 else -1)
 		return
 	if boxing:
-		plan = choose_gloves()
-		tactics.rival.plan_attack(self)
+		if tactics.rival.jab_turn==exchanges:
+			# A fresh sword draw is a decoy. Commit to the jab before it appears.
+			plan = {"cuts":[gloves.JAB],"fake":Feint.DRAW,"hop":-1,"guard":0,"easy":false,"answer":0}
+			stowing_sword = false
+		else:
+			plan = choose_gloves()
+			tactics.rival.plan_attack(self)
 	else:
 		plan = tactics.decide(x)
 		# Only prior attacks inform a false start. One ordinary swing still follows.
@@ -370,6 +378,8 @@ func bait_live() -> bool:
 
 func brace():
 	tricks.slowing = false
+	wrong_axis = Vector2.ZERO
+	retry = false
 	# Keep a held pointer captured until release, but consume its old stroke.
 	trace.clear()
 	trail.clear()
@@ -446,6 +456,13 @@ func drag(p: Vector2):
 		if stroke.length()>=36*unit and gesture==0:
 			if absf(stroke.x)>absf(stroke.y)*1.35: gesture = Tactics.SWEEP
 			elif absf(stroke.y)>absf(stroke.x)*1.35: gesture = Tactics.CHOP
+		# Steel.crossing deliberately ignores nearly parallel strokes. A full
+		# swipe through the visible blade can still be evidence of a bad read.
+		if not boxing and not ranged and tactics.rival.level==6 and phase>=OPEN and wrong_axis==Vector2.ZERO and stroke.length()>=36*unit:
+			var axis := stroke.normalized()
+			var edge := steel.edge[0].direction_to(steel.edge[1])
+			if absf(axis.cross(edge))<MIN_CROSS and Geometry2D.segment_intersects_segment(trace[0],p,steel.edge[0],steel.edge[1])!=null:
+				wrong_axis = axis
 	if ranged:
 		shot.drag(self,p)
 		return
@@ -497,11 +514,14 @@ func deflect():
 	if mixed and not boxing and trace.size()>1:
 		var stroke := trace[0].direction_to(trace[-1])
 		var edge := steel.edge[0].direction_to(steel.edge[1])
-		if absf(edge.cross(stroke))<0.81:
+		if absf(edge.cross(stroke))<MIN_CROSS:
+			if tactics.rival.level==6 and wrong_axis==Vector2.ZERO and trace[0].distance_to(trace[-1])>=36*unit:
+				wrong_axis = stroke
 			pending = null
 			advise("Swipe across the blade")
 			return
 		parry_axis = stroke
+		tactics.rival.sword_defense(wrong_axis if retry else Vector2.ZERO,stroke)
 	perfect = caught>=PERFECT
 	if not perfect and caught>=PERFECT-0.09 and not boxing:
 		perfect = tricks.use(self,Memory.MASTER)
@@ -783,6 +803,8 @@ func press(p: Vector2):
 	if mode=="cut" and boxing and gloves.punch==gloves.JAB:
 		jab_ready = phase>=OPEN and p.distance_to(gloves.center)<=gloves.target_radius(unit)
 		jab_time = clock
+	if mode=="cut" and not boxing and wrong_axis!=Vector2.ZERO:
+		retry = true
 	super.press(p)
 
 func behind_guard(p: Vector2) -> bool:
