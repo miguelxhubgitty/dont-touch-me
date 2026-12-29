@@ -1,6 +1,6 @@
 # Rivalry experiment
 
-**Current playtest** · [Build 8 · First fight and rematch](#build-8--first-fight-and-rematch). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … for Settings, your record or surrender. For all eight sword leads in one practice match, run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD -Fresh`.
+**Current playtest** · [Build 8.5 · Nemesis learns a habit](#build-85--nemesis-learns-a-habit). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … for Settings, your record or surrender. For all eight sword leads in one practice match, run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD -Fresh`.
 
 ## Approved revision — original performance
 
@@ -798,3 +798,19 @@ on pause or resize
 ```
 
 Check clean and corrected blocks, skills, misses, counterplay, both inputs, both layouts, varying charge timing, rotation and rematches. Compare repeat vs aimed approaches on the same seeds, inspect rendered games at normal speed and check the Windows player independently. Report scripted, desktop and physical-device evidence separately.
+
+### Build 8.5 playtest journal
+
+Implemented in `8617863` on the experimental branch. The [opponent](../rivalry/three/opponent.gd) keeps three completed sword responses in match memory. Two similar pairs can invite a false sword draw into a jab. Both axes must match, in either order or direction. A miss clears the samples. Another sword exchange must separate the gloves and two turns must separate bluffs. The mandatory first throw and relief still take precedence. A learned blade fake or punch finish can replace a scheduled attack. The decision precedes the windup.
+
+On heavy attacks, the quicker preparation adds 0.45 seconds to the windup clock. The held one adds another 0.36. The first choice considers eager responses, then the two alternate. The visible warning, existing rate multiplier, two points and live blade motion stay intact. A correction still blocks. Only a clean response can earn gold and cut a combination short. At eight points each or above, two recent taps on the same cheek can outweigh an older preference. His glance and guard advertise the bet. Switch sides to beat it.
+
+**Tuning.** Initial testing showed two repeatable problems. Long, parallel swipes across the middle slipped through the contact filter before the blade arrived. And even after a full combo of identical corrections he sometimes had to wait another turn because he had just boxed. Observe the live stroke separately from resolving real contact, and let a full sword exchange be enough separation. An ordinary single correction does not provoke a jab. In a Windows match the rush reminder hid a perfect combo break. The status now keeps the result and reminder together.
+
+**Rendered playtests.** Three Windows mouse matches ended 10–2 in landscape and 10–4 and 10–3 in portrait. The input tool needed 0.09× then 0.12× engine speed for individual gestures. The first match exposed the hidden parry result above. After restarting in portrait the first win and Long parry were present. A rematch kept Perfect timing. The final record showed three wins, 30 scoring hits and 46 blocks. After a focus pause the same hook resumed at 6–3.
+
+Fifteen separate real-time matches used screen-driven mouse or simulated touch in a local rendered Godot test. Four exploratory games preceded the change in spacing after boxing. In the next seven, the input driver won five and lost two, three games by a single point. In one loss it parried all 28 sword cuts. A guarded tap at 8–8 invited a boxing counter. After a five-cut comeback to 9–9, a sword-to-hook finish won it for the blob. The driver missed many balloons by waiting for a hint. In the last four it watched the balloon instead, returned eight of eight and went 3–1. On the final code the repeated pair caught 17 of 17 cuts by mouse but just seven of 16 by simulated touch, across different layouts and attack sequences. No physical touch inference.
+
+**Checks.** The [input checks](../rivalry/three/check_rival.gd) and rendered cues passed both layouts. The 540-match balance check, 15 fast suites, 12 scenarios and two-launch upgrade fixture passed. A separate local comparison ran 36 seeded games per strategy on each version. The fixed pair lost its incidental gold breaks (184 to zero), so it faced more cuts and conceded 185 points instead of 118. With otherwise precise play it still won all 36. Clean late timing retained all 216 of 216 perfects. A player who recognized the new jab stopped 23 of 23 by tapping. An early windup gesture alone cannot disqualify a clean live parry.
+
+The repeated mouse strategy remains strong. Keep the correction window until physical touch, human difficulty and the newcomer checks above can be reviewed. The eight approved swing paths, save format, skill prices and ordinary progression are unchanged. This is a playtest on [draft #122](https://github.com/miguelxhubgitty/dont-touch-me/pull/122). No release work.
