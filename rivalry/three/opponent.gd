@@ -29,7 +29,7 @@ var shield_reads := 0
 var toys := 0
 var remembered := 0
 var next_pose := 0
-var crossed: Array[Vector2] = []
+var crossed: Array[PackedVector2Array] = []
 var jab_turn := -9
 var last_read := -9
 
@@ -38,16 +38,24 @@ var last_read := -9
 func sword_defense(first: Vector2, last: Vector2):
 	if level!=6: return
 	if crossed.size()==3: crossed.pop_front()
-	crossed.append(first if absf(first.cross(last))>=0.90 else Vector2.ZERO)
+	var pair := PackedVector2Array()
+	if absf(first.cross(last))>=0.90:
+		pair.append(first)
+		pair.append(last)
+	crossed.append(pair)
 
 func repeated_pair() -> bool:
 	for i in crossed.size():
-		if crossed[i]==Vector2.ZERO: continue
+		var a := crossed[i]
+		if a.is_empty(): continue
 		for j in i:
-			if crossed[j]==Vector2.ZERO: continue
-			# The same two axes can be drawn in either order or direction.
-			var alignment := absf(crossed[i].dot(crossed[j]))
-			if alignment>=0.95 or alignment<=0.315: return true
+			var b := crossed[j]
+			if b.is_empty(): continue
+			# Both strokes must match, in either order or direction. A player
+			# who changes the second angle is already adapting.
+			for k in 2:
+				if absf(a[0].dot(b[k]))>=0.95 and absf(a[1].dot(b[1-k]))>=0.95:
+					return true
 	return false
 
 func tier(m) -> int:

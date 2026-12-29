@@ -1453,7 +1453,12 @@ func draw_hud():
 			if more: hint = "Again!"
 			elif perfect: hint = "Perfect!"
 			elif mode=="block" and mixed: hint = "Blocked!"
-			if tempo.ready and not ranged: hint = "Rush ready · Watch for arrows" if help else "Rush ready"
+			if tempo.ready and not ranged:
+				if tactics.rival.level==6 and mode=="block":
+					# Read the outcome before the next opportunity. A correction
+					# still leaves another cut, even with a rush banked.
+					hint += " · Rush ready"
+				else: hint = "Rush ready · Watch for arrows" if help else "Rush ready"
 		"reply":
 			color = TEAL
 			hint = "Tap the open side!" if guard else ("Perfect! Tap him!" if perfect else "Tap him!")
@@ -1524,7 +1529,10 @@ func draw_hud():
 		elif mode=="reply" and not guard: hint = tricks.callout+" · Tap him!"
 	if hint!="":
 		var line := Vector2(mid,minf(screen.y-safe_bottom-26*unit,screen.y/2+216*unit))
-		if steel_clash: scraps.backing(self,line,99,36)
+		if steel_clash:
+			var px := maxi(12,roundi(18*unit))
+			var span := ThemeDB.fallback_font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+			scraps.backing(self,line,maxf(99,span/unit+27),36)
 		elif vertical_miss: scraps.backing(self,line,180 if plan.has("heavy") else 135,36)
 		label(line,hint,color,22 if mode=="result" else 18)
 	if mode!="block" or phase<RECOVER: draw_contact(not ranged and not boxing and not record.data.calm)

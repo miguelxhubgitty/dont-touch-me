@@ -298,6 +298,14 @@ func paired_swipes():
 		t.misses = 2
 		r.escalate(t)
 		assert(r.choose_range(t,14)==-1 and r.jab_turn==11)
+		r.outcome(d,"miss")
+		assert(not r.repeated_pair())
+		var slant := Vector2.DOWN.rotated(PI/8)
+		r.sword_defense(Vector2.RIGHT,slant)
+		r.sword_defense(Vector2.RIGHT,Vector2.DOWN.rotated(-PI/8))
+		assert(not r.repeated_pair())
+		r.sword_defense(-slant,Vector2.LEFT)
+		assert(r.repeated_pair())
 		begin(72)
 		for i in 3: d.tactics.rival.sword_defense(Vector2.RIGHT,Vector2.DOWN)
 		assert(not d.tactics.rival.repeated_pair())
@@ -393,6 +401,10 @@ func clean_parries():
 		sword_plan(6)
 		d.plan.cuts = [0,2]
 		d.plan.chain = true
+		# The third block offers a rush. Its reminder must leave the parry
+		# result visible, especially if the second cut is still coming.
+		d.tempo.block()
+		d.tempo.block()
 		d.brace()
 		h.advance(d.wind)
 		h.advance(0.36)
@@ -402,7 +414,9 @@ func clean_parries():
 		var clean := not top or not corrected
 		assert(d.mode=="block" and d.perfect==clean and d.more!=clean)
 		assert(d.tricks.used.get(Memory.MASTER,0)==int(clean and not late))
+		assert(d.tempo.ready)
 		if trial==0: await h.snapshot("corrected-block")
+		if trial==2: await h.snapshot("clean-break")
 		h.tap(h.body(0),id)
 		assert(d.tactics.you==int(clean) and d.tricks.used.get(Memory.RIPOSTE,0)==int(clean))
 		if clean: continue
