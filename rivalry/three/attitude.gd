@@ -72,6 +72,15 @@ static func act(d,p) -> float:
 				p.glare *= 1-stunned
 				p.lean += 0.234*stunned*d.push.x*strength
 				p.rise += 0.18*stunned*strength
+			elif d.guard and not d.record.data.tricked:
+				# Follow the poke to the open cheek, then check the useless shield.
+				# Only the eyes turn in quiet mode.
+				var look: float = d.guard*(2*smoothstep(0.369,0.468,t)-1)
+				var take := beat(t,0.207,0.702)
+				p.gaze = lerpf(p.gaze,0.207*look,take)
+				p.lid *= 1-0.81*beat(t,0.36,0.477)
+				p.lean += 0.18*look*take*strength
+				p.squash += 0.117*beat(t,0.45,0.702)*strength
 			elif d.baited or d.boasting:
 				p.lid *= 1-0.63*stunned
 				p.gaze -= 0.171*stunned
@@ -83,9 +92,6 @@ static func act(d,p) -> float:
 				p.lid *= 1-0.45*bristle
 				p.lean += 0.117*sin(36*t)*bristle*strength
 				p.squash += 0.108*bristle*strength
-			elif d.guard:
-				# He checks the wrong side of his own shield.
-				p.gaze += d.guard*0.171*stunned
 		"guarded","miss","escape":
 			var smug: bool = d.mode=="guarded"
 			var rise := 0.09 if smug or d.ranged else 0.27
@@ -93,7 +99,12 @@ static func act(d,p) -> float:
 			if d.mode=="escape": grin *= 0.54
 			p.glare *= 1.0-grin
 			p.stare *= 1.0-grin
-			p.lean += (0.216 if smug else -0.126)*grin*strength
+			if smug and d.guard:
+				# Peek over the successful guard before looking back at the player.
+				p.gaze += d.guard*0.18*beat(t,0.09,0.54)
+				p.lean += d.guard*0.216*grin*strength
+			else:
+				p.lean += (0.216 if smug else -0.126)*grin*strength
 			p.squash -= 0.099*grin*strength
 			p.rise += 0.09*grin*strength*absf(sin(18*t))
 		"result":

@@ -1099,7 +1099,10 @@ func pressure_test():
 	var press: Vector2 = body(0)
 	send(3,"down",press)
 	assert(game.mode=="guarded" and game.record.data.touches==4)
-	advance(0.81)
+	advance(0.306)
+	assert(game.current.gaze*prediction>0 and game.mode=="guarded")
+	await snapshot("caught-again")
+	advance(0.504)
 	assert(game.exchanges==6 and game.boxing and game.plan.counter)
 	var sequence: Array = game.plan.cuts.duplicate()
 	assert(sequence[0]==game.gloves.JAB and sequence.size()==2)
@@ -1359,6 +1362,15 @@ func build_six():
 	assert(not game.guard and not game.tricks.ready(game,Memory.BREAK))
 	tap(body(0))
 	assert(game.tactics.you==1)
+	game.guard = -1
+	game.change("reply")
+	game.pose()
+	tap(body(1))
+	advance(0.342)
+	assert(game.current.gaze>0 and game.mode=="hit")
+	advance(0.18)
+	assert(game.current.gaze<0 and game.tactics.you==2)
+	await snapshot("wrong-guard")
 	game.mixed = false
 	game.boxing = false
 	game.ranged = false

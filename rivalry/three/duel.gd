@@ -1248,10 +1248,12 @@ func draw_offer(in_pause := false):
 func remark(bet: int) -> String:
 	if mixed:
 		if record.data.rush_side and not bet and record.data.last=="lost": return "Try rushing me again."
-		if record.data.last=="yield": return "Giving up again?"
+		if record.data.last=="yield": return "Truce over?"
 		if record.data.last=="close": return "One more. Right now."
-		if record.data.run>=2: return "I could do this with my eyes shut."
+		if record.data.run>=2: return "Still here? I like that."
 		if record.data.ducks>=2 and record.data.tricked: return "I know that squeak."
+		if record.data.streak>=3: return "I've been practising."
+		if record.data.last=="lost" and not bet: return "You got lucky last time."
 	match bet:
 		-1: return "Left again?"
 		1: return "Right again?"
@@ -1304,7 +1306,7 @@ func draw_hud():
 			if record.data.last=="yield": return_gag = 7
 			if return_gag in range(scraps.TITLES.size()) or record.data.streak>=3: scraps.visit(self,return_gag)
 		# A short aside on arrival. Let the quiet room go quiet again.
-		if (record.data.bet or record.data.last in ["close","yield"] or record.data.run>=2) and phase<4.5:
+		if (record.data.bet or record.data.last in ["close","lost","yield"] or record.data.run>=2) and phase<4.5:
 			var fade := 1.0-smoothstep(3.6,4.5,phase)
 			label(screen/2-Vector2(0,(117 if record.data.souvenir==8 else 99)*unit),remark(record.data.bet),Color(Model.INK,fade),18)
 		return
@@ -1434,10 +1436,13 @@ func draw_hud():
 			hud.draw_line(bar_at,bar_at+Vector2.RIGHT*180*unit*soon,color,4.5*unit,true)
 		"bash","topple": hint = buckler.draw(self)
 		"taunt": hint = "He's showing off!"
-		"guarded": hint = "He read your rush!" if tempo.predicted else "He saw that coming!"
+		"guarded":
+			hint = "He read your rush!" if tempo.predicted else "He saw that coming!"
+			if mixed and guard and not tempo.predicted: hint = "He covered your left!" if guard<0 else "He covered your right!"
 		"hit":
 			color = TEAL
-			hint = "+1 skill point!" if record.data.touches%10==0 and record.data.skills.size()<Memory.MAX_SKILLS else "Got him!"
+			hint = "Fooled him!" if mixed and guard and not record.data.tricked else "Got him!"
+			if record.data.touches%10==0 and record.data.skills.size()<Memory.MAX_SKILLS: hint = "+1 skill point!"
 		"miss":
 			color = RUST
 			hint = "Heavy hit!  +2" if plan.has("heavy") else "He got you!"
