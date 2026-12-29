@@ -516,6 +516,23 @@ func combined(win: bool):
 					assert(game.gloves.radius>24*game.unit and not game.rig.fist.visible)
 					var offset: Vector2 = Vector2.RIGHT*81*game.unit
 					await snapshot("punch-"+str(game.gloves.punch))
+					if turn==0:
+						# Horizontal, but wholly outside the visible top edge.
+						var ring: float = game.gloves.target_radius(game.unit)
+						var above: Vector2 = center+Vector2.UP*(ring+4*game.unit)
+						send(id,"down",above-offset)
+						send(id,"drag",above+offset)
+						send(id,"up",above+offset)
+						assert(game.mode=="cut")
+						# The next stroke clips the inside of the white rim.
+						# Its first short event must not count as a full swipe.
+						var rim: Vector2 = center+Vector2.UP*(ring-1.8*game.unit)
+						send(id,"down",rim)
+						send(id,"drag",rim+Vector2.RIGHT*24*game.unit)
+						assert(game.mode=="cut")
+						send(id,"drag",rim+offset)
+						send(id,"up",rim+offset)
+						assert(game.mode=="block")
 					if game.gloves.punch!=game.gloves.RISE:
 						# The same sideways sweep must not beat a hook or a jab.
 						send(id,"down",center-offset)
@@ -528,7 +545,7 @@ func combined(win: bool):
 						send(id,"cancel",center)
 						assert(game.mode=="cut")
 						tap(center,id)
-					else:
+					elif turn!=0:
 						send(id,"down",center-offset)
 						send(id,"drag",center+offset)
 						send(id,"up",center+offset)

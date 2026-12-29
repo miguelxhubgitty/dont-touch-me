@@ -450,6 +450,8 @@ func drag(p: Vector2):
 		if tempo.strike(self,p): return
 		if phase<wind-0.18: rushed = true
 		if bait_live(): took_bait = true
+		if not feinting() and not tempo.live(self) and tactics.rival.guides(self):
+			advise("Too soon · Watch the glove" if boxing else "Too soon · Watch the sword")
 		return
 	if not boxing:
 		super.drag(p)
@@ -466,17 +468,24 @@ func drag(p: Vector2):
 		return
 	if clock-sample_time>0.12:
 		trace = PackedVector2Array([a])
+		pending = null
 	trace.append(p)
 	if trace.size()>24: trace.remove_at(0)
 	sample_time = clock
+	# A short first segment may cross the ring before the swipe qualifies.
+	# Remember only contact in this stroke and this live window.
+	var nearest := Geometry2D.get_closest_point_to_segment(gloves.center,a,p)
+	if nearest.distance_to(gloves.center)<=gloves.target_radius(unit):
+		pending = nearest
+		touched = clock
 	var delta := p-trace[0]
 	if delta.length()<32*unit: return
 	if not gloves.accepts(delta):
+		pending = null
 		advise(gloves.HELP[gloves.punch])
 		return
-	var nearest := Geometry2D.get_closest_point_to_segment(gloves.center,a,p)
-	if nearest.distance_to(gloves.center)<gloves.radius*0.96:
-		anchor = nearest
+	if pending!=null and clock-touched<=Steel.HOLD:
+		anchor = pending
 		caught = phase
 		deflect()
 
@@ -768,7 +777,7 @@ func press(p: Vector2):
 			took_bait = true
 			rushed = true
 	if mode=="cut" and boxing and gloves.punch==gloves.JAB:
-		jab_ready = phase>=OPEN and p.distance_to(gloves.center)<=gloves.radius*1.08
+		jab_ready = phase>=OPEN and p.distance_to(gloves.center)<=gloves.target_radius(unit)
 		jab_time = clock
 	super.press(p)
 
@@ -825,6 +834,7 @@ func step(delta: float):
 				if prev<Feint.RESET and phase>=Feint.RESET: cue("equip",1.17)
 			if phase>=wind:
 				tempo.armed = false
+				feedback = ""
 				if mixed:
 					early_swings = mini(3,early_swings+1) if rushed else maxi(0,early_swings-1)
 					trace.clear()
@@ -1341,6 +1351,10 @@ func draw_hud():
 		hud.draw_circle(at,(17+ (3*pulse if scored else 0))*unit,ink,true,-1,true)
 		label(at,str(count),Model.IVORY,18)
 		label(bar+Vector2(72*side,0)*unit,"You" if player else "Blob",ink,16)
+		if scored and mixed:
+			var offset := 0.0 if record.data.calm else 9.0*pulse
+			var bonus := "+2" if not player and plan.has("heavy") else "+1"
+			label(bar+Vector2((117-offset)*side,0)*unit,bonus,ink,18)
 	var hint := ""
 	var help := tactics.rival.guides(self)
 	var color := Model.INK
@@ -1384,6 +1398,7 @@ func draw_hud():
 		"block","hop":
 			if more: hint = "Again!"
 			elif perfect: hint = "Perfect!"
+			elif mode=="block" and mixed: hint = "Blocked!"
 			if tempo.ready and not ranged: hint = "Rush ready · Watch for arrows" if help else "Rush ready"
 		"reply":
 			color = TEAL

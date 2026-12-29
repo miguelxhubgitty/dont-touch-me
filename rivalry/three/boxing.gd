@@ -34,9 +34,13 @@ func accepts(delta: Vector2) -> bool:
 	if punch==JAB: return false
 	return absf(delta.x)>absf(delta.y)*1.08 if punch==RISE else absf(delta.y)>absf(delta.x)*1.08
 
+# Use the visible circle for every glove, even when hints have faded.
+func target_radius(unit: float) -> float:
+	return maxf(radius+5*unit,radius*1.08)
+
 func guide(d):
 	var h: Node2D = d.hud
-	var r: float = radius+5*d.unit
+	var r := target_radius(d.unit)
 	var color: Color = d.Model.BRASS if d.phase>=d.PERFECT else d.Model.IVORY
 	h.draw_arc(center,r,0,TAU,64,Color("83342a"),6*d.unit,true)
 	h.draw_arc(center,r,0,TAU,64,color,3*d.unit,true)
