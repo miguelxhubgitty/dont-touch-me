@@ -1,6 +1,6 @@
 # Rivalry experiment
 
-**Current playtest** · [Alpha 0.2.0 duel](#build-65-playtest-journal). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … to quit or surrender. The older `rivalry/play.ps1 -ThreeD` lab keeps its own save.
+**Current playtest** · [Build 7 · The learning rival](#build-7-playtest-journal). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … for Settings, your record or surrender. For all eight sword leads in one practice match, run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD -Fresh`.
 
 ## Approved revision — original performance
 
@@ -642,3 +642,14 @@ Approved on the experimental draft. Keep the companion, Alpha saves, weapon geom
        profiles, wrong guesses, accessibility, both layouts and regressions.
 
 Preserve a neutral quit and prevent concession farming. Measure simulated beginner, matched, expert and spam strategies separately. The proposed 65–75%, 45–55%, 35–50% and under 20% targets guide balance research and never dictate outcomes. Keep human play, hardware and release approval separate.
+
+### Build 7 playtest journal
+
+Implementation 9c08f29 on the experimental draft. The companion and published builds are unchanged. Start the ordinary player launcher in an isolated profile. Open the pause menu to see his level. Settings → Combat hints → Always restores the explicit instructions independently of Slower play.
+
+- A–B. Opponent.start fixes his level for one match. A completed win earns nine proficiency units, a loss subtracts nine. At least six parries with 72% defense add five. Consistent timing adds four. Each 18 units advances a level from Annoyed through Determined, Mischievous, Calculating, Ruthless and Nemesis. The stored value stays between 0 and 99. Quitting and conceding award no proficiency. Existing saves default to level one and Auto hints. Short memories of rushed replies, early blocks, shield bypasses and toy use complement Tactics.hunch.
+- C–D. A catch can start a glove counter. Higher levels spend more exchanges changing range or chaining strikes. A perfect defense can still break the sequence. Regular play can trade sword slots for counters. Fresh practice keeps the eight-lead deck. Auto removes answer text first, then directions. Mistakes bring help back.
+- E–F. A droop, white flag or exposed cheek precedes a reset and a committed sword wind-up. A partial sword draw can give way to gloves. A false throw never releases the balloon or enables its hit window. Pressure responds to the score at three, six, eight and nine apiece. No tier shortens a live defense window, reads an unfinished gesture to redirect an attack or awards the opponent free points.
+- G. After completing all batches, fast passed 15 suites and 12 scenarios. The profile lock and legacy upgrade checks passed. Both layouts passed the rendered match checks, including bluff interruption, hints and the two-cut transition to boxing. Longer runs caught an out-of-range punch index after the second cut. Resetting the index on weapon change fixed it. Visual review caught a blade intersecting the floor, corrected by changing the bluff pose.
+
+The lab supports `--verify --balance` after staging with `rivalry/play.ps1 -ThreeD -Check`. The final combat simulation completed 396 matches over eleven groups of 36. In the imperfect-aim groups the beginner won 30/36 at level one, the intermediate won 36/36 at level three and 34/36 at level six, and the expert won 36/36 at level six. Repeated center taps won 0/36. These scripted models know the correct gesture and the target position before adding error. The expert group faced 77 fakes against Nemesis versus 23 at level one, yet conceded only 71 points versus 65. The increase in variety is clearer than the increase in difficulty. Human win rates and the intended balance bands remain unverified. No release.
