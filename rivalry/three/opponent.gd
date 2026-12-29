@@ -125,7 +125,9 @@ func choose_range(t,turn: int) -> int:
 	if not pressure or t.previous_range!=t.SWORD: return -1
 	if t.gloves==0: return t.CLOSE
 	if t.throws==0 and turn>=5: return t.FAR
-	if level==6 and turn-last_fake>=3 and turn-t.last_close>=3 and repeated_pair():
+	# One full sword exchange between gloves is enough for him to see two
+	# corrections in a combo. Still leave two whole turns between fakes.
+	if level==6 and turn-last_fake>=3 and turn-t.last_close>=2 and repeated_pair():
 		crossed.clear()
 		jab_turn = turn
 		last_fake = turn

@@ -405,7 +405,9 @@ func brace():
 	if trick!=Feint.NONE: wind = Feint.RESET+Feint.RELOAD
 	elif cut==0: wind += plan.get("hold",0.0)
 	if plan.has("heavy"):
-		wind += QUICK_CHARGE+(HEAVY_HOLD if plan.held else 0.0) if plan.has("held") else 0.63
+		if plan.has("held"):
+			wind += QUICK_CHARGE+(HEAVY_HOLD if plan.held else 0.0)
+		else: wind += 0.63
 	elif plan.has("chain") and cut>0: wind = 0.18
 	tempo.windup(self)
 	change("brace")

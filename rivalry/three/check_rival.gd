@@ -278,6 +278,26 @@ func paired_swipes():
 		assert(d.mode=="reply" and d.guard!=0)
 		h.tap(h.body(-d.guard),id)
 		assert(t.you==4 and t.blob==0)
+		# A three-cut chain after ordinary boxing used to leave him waiting
+		# an extra turn despite seeing the same correction on all three cuts.
+		begin(90)
+		t = d.tactics
+		r = t.rival
+		t.gloves = 2
+		t.throws = 1
+		t.previous_range = t.SWORD
+		t.last_close = 9
+		r.last_fake = 8
+		r.escalate(t)
+		for i in 3: r.sword_defense(Vector2.RIGHT,Vector2.DOWN)
+		assert(r.choose_range(t,11)==t.CLOSE and r.jab_turn==11)
+		for i in 2: r.sword_defense(Vector2.DOWN,Vector2.LEFT)
+		t.last_close = 11
+		r.choose_range(t,13)
+		assert(r.jab_turn==11 and r.repeated_pair())
+		t.misses = 2
+		r.escalate(t)
+		assert(r.choose_range(t,14)==-1 and r.jab_turn==11)
 		begin(72)
 		for i in 3: d.tactics.rival.sword_defense(Vector2.RIGHT,Vector2.DOWN)
 		assert(not d.tactics.rival.repeated_pair())
