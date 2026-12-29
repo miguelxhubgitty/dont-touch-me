@@ -681,3 +681,16 @@ Implemented in d7cffcc on the experimental branch. Ordinary preparation and side
 In the first three screen-guided matches the automatic controller won 10–1 at level one, lost 8–10 at level four and won 10–9 at level six. Heavy blows and counterplay crowded out longer sequences. In 36 simulated expert matches with imprecise aim, Nemesis initially announced no chains over two. Reserving occasional sword turns brought that to 11 triples, 15 four-cut and 22 five-cut sequences. The simulation knows the correct response in advance and still won all 36. The 396 runs check behavior, not human balance.
 
 After tuning, the same screen reader won 10–9 with landscape mouse and lost 8–10 with portrait emulated touch against Nemesis in the rendered Web lab. A missed heavy changed 3–3 to 3–5. Both Windows player layouts started. The duel checks passed headless and rendered in both orientations, covering speed, budgets, rescue, interruptions and the five-cut perfect break. Physical touch and human difficulty remain open. No merge or release.
+
+## Build 7.6 · Sword direction and readability
+
+Owner approved the six non-horizontal cuts on this draft. In 7.5 the loaded pose and swing in strokes.gd use unrelated wrist angles. In the recorded centered downstroke, the tip crosses 332 px horizontally at launch on a 1280×720 view, then the blade tilts roughly 34° from vertical at contact. An upstroke can start looking horizontal. Preserve both horizontal performances as controls.
+
+    For a vertical or diagonal, put the weapon in the camera plane of that stroke.
+    Match the loaded pose to the same path as the first active frame.
+    Swing one rigid blade toward the lens with the guard leading.
+    Continue past the player on a miss. Keep recoil and timing on a parry.
+    Project the physical edge for gesture checks and guides.
+    Compare tip and guard frame by frame against the last build.
+
+Verify the angle at preparation, during the live window and at contact, forward travel, visible blade length, clearance, central aim from all three positions and alignment of gestures. Check combinations, heavy attacks, fake resets, both layouts and horizontal controls. Provide traced video and isolated interactive play. No scoring, difficulty, save or release changes.
