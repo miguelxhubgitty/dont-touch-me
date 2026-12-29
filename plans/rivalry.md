@@ -621,3 +621,24 @@ All seven batches preceded testing. The fast tier passed 15 suites and 12 scenar
 Both rendered duel checks passed. Two browser lab matches used automated mouse and emulated touch against visible cues. Both won 10–0. Native scripted footage showed a win, a restart with the purchased toy, and a surrender. These results verify controls and persistence. Human difficulty and replay value remain open.
 
 An old lab exclusion hid combat scripts during export despite successful editor launches. Removing that marker and resolving the flat scene script relative to its scene fixed the pack. The gate now checks compiled targets behind remaps as well as runtime readiness. The unsigned Windows resource ZIP booted with the source engine and its native library path. Standalone executable, licensed store packaging, device upgrades, physical touch and store review remain separate checks.
+
+## Build 7 · The learning rival
+
+Approved on the experimental draft. Keep the companion, Alpha saves, weapon geometry and actual deflection windows intact. Tactics._choose reserves eight sword leads even in a shutout. Duel.draw_hud shows the correct response after mastery. Tempo predicts a rush side, but the arrows disclose the prediction. Successful guards often lead to the next ordinary exchange.
+
+    A  On match start freeze one of six proficiency bands. After normal finishes
+       update bounded evidence from defense, timing consistency and the outcome.
+    B  Retain recent side, rhythm, shield, skill and perfect habits. Spend a
+       prediction before the next tell. Let a reversal beat a committed read.
+    C  After a catch earn a limited counter. Free experienced rivals to change
+       range. Keep the complete direction deck in fresh practice.
+    D  Fade solutions as the player learns. Keep visible tells and persistent
+       full assistance, slow mode and still effects.
+    E  Stage fatigue, surrender, a false opening, sword-to-glove and balloon
+       fakes with recovery before contact. Boasts create real openings.
+    F  At 3, 6, 8 and nine apiece vary pressure, posture and combinations.
+       Never grant points for a prediction or disable a purchased skill.
+    G  Only after all batches, verify the real input paths, play styles, saved
+       profiles, wrong guesses, accessibility, both layouts and regressions.
+
+Preserve a neutral quit and prevent concession farming. Measure simulated beginner, matched, expert and spam strategies separately. The proposed 65–75%, 45–55%, 35–50% and under 20% targets guide balance research and never dictate outcomes. Keep human play, hardware and release approval separate.
