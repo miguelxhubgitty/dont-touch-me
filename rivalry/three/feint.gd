@@ -42,13 +42,15 @@ static func bluff(d) -> Motion.Pose:
 
 static func flag(d):
 	var amount := smoothstep(0.18,0.45,d.phase)*(1-smoothstep(STOP,RESET,d.phase))
-	if amount<=0: return
+	# Do not submit a collapsed quad at the first or last subpixel of the wave.
+	if amount*d.unit<0.045: return
 	var pos: Vector2 = d.camera.unproject_position(d.rig.actor.to_global(Vector3(-0.63,1,0)))
 	var tip: Vector2 = pos+Vector2(-9,-81)*d.unit*amount
 	var wave := 0.0 if d.record.data.calm else 4.5*sin(12*d.phase)
-	var cloth := PackedVector2Array([tip,tip+Vector2(-36,wave)*d.unit*amount,tip+Vector2(-36,24+wave)*d.unit*amount,tip+Vector2(3,24)*d.unit*amount,tip])
+	var cloth := PackedVector2Array([tip,tip+Vector2(-36,wave)*d.unit*amount,tip+Vector2(-36,24+wave)*d.unit*amount,tip+Vector2(3,24)*d.unit*amount])
 	d.hud.draw_line(pos,tip,d.Model.INK,3*d.unit,true)
 	d.hud.draw_colored_polygon(cloth,Color.WHITE)
+	cloth.append(tip)
 	d.hud.draw_polyline(cloth,d.Model.INK,2*d.unit,true)
 
 static func bait(t: float) -> float:

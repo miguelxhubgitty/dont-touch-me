@@ -76,6 +76,12 @@ func checks(host):
 		d.plan.bait_guard = -1
 		d.cut = 0
 		d.brace()
+		if h.picture and i==1:
+			for time in [0.18009,0.189,0.225,0.36,0.54,0.90,1.125,1.161,1.16991]:
+				d.phase = time
+				d.pose()
+				await RenderingServer.frame_post_draw
+			d.phase = 0
 		h.advance(0.63)
 		assert(d.bait_live())
 		assert(d.rig.sword.to_global(Vector3(0,0,d.Model.LENGTH)).y>0.09)
