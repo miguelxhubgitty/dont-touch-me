@@ -1,6 +1,6 @@
 # Rivalry experiment
 
-**Current playtest** · [Build 7.5 · Heavy blows and rapid sword chains](#build-75--heavy-blows-and-rapid-sword-chains). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … for Settings, your record or surrender. For all eight sword leads in one practice match, run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD -Fresh`.
+**Current playtest** · [Build 7.6 · Sword direction and readability](#build-76--sword-direction-and-readability). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … for Settings, your record or surrender. For all eight sword leads in one practice match, run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD -Fresh`.
 
 ## Approved revision — original performance
 
@@ -694,3 +694,11 @@ Owner approved the six non-horizontal cuts on this draft. In 7.5 the loaded pose
     Compare tip and guard frame by frame against the last build.
 
 Verify the angle at preparation, during the live window and at contact, forward travel, visible blade length, clearance, central aim from all three positions and alignment of gestures. Check combinations, heavy attacks, fake resets, both layouts and horizontal controls. Provide traced video and isolated interactive play. No scoring, difficulty, save or release changes.
+
+### Build 7.6 verification · December 28
+
+62ad781 aligns the projected crossguard and beveled tip from preparation through the active stroke. The swipe edge follows that same line. The rising diagonals start higher to clear the floor. Horizontal motion, attack clocks, combos, damage and saves retain the previous behavior.
+
+At 60 fps, centered 1280×720 downstroke launch drift fell from 332 px to zero at measured precision. The blade was 34.3° off vertical at the previous deadline. Both verticals now stay upright and the four diagonals hold 45° within 0.02° from launch to contact in the matched portrait and landscape captures. The decoded first two swings matched Build 7.5 across all 330 frames in each orientation.
+
+Godot 4.7.2 passed both rendered layouts, all three attack positions, gesture checks, counters, rapid chains, heavy attacks, interruptions, both player starts and fast (15 suites and 12 scenarios). The recorded Windows duel used scripted mouse input and ended 10–5. The traces show deliberate misses to include the follow-through. Human readability and physical touchscreen feel still need review. No merge or release.
