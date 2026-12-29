@@ -1,6 +1,6 @@
 # Rivalry experiment
 
-**Current playtest** · [Build 7 · The learning rival](#build-7-playtest-journal). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … for Settings, your record or surrender. For all eight sword leads in one practice match, run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD -Fresh`.
+**Current playtest** · [Build 7.5 · Heavy blows and rapid sword chains](#build-75--heavy-blows-and-rapid-sword-chains). Use `pwsh -NoProfile -File tests/playtest.ps1 -Feature player -ProfileName Alpha020` with Godot 4.7.2. Add `-Orientation landscape` for wide play. Tap him, parry the weapon, then strike back. Use … for Settings, your record or surrender. For all eight sword leads in one practice match, run `pwsh -NoProfile -File rivalry/play.ps1 -ThreeD -Fresh`.
 
 ## Approved revision — original performance
 
@@ -673,3 +673,11 @@ Approved experimental revision. Duel.brace currently gives every cut Steel.WIND 
     Stop on miss, perfect block or a successful interruption.
 
 Verify budgets, speed steps, live timing, readable tells, loss and recovery, interruption, pause, mouse and touch, both layouts and several rendered matches. Keep playtest records separate from real player data.
+
+### Build 7.5 playtest journal
+
+Implemented in d7cffcc on the experimental branch. Ordinary preparation and sidesteps get 6% faster per level, up to 30%. Live parries, feint resets, accessible timing options and earned rush time remain available. Follow-through takes 0.18 s before speed adjustment, or 0.36 s for an earned rush. The original full 0.81 s preparation plays once per sword chain. The slash count advances with each cut. A perfect defense stops the rest. Two inward chevrons warn of a heavy. Stop it with a ready toy or block for an extra 0.54 s to answer. One missed heavy counts once in the learning record. Heavy strikes stop at eight rival points.
+
+In the first three screen-guided matches the automatic controller won 10–1 at level one, lost 8–10 at level four and won 10–9 at level six. Heavy blows and counterplay crowded out longer sequences. In 36 simulated expert matches with imprecise aim, Nemesis initially announced no chains over two. Reserving occasional sword turns brought that to 11 triples, 15 four-cut and 22 five-cut sequences. The simulation knows the correct response in advance and still won all 36. The 396 runs check behavior, not human balance.
+
+After tuning, the same screen reader won 10–9 with landscape mouse and lost 8–10 with portrait emulated touch against Nemesis in the rendered Web lab. A missed heavy changed 3–3 to 3–5. Both Windows player layouts started. The duel checks passed headless and rendered in both orientations, covering speed, budgets, rescue, interruptions and the five-cut perfect break. Physical touch and human difficulty remain open. No merge or release.
