@@ -1,6 +1,7 @@
 extends RefCounted
 ## Only the first cut is guaranteed to survive misses and perfect blocks.
 const GOAL := 10
+var rival := preload("opponent.gd").new()
 const OPPOSITE := [1,0,3,2,7,6,5,4]
 var you := 0
 var blob := 0
@@ -93,7 +94,7 @@ func relief() -> bool:
 
 func spend(answer: int):
 	last_answer = turns
-	next_trick = real_turn+3
+	next_trick = real_turn+(2 if rival.pressure>=4 else 3)
 	inherited = 0
 	match answer:
 		HESITATE: early.clear()
@@ -107,7 +108,9 @@ func spend(answer: int):
 func distance(exchange: int, visit: int) -> int:
 	real_turn = exchange
 	counter = false
-	var chosen := _choose(exchange,visit)
+	rival.escalate(self)
+	var chosen := rival.choose_range(self,exchange)
+	if chosen<0: chosen = _choose(exchange,visit)
 	if chosen==CLOSE:
 		gloves += 1
 		last_close = exchange

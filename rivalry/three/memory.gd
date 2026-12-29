@@ -25,8 +25,9 @@ func available(item: String) -> bool:
 		return i==0 or path[i-1] in data.skills
 	return false
 # Additive defaults allow a 5.6 player to keep both generations and all purchases.
-const OPTIONAL := ["lean","rush_side","best_chain","best_margin","news","feats","souvenir","calm","run","last","ducks","dares","daily","haptics","style","days","returns"]
+const OPTIONAL := ["proficiency","assist","eager","bypass","lures","rhythm","lean","rush_side","best_chain","best_margin","news","feats","souvenir","calm","run","last","ducks","dares","daily","haptics","style","days","returns"]
 var data := {
+	"proficiency":0, "assist":false, "eager":0, "bypass":0, "lures":0, "rhythm":0,
 	"returns":0, "lean":0, "rush_side":0, "best_chain":0, "best_margin":0,
 	"run":0, "last":"", "ducks":0, "dares":0, "daily":{}, "days":0, "haptics":false, "style":true,
 	"feats":0, "news":false, "souvenir":-1, "calm":false,

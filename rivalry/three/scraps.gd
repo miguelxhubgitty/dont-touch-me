@@ -132,7 +132,7 @@ func press(d,p: Vector2):
 		"privacy":
 			var url: String = ProjectSettings.get_setting("rivalry/privacy","")
 			if url.begins_with("https://"): OS.shell_open(url)
-		"calm","style","haptics":
+		"calm","style","haptics","assist":
 			m[key] = not m[key]
 			d.record.save()
 			d.hud.queue_redraw()
@@ -251,6 +251,9 @@ func pause_menu(d):
 	paint_button(d,d.button(2),"Resume",true)
 	tally(d,d.screen.y/(2*d.unit)-144)
 	d.label(at(d,0,-116),d.tempo.rank_text(m),GREEN,15)
+	var tier: int = d.tactics.rival.level-1 if d.mode!="reading" else d.tactics.rival.tier(m)
+	if tier>=0 and d.record.warning.is_empty():
+		d.label(at(d,0,117),"Blob · "+d.tactics.rival.NAMES[tier],INK,15)
 	button(d,"album","Scrapbook",-90,-27,170)
 	var tricks := "Tricks · 1 pt" if d.record.points()==1 else "Tricks · %d pts"%d.record.points()
 	button(d,"shop",tricks if m.skills.size()<M.MAX_SKILLS else "Your tricks",90,-27,170)
@@ -278,14 +281,14 @@ func draw(d):
 	d.hud.draw_rect(Rect2(Vector2.ZERO,d.screen),PAPER)
 	if page=="settings":
 		d.label(at(d,0,-144),"Settings",INK,26)
-		button(d,"calm","Effects · "+("still" if m.calm else "full"),0,-90,288)
-		button(d,"style","Earned looks · "+("on" if m.style else "off"),0,-39,288)
+		button(d,"calm","Effects · "+("still" if m.calm else "full"),0,-99,288)
+		button(d,"style","Earned looks · "+("on" if m.style else "off"),0,-51,288)
+		button(d,"assist","Combat hints · "+("always" if m.assist else "auto"),0,-3,288)
 		if OS.has_feature("android") or OS.has_feature("ios"):
-			button(d,"haptics","Vibration · "+("on" if m.haptics else "off"),0,12,288)
-			d.label(at(d,0,102),"Still effects also silence vibration.",INK,14)
-		else: d.label(at(d,0,12),"Swipe in from outside to fool a guard.",GREEN,16)
+			button(d,"haptics","Vibration · "+("still" if m.calm else ("on" if m.haptics else "off")),0,45,288)
+		else: d.label(at(d,0,45),"Swipe in from outside to fool a guard.",GREEN,16)
 		if ProjectSettings.has_setting("rivalry/privacy"):
-			button(d,"privacy","Privacy Policy",0,63,216)
+			button(d,"privacy","Privacy Policy",0,93,216)
 		button(d,"pause","Back",0,144,180,true)
 	elif page=="challenges":
 		d.challenges.draw(d,self,t)

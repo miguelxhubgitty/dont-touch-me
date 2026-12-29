@@ -1396,6 +1396,11 @@ func check_sound():
 
 func run(room):
 	game = room
+	var rival_checks := preload("check_rival.gd").new()
+	if "--balance" in OS.get_cmdline_user_args():
+		rival_checks.balance(self)
+		get_tree().quit(0)
+		return
 	if DisplayServer.get_name()=="headless": check_sound()
 	game.mixed = false
 	picture = DisplayServer.get_name()!="headless"
@@ -1438,6 +1443,7 @@ func run(room):
 		await exits()
 		await build_six()
 		await initiative()
+		await rival_checks.checks(self)
 		game.taunt_trial = trial
 	print("Checked learning, tea, rematch guard, backing up, earned toy, cooldown, upgrades, settings and timing")
 	print("Checked match directions, pairs, triples, step, guard, perfect break, touch, mouse, pause, both outcomes and replay")

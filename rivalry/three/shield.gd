@@ -107,6 +107,7 @@ func draw(d) -> String:
 	var colour := Color("fff4ce")
 	d.hud.draw_arc(origin,rim+4*d.unit,0,TAU,54,d.TEAL,6*d.unit,true)
 	d.hud.draw_arc(origin,rim+4*d.unit,0,TAU,54,colour,3*d.unit,true)
+	if not d.tactics.rival.guides(d): return ""
 	for dir in [-1,1]:
 		var tip: Vector2 = origin+Vector2.RIGHT*rim*dir*0.72
 		for sign_y in [-1,1]:

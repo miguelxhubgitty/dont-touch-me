@@ -39,7 +39,7 @@ func begin(d, hand: int):
 	from_lane = d.x
 	d.start = d.current
 	speed = 0.81 if d.plan.easy else 1.0
-	d.wind = WIND
+	d.wind = WIND+(0.81 if d.plan.get("dummy_throw",false) else 0.0)
 	d.trick = d.Feint.NONE
 	d.change("brace")
 	d.jab_ready = false
@@ -52,7 +52,7 @@ func recue(d):
 	d.clear_pointer()
 	fresh = false
 	d.change("brace")
-	d.phase = WIND-0.72
+	d.phase = d.wind-0.72
 	d.pose()
 
 func press(d,p: Vector2):
@@ -106,7 +106,8 @@ func step(d,prev: float):
 	match d.mode:
 		"brace":
 			if prev<0.72 and f>=0.72: d.cue("cover",0.90)
-			if f>=WIND:
+			if prev<1.62 and f>=1.62 and d.wind>WIND: d.cue("bait",0.9)
+			if f>=d.wind:
 				d.change("cut")
 				fresh = false
 				d.trace.clear()
@@ -131,8 +132,14 @@ func incoming(d,t: float) -> Vector3:
 	var height := lerpf(0.63,1.35,smoothstep(360,684,d.screen.y/d.unit))
 	return LAUNCH.lerp(RANGE_IN,u)+Vector3.UP*height*4*u*(1-u)
 
+# The balloon stays in his hand. Rewind the pull before the real toss.
+func throw_time(d) -> float:
+	if d.mode!="brace" or d.wind<=WIND or d.phase<=1.62: return d.phase
+	if d.phase<2.07: return lerpf(1.62,1.26,smoothstep(1.62,2.07,d.phase))
+	return d.phase-0.81
+
 func projectile(d):
-	var f: float = d.phase
+	var f := throw_time(d)
 	var at := LAUNCH
 	var spin := 0.0
 	var size := 0.0
@@ -149,6 +156,9 @@ func projectile(d):
 			var pull := sin(PI*smoothstep(1.26,WIND,f))
 			size = lift*(1+0.36*pull)
 			at += Vector3(0.36*pull,-0.36*pull-0.72*(1-lift),-0.54*pull)
+			if d.wind>WIND:
+				var fake := sin(PI*smoothstep(1.44,2.07,d.phase))
+				at += Vector3(-0.45,0.09,1.08)*fake
 			at.x *= side
 			fist = at
 			reach = lift
@@ -198,7 +208,7 @@ func projectile(d):
 	props.swing(d.camera,tip,grip,0.0 if still else amount)
 
 func pose(d) -> Motion.Pose:
-	var f: float = d.phase
+	var f := throw_time(d)
 	var retreat := smoothstep(0,0.63,f) if d.mode=="brace" else 1.0
 	var fort := smoothstep(0.27,0.81,f) if d.mode=="brace" else 1.0
 	var burst := smoothstep(RETURN,RETURN+SPLIT,f) if d.mode=="block" else 0.0
@@ -263,6 +273,7 @@ func draw(d) -> String:
 		var r: float = radius+6*d.unit
 		h.draw_arc(centre,r,0,TAU,64,Color("194969"),7*d.unit,true)
 		h.draw_arc(centre,r,0,TAU,64,d.Model.IVORY,3*d.unit,true)
+		if not d.tactics.rival.guides(d): return ""
 		for sign_x in [-1,1]:
 			var tip := centre+Vector2(r*0.72*sign_x,0)
 			for j in [-1,1]:

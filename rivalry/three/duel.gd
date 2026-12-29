@@ -140,6 +140,7 @@ func checkpoint():
 	record.data.known = tactics.known
 	record.data.bet = tactics.hunch()
 	if mixed: record.data.lean = tactics.lean
+	tactics.rival.save(record.data)
 	record.data.pair = tactics.last_pair
 	record.data.opening = opening
 	record.save()
@@ -195,6 +196,7 @@ func restart_cut():
 		return
 	if mode=="cut":
 		plan.erase("fake")
+		plan.erase("bluff")
 		# The weapon change is over. Replaying it would flash a sword
 		# during a punch or pull the gloves back into the floor.
 		stowing_sword = false
@@ -212,6 +214,7 @@ func direction() -> Vector2:
 	return Steel.CUTS[plan.cuts[cut]]
 
 func prepare():
+	tactics.rival.fatigue = false
 	tempo.surprise = false
 	tempo.predicted = false
 	tempo.offered = false
@@ -239,6 +242,7 @@ func prepare():
 	perfect = false
 	if ranged:
 		plan = {"easy":not practice_return and tactics.relief(),"cuts":[],"hop":-1,"guard":0,"answer":0}
+		tactics.rival.plan_attack(self)
 		feedback = ""
 		shot.begin(self,1 if visit%2==0 else -1)
 		return
@@ -255,6 +259,7 @@ func prepare():
 			plan.fake = Feint.BLADE
 		elif mixed:
 			read_defence()
+	tactics.rival.plan_attack(self)
 	if plan.has("fake"):
 		# A remembered centre tap must still produce a visible shield.
 		plan.bait_guard = -1 if not tactics.replies.is_empty() and tactics.replies.back()<0 else 1
@@ -266,7 +271,9 @@ func prepare():
 # Commit before the sword lifts. A range change always finishes a pair,
 # and a perfect first parry can break it just like a second cut.
 func read_defence():
-	if plan.easy: return
+	if plan.easy:
+		if tactics.rival.level>=2 and tactics.blob-tactics.you>=3 and exchanges%3==0: boasting = true
+		return
 	# Showing off leaves him open. He cannot change his mind after the wind-up.
 	if (record.data.run>=2 and tactics.turns==2) or (tactics.blob-tactics.you>=3 and exchanges%3==0):
 		boasting = true
@@ -376,6 +383,7 @@ func brace():
 		gloves.windup(plan.cuts[cut],hand if cut==0 else -hand,x)
 		if cut==0 and not plan.get("rush",false) and not plan.get("counter",false): wind += 0.36
 	if trick!=Feint.NONE: wind = Feint.RESET+Feint.RELOAD
+	elif cut==0: wind += plan.get("hold",0.0)
 	tempo.windup(self)
 	change("brace")
 	if not paused: cue("equip",0.9+0.09*cut)
@@ -481,15 +489,16 @@ func deflect():
 	if not perfect and caught>=PERFECT-0.09 and not boxing:
 		perfect = tricks.use(self,Memory.MASTER)
 	if mixed and not boxing: parry_run += 1
-	var switch_range := plan.has("finish")
+	var switch_range: bool = plan.has("finish") and cut==plan.cuts.size()-1
 	more = not perfect and (switch_range or cut+1<plan.cuts.size())
 	if mixed: tempo.block()
+	tactics.rival.parry(caught,perfect)
 	tactics.blocked(not boxing and cut==1 and plan.cuts.size()==2)
 	guard = plan.guard if not more and not perfect else 0
 	if took_bait and not more and not perfect:
 		guard = plan.bait_guard
 	if guard: tactics.reveal_guard(guard)
-	if buckler.eligible(self):
+	if buckler.eligible(self) or (plan.get("pressure_guard",false) and not more and not perfect and not boxing):
 		buckler.raised = true
 		buckler.spent = true
 		if not guard: guard = 1 if plan.cuts[0]%2==0 else -1
@@ -542,6 +551,7 @@ func resolve(outcome: String):
 		if mode!="toy": wary = false
 	if mixed and not practice_feints: tactics.remember(outcome,gesture,ranged and shot.soaked)
 	tactics.resolve(outcome)
+	tactics.rival.outcome(self,outcome)
 	if practice_return:
 		change(outcome)
 		if outcome=="hit": cue("touch",1.17)
@@ -706,6 +716,8 @@ func press(p: Vector2):
 		greeting = record.data.bet
 		if mixed and greeting==0 and absi(record.data.lean)>=5: greeting = signi(record.data.lean)
 		tactics = Tactics.new(opening,record.data.known,greeting,record.data.pair)
+		if mixed and not practice_feints and not ProjectSettings.get_setting("rivalry/fresh",false) and not "--fresh" in OS.get_cmdline_user_args():
+			tactics.rival.start(record.data)
 		toy_cooldown = 0.0
 		tactics.lean = clampi(record.data.lean,-7,7) if mixed else 0
 		opening = tactics.leads[0]
@@ -744,7 +756,7 @@ func press(p: Vector2):
 	if mode=="brace":
 		wind_origin = p
 		tempo.armed = tempo.live(self) and not on_body(p)
-		if boxing and bait_live() and gloves.on_bait(self,p):
+		if bait_live() and ((boxing and gloves.on_bait(self,p)) or (trick==Feint.BLUFF and on_body(p))):
 			took_bait = true
 			rushed = true
 	if mode=="cut" and boxing and gloves.punch==gloves.JAB:
@@ -820,7 +832,7 @@ func step(delta: float):
 		"block":
 			if phase>=(gloves.RECOVER if boxing else RECOVER):
 				if more:
-					if plan.has("finish"):
+					if plan.has("finish") and cut==plan.cuts.size()-1:
 						close_in()
 					else:
 						cut += 1
@@ -886,7 +898,8 @@ func step(delta: float):
 func close_in():
 	# Keep this exchange's score, pointer and cooldown. Wind up from
 	# the real recoil and use the same close-range lead as an ordinary punch.
-	plan = {"cuts":[plan.finish],"hop":-1,"guard":0,"easy":false,"answer":0,"rush":true}
+	plan = {"cuts":[plan.finish],"hop":-1,"guard":0,"easy":false,"answer":0,"rush":true,"bait_guard":plan.get("bait_guard",1)}
+	cut = 0
 	boxing = true
 	drawing_sword = false
 	stowing_sword = true
@@ -945,6 +958,8 @@ func pose():
 			if direction()==Vector2.DOWN: p.dip += 0.225*sin(PI*u)
 			if trick==Feint.BLADE:
 				p = Feint.blade(start,direction(),x,phase)
+			elif trick==Feint.BLUFF:
+				p = Feint.bluff(self)
 			elif answer==Tactics.HESITATE and phase>Steel.WIND:
 				var check := sin(PI*clampf((phase-Steel.WIND)/CHECK_BEAT,0,1))
 				p.lid -= 0.54*check
@@ -1123,7 +1138,14 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 	rig.fist.position = Vector3(0,0,1.026*wide)
 	rig.sword.rotation = Vector3(p.dip,p.yaw-p.twist,p.roll)
 	rig.fist.visible = not ranged and not practice_return and not boxing and stow<1.0 and not (mode=="result" and ended_boxing)
-	if stowing_sword and mode=="brace" and phase<0.18 and cut==0:
+	if trick==Feint.DRAW and mode=="brace" and phase<Feint.RESET:
+		# The glove stays tucked until the blade vanishes.
+		var draw := smoothstep(0.0,0.36,phase)*(1-smoothstep(0.63,0.90,phase))
+		rig.fist.visible = draw>0.01
+		rig.shoulder.rotation.y = -0.54*gloves.hand
+		rig.sword.rotation = Vector3(-0.81,-0.45*gloves.hand,1.35+gloves.hand*0.63*draw)
+		rig.fist.scale = Vector3.ONE*maxf(0.01,draw)
+	elif stowing_sword and mode=="brace" and phase<0.18 and cut==0:
 		var tuck := smoothstep(0,0.18,phase)
 		rig.fist.visible = true
 		rig.shoulder.rotation.y = start.twist+signf(start.twist)*0.9*tuck
@@ -1242,6 +1264,7 @@ func draw_hud():
 		scraps.deciding_point(self)
 		return
 	if mixed: Attitude.sweat(self)
+	if mode=="brace" and trick==Feint.BLUFF and plan.get("bluff",-1)==1: Feint.flag(self)
 	if not ranged: draw_trail()
 	if mixed: Player.draw(self)
 	if not record.data.calm and (not ranged or mode=="hit"): foreground()
@@ -1281,6 +1304,7 @@ func draw_hud():
 		label(at,str(count),Model.IVORY,18)
 		label(bar+Vector2(72*side,0)*unit,"You" if player else "Blob",ink,16)
 	var hint := ""
+	var help := tactics.rival.guides(self)
 	var color := Model.INK
 	match mode:
 		"notice": hint = remark(greeting)
@@ -1288,12 +1312,12 @@ func draw_hud():
 			# Name the gesture when the target accepts it, in sync with the guide.
 			if cut>0 or plan.get("rush",false): hint = "Again!"
 			elif plan.get("counter",false): hint = "He counters!"
-			if mode=="cut" and phase>=OPEN:
+			if help and mode=="cut" and phase>=OPEN:
 				if boxing: hint = gloves.HELP[gloves.punch]
-				elif tactics.blocks<3 or tactics.misses>0 or plan.easy: hint = "Swipe across the blade"
-			if boxing and mode=="cut" and phase>=OPEN:
+				elif record.data.assist or tactics.blocks<3 or tactics.misses>0 or plan.easy: hint = "Swipe across the blade"
+			if tactics.rival.arrows(self) and boxing and mode=="cut" and phase>=OPEN:
 				gloves.guide(self)
-			elif not ranged and mixed and mode=="cut" and phase>=OPEN:
+			elif tactics.rival.arrows(self) and not boxing and not ranged and mixed and mode=="cut" and phase>=OPEN:
 				var center := steel.edge[0].lerp(steel.edge[1],0.54)
 				var normal := steel.edge[0].direction_to(steel.edge[1]).orthogonal()
 				for side in [-1,1]:
@@ -1302,9 +1326,11 @@ func draw_hud():
 						hud.draw_line(arrow,arrow+(-side*normal+normal.orthogonal()*tip)*8*unit,TEAL,3*unit,true)
 			if feedback!="" and feedback_until>clock: hint = feedback
 			if tempo.live(self):
-				tempo.guide(self)
-				hint = "Swipe in to strike first!"
-				if record.data.rush_side: hint = "Swipe in from the left!" if record.data.rush_side>0 else "Swipe in from the right!"
+				hint = "Strike first!"
+				if help:
+					tempo.guide(self)
+					hint = "Swipe in to strike first!"
+					if record.data.rush_side: hint = "Swipe in from the left!" if record.data.rush_side>0 else "Swipe in from the right!"
 			if mixed and offer_toy(): draw_offer()
 			elif mixed and mode=="brace" and (boxing or cut>0) and not feinting() and toy_cooldown>0:
 				label(Vector2(mid,safe_top+78*unit),"Duck in %d s" % ceili(toy_cooldown),TEAL,15)
@@ -1316,7 +1342,7 @@ func draw_hud():
 		"block","hop":
 			if more: hint = "Again!"
 			elif perfect: hint = "Perfect!"
-			if tempo.ready and not ranged: hint = "Rush ready · Watch for arrows"
+			if tempo.ready and not ranged: hint = "Rush ready · Watch for arrows" if help else "Rush ready"
 		"reply":
 			color = TEAL
 			hint = "Tap the open side!" if guard else ("Perfect! Tap him!" if perfect else "Tap him!")
@@ -1324,6 +1350,7 @@ func draw_hud():
 			if guard and baited: hint = "Fooled him! Tap the gap"
 			if guard and tricks.ready(self,Memory.BREAK): hint = "Swipe the shield or tap the gap"
 			elif boxing and tricks.ready(self,Memory.SLAP): hint = "Swipe in or tap him!"
+			if not help: hint = "Perfect!" if perfect else "Your turn"
 			if offer_toy(): draw_offer()
 		"toy":
 			hint = "He's distracted! Tap him!"

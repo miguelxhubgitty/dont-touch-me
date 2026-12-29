@@ -1,0 +1,254 @@
+extends RefCounted
+## Lab only. Drive the normal input handlers on a real duel, advancing time
+## in steps. Reaction delays are hypotheses, not calibrated player data.
+const Memory := preload("memory.gd")
+const Tactics := preload("tactics.gd")
+var h
+var d
+var id := -1
+var rng := RandomNumberGenerator.new()
+
+func begin(points: int):
+	d.record = Memory.new()
+	d.record.data.proficiency = points
+	d.mixed = true
+	d.paused = false
+	d.slow = false
+	d.ranged = false
+	d.boxing = false
+	d.x = 0
+	d.scraps.show(d,"")
+	d.clear_pointer()
+	d.change("reading")
+	d.pose()
+	h.tap(d.screen/2,id)
+	assert(d.mode=="notice")
+
+func checks(host):
+	h = host
+	d = h.game
+	for i in 6:
+		begin(i*18)
+		assert(d.tactics.rival.level==i+1)
+	var t = d.tactics
+	var r = t.rival
+	for score in [0,3,6,8,9]:
+		t.you = score
+		t.blob = score
+		r.escalate(t)
+		assert(r.stage==[0,3,6,8,9].find(score))
+	assert(not r.guides(d))
+	h.tap(d.menu_at())
+	assert(d.paused)
+	await h.snapshot("rival-pause")
+	await h.page_tap("settings")
+	await h.page_tap("assist")
+	assert(r.guides(d))
+	await h.snapshot("rival-assist")
+	await h.page_tap("assist")
+	await h.page_tap("pause")
+	h.tap(d.button(2).get_center())
+	assert(not d.paused and not r.guides(d))
+	t.misses = 2
+	assert(r.guides(d))
+	t.misses = 0
+	t.last_outcome = "guarded"
+	t.previous_range = t.SWORD
+	assert(t.distance(6,1)==t.CLOSE and t.counter)
+	assert(not d.choose_gloves().cuts.is_empty())
+	assert(t.distance(7,1)==t.SWORD and not t.counter)
+	t.you = 6
+	t.blob = 6
+	r.escalate(t)
+	d.exchanges = 8
+	d.plan = {"cuts":[0],"answer":0,"easy":false,"guard":0,"hop":-1}
+	r.shield_reads = 3
+	r.plan_attack(d)
+	assert(d.plan.guard==-t.covered_side and r.shield_reads==0 and d.plan.pressure_guard)
+	r.shield_reads = 0
+	for i in 3:
+		d.exchanges = 9+i*3
+		d.plan = {"cuts":[0],"answer":0,"easy":false,"guard":0,"hop":-1}
+		r.remembered = 3
+		r.next_pose = i
+		r.plan_attack(d)
+		assert(d.plan.bluff==i and d.plan.has("finish"))
+		d.plan.bait_guard = -1
+		d.cut = 0
+		d.brace()
+		h.advance(0.63)
+		assert(d.bait_live())
+		assert(d.rig.sword.to_global(Vector3(0,0,d.Model.LENGTH)).y>0.09)
+		if i==1: assert(d.rig.sword.to_global(Vector3(0,0,d.Model.LENGTH)).x<d.rig.fist.global_position.x)
+		await h.snapshot("bluff-%d"%i)
+		h.tap(h.body(0))
+		assert(d.mode=="brace" and d.took_bait and t.blob==6 and t.you==6)
+		d.restart_cut()
+		assert(not d.feinting())
+		h.advance(d.wind-d.phase+0.009)
+		assert(d.mode=="cut")
+		for j in d.plan.cuts.size():
+			h.parry(id)
+			if not d.boxing: h.advance(d.wind+0.009)
+		assert(d.mode=="brace" and d.boxing and d.plan.rush)
+		h.advance(d.wind+0.009)
+		h.advance(0.54)
+		if d.gloves.punch==d.gloves.JAB: h.tap(d.gloves.center,id)
+		else: swipe(d.gloves.center,(Vector2.RIGHT if d.gloves.punch==d.gloves.RISE else Vector2.DOWN)*81*d.unit)
+		assert(d.mode=="block" and d.guard!=0)
+		d.boxing = false
+		d.guard = 0
+		d.took_bait = false
+	d.plan = {"cuts":[0,1],"answer":0,"easy":false,"guard":0,"hop":-1,"finish":d.gloves.JAB}
+	d.cut = 0
+	d.brace()
+	for j in 2:
+		assert(d.cut==j and not d.boxing)
+		h.advance(d.wind+0.009)
+		h.parry(id)
+	assert(d.boxing and d.cut==0 and d.gloves.punch==d.gloves.JAB and d.mode=="brace")
+	d.exchanges += 3
+	d.boxing = true
+	t.counter = false
+	d.plan = d.choose_gloves()
+	r.plan_attack(d)
+	d.brace()
+	h.advance(0.45)
+	assert(d.rig.fist.visible and not d.gloves.gloves[0].visible)
+	assert(d.rig.sword.to_global(Vector3(0,0,d.Model.LENGTH)).y>0.09)
+	await h.snapshot("draw-bait")
+	h.advance(0.81)
+	assert(not d.rig.fist.visible and d.gloves.gloves[0].visible)
+	await h.snapshot("draw-answer")
+	d.exchanges += 3
+	d.boxing = false
+	d.ranged = true
+	d.plan = {"easy":false}
+	r.plan_attack(d)
+	d.shot.begin(d,1)
+	h.advance(1.71)
+	await h.snapshot("dummy-throw")
+	assert(d.wind>d.shot.WIND)
+	h.advance(0.45)
+	assert(d.mode=="brace")
+	h.advance(d.wind-d.phase+0.009)
+	assert(d.mode=="cut")
+	r.fast_replies = 3
+	r.shield_reads = 2
+	r.remembered = 2
+	var base := "res://test-round-seven-%s-"%Time.get_ticks_usec()
+	d.record.prefix = base
+	d.checkpoint()
+	var restored := Memory.new()
+	restored.restore(base)
+	assert(restored.data.proficiency==90 and restored.data.eager==3 and restored.data.bypass==2 and restored.data.rhythm==2)
+	for slot in 2:
+		if FileAccess.file_exists(base+str(slot)+".json"):
+			DirAccess.remove_absolute(base+str(slot)+".json")
+	begin(0)
+	t = d.tactics
+	for i in 10: t.rival.parry(0.54,false)
+	t.you = 10
+	t.rival.outcome(d,"hit")
+	assert(d.record.data.proficiency==18 and t.rival.level==1)
+	t.surrendered = true
+	t.rival.outcome(d,"miss")
+	assert(d.record.data.proficiency==18)
+	begin(90)
+	d.tactics.blob = 10
+	d.tactics.rival.outcome(d,"miss")
+	assert(d.record.data.proficiency==81)
+	begin(0)
+	d.mixed = false
+	d.change("reading")
+	d.pose()
+	print("PASS rival bands, counter, stage, assists, five bluffs, interruption, save and rematch")
+
+func swipe(p: Vector2,offset: Vector2):
+	h.send(id,"down",p-offset)
+	h.send(id,"drag",p+offset)
+	h.send(id,"up",p+offset)
+
+func play(band: int,style: int,imprecise: bool) -> Vector3i:
+	begin(band*18)
+	var fakes := 0
+	var fell := false
+	var side := 1
+	# Use one independent latency distribution per style. A fake can cost
+	# attention, but it never directly changes a score.
+	for tick in 540:
+		if d.tactics.over(): return Vector3i(d.tactics.you,d.tactics.blob,fakes)
+		if d.scraps.page!="":
+			d.record.data.news = false
+			d.scraps.show(d,"")
+			d.prepare()
+		match d.mode:
+			"notice": h.advance(1.36)
+			"hop": h.advance(0.39)
+			"brace":
+				var fake: bool = d.trick!=d.Feint.NONE or d.plan.has("dummy_throw")
+				fell = fake and rng.randf() < [0.72,0.45,0.27,1.0][style]
+				if fake: fakes += 1
+				if fell:
+					h.advance(0.63)
+					swipe(h.body(0),Vector2.RIGHT*81*d.unit)
+				h.advance(d.wind-d.phase+0.009)
+			"cut":
+				var delay: float = [0.90,0.81,0.72,0.36][style]+rng.randf_range(-0.36,0.36)
+				if fell: delay += 0.36
+				if d.cut>0: delay += 0.09
+				if d.ranged: delay += 0.54
+				if imprecise:
+					# Recognition and re-aim cost for changes of weapon and axis.
+					if d.plan.has("rush") or d.plan.has("counter") or d.cut>0: delay += 0.135
+					if fake_cost(): delay += 0.09
+				h.advance(maxf(0.18,delay))
+				if d.mode!="cut": continue
+				var error := Vector2.ZERO
+				if imprecise:
+					error = Vector2(rng.randfn(),rng.randfn())*float([18,13.5,9,0][style])*d.unit
+				if style==3:
+					for j in 12:
+						h.tap(h.body(0),id)
+						h.advance(0.09)
+						if d.mode!="cut": break
+				elif d.ranged: swipe(d.shot.centre+error,Vector2.RIGHT*90*d.unit)
+				elif d.boxing:
+					if d.gloves.punch==d.gloves.JAB: h.tap(d.gloves.center+error,id)
+					else: swipe(d.gloves.center+error,(Vector2.RIGHT if d.gloves.punch==d.gloves.RISE else Vector2.DOWN)*72*d.unit)
+				else:
+					var edge: PackedVector2Array = d.steel.edge
+					var angle := rng.randfn(0,0.36) if imprecise else 0.0
+					swipe(edge[0].lerp(edge[1],0.54)+error,edge[0].direction_to(edge[1]).orthogonal().rotated(angle)*54*d.unit)
+				if d.mode=="cut": h.advance(2.16)
+			"block": h.advance(1.35 if d.ranged else 0.54)
+			"reply":
+				h.advance(0.27 if style!=0 else 0.54)
+				if d.guard and rng.randf() < [0.63,0.81,0.90,0.0][style]: side = -d.guard
+				h.tap(h.body(side),id)
+				if d.mode=="reply": h.advance(1.8)
+			"bash","glance": h.advance(1.62)
+			"hit","miss","guarded","escape","away": h.advance(1.71)
+			_: assert(false,d.mode)
+	assert(false,"match did not terminate")
+	return Vector3i.ZERO
+
+func fake_cost() -> bool:
+	return d.trick!=d.Feint.NONE or d.plan.has("dummy_throw")
+
+func balance(host):
+	h = host
+	d = h.game
+	for pair in [[0,0],[2,1],[5,2],[5,3],[0,2],[5,1],[0,0,1],[2,1,1],[5,2,1],[0,2,1],[5,1,1]]:
+		var wins := 0
+		var total := Vector3i.ZERO
+		for i in 36:
+			id = -1 if i%2==0 else 3
+			seed(720+i)
+			rng.seed = 810+i
+			var result := play(pair[0],pair[1],pair.size()==3)
+			assert(maxi(result.x,result.y)==10)
+			total += result
+			wins += int(result.x==10)
+		print("BALANCE band ",pair[0]+1," style ",pair[1]," noise ",pair.size()==3," wins ",wins,"/36 totals player/blob/fakes ",total)
+	print("PASS balance input runs")

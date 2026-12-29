@@ -14,7 +14,11 @@ static func act(d,p) -> float:
 		"brace":
 			if d.trick!=d.Feint.NONE or d.ranged: return 0.0
 			var prep := beat(t,0,d.wind*0.81)
-			if d.boasting:
+			if d.tactics.rival.fatigue:
+				p.lid *= 1-0.72*prep
+				p.lean += 0.27*prep*strength
+				p.squash += 0.18*prep*strength
+			elif d.boasting:
 				grin = prep
 				p.lid *= 1-0.81*prep
 				p.lean -= 0.18*prep*strength

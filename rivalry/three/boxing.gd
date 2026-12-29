@@ -244,6 +244,7 @@ func pose(d,p):
 		if active and out: g.rotation.x = stored_pitch*(1-pull)
 		if fake and d.trick==Feint.JAB and not active: g.rotation.x = -0.504*bait
 		var size := smoothstep(0,0.27,f) if entering else 1.0
+		if fake and d.trick==Feint.DRAW: size = smoothstep(0.72,1.08,f)
 		if out: size = 1.0-smoothstep(0.18,0.54,f)
 		if d.mode=="toy": size = lerpf(stored_scale,1.0,smoothstep(0,0.36,f))
 		var arm := arms[i]
