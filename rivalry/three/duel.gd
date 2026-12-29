@@ -265,7 +265,7 @@ func prepare():
 	tactics.rival.chain(self)
 	if plan.has("fake"):
 		# A remembered centre tap must still produce a visible shield.
-		plan.bait_guard = -1 if not tactics.replies.is_empty() and tactics.replies.back()<0 else 1
+		plan.bait_guard = plan.guard if plan.guard else (-1 if not tactics.replies.is_empty() and tactics.replies.back()<0 else 1)
 	if plan.answer in [Tactics.HESITATE,Tactics.SINGLE,Tactics.SWEEP,Tactics.CHOP]: checkpoint()
 	if plan.hop==0:
 		begin_step()
@@ -341,7 +341,10 @@ func choose_gloves() -> Dictionary:
 	var ready := not easy and exchanges>=tactics.next_trick
 	# Commit the response before the first glove lifts. A player can
 	# deliberately teach the wrong habit and change direction on him.
-	if not practice_feints and ready and guess in [Tactics.SWEEP,Tactics.CHOP]:
+	if not practice_feints and not first and ready and tactics.rival.level>=4 and tactics.rival.pressure>=3 and absi(guess)==1:
+		chosen.guard = guess
+		chosen.answer = guess
+	elif not practice_feints and ready and guess in [Tactics.SWEEP,Tactics.CHOP]:
 		chosen.cuts = [gloves.HOOK if guess==Tactics.SWEEP else gloves.RISE]
 		chosen.answer = guess
 		tactics.spend(guess)

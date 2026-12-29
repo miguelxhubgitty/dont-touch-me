@@ -167,12 +167,50 @@ func checks(host):
 	d.tactics.blob = 10
 	d.tactics.rival.outcome(d,"miss")
 	assert(d.record.data.proficiency==81)
+	await cheek_checks()
 	await pressure_checks()
 	begin(0)
 	d.mixed = false
 	d.change("reading")
 	d.pose()
 	print("PASS rival bands, counter, stage, assists, five bluffs, interruption, save and rematch")
+
+func cheek_checks():
+	for side in [-1,1]:
+		begin(90)
+		var t = d.tactics
+		t.you = 6
+		t.blob = 5
+		t.gloves = 2
+		t.real_turn = 8
+		d.exchanges = 8
+		t.rival.escalate(t)
+		t.observe(side)
+		t.observe(side)
+		assert(t.hunch()==0)
+		t.observe(side)
+		d.plan = t.decide(0)
+		t.rival.shield_reads = 3
+		t.covered_side = side
+		t.rival.plan_attack(d)
+		assert(d.plan.pressure_guard and d.plan.guard==side)
+		d.boxing = true
+		d.plan = d.choose_gloves()
+		t.rival.plan_attack(d)
+		assert(d.plan.guard==side)
+		t.observe(-side)
+		assert(d.plan.guard==side)
+		d.cut = 0
+		d.brace()
+		for i in d.plan.cuts.size():
+			h.advance(d.wind+0.009)
+			h.glove_response(id)
+		assert(d.mode=="reply" and d.guard==side and not d.behind_guard(h.body(-side)))
+		await h.snapshot("boxing-read-%d"%side)
+		h.tap(h.body(-side),id)
+		assert(t.you==7 and d.mode=="hit")
+		t.misses = 2
+		assert(d.choose_gloves().guard==0)
 
 func sword_plan(turn: int):
 	d.exchanges = turn
@@ -261,7 +299,7 @@ func swipe(p: Vector2,offset: Vector2):
 	h.send(id,"drag",p+offset)
 	h.send(id,"up",p+offset)
 
-func play(band: int,style: int,imprecise: bool) -> Vector3i:
+func play(band: int,style: int,imprecise: bool,reply_style := "") -> Vector3i:
 	begin(band*18)
 	var fakes := 0
 	var fell := false
@@ -318,7 +356,10 @@ func play(band: int,style: int,imprecise: bool) -> Vector3i:
 			"block": h.advance(1.35 if d.ranged else 0.54)
 			"reply":
 				h.advance(0.27 if style!=0 else 0.54)
-				if d.guard and rng.randf() < [0.63,0.81,0.90,0.0][style]: side = -d.guard
+				if reply_style=="read":
+					side = -d.guard if d.guard else (1 if d.tactics.you%2 else -1)
+				elif reply_style=="repeat": side = 1
+				elif d.guard and rng.randf() < [0.63,0.81,0.90,0.0][style]: side = -d.guard
 				h.tap(h.body(side),id)
 				if d.mode=="reply": h.advance(1.8)
 			"bash","glance": h.advance(1.62)
@@ -348,4 +389,21 @@ func balance(host):
 			wins += int(result.x==10)
 		print("BALANCE band ",pair[0]+1," style ",pair[1]," noise ",pair.size()==3," wins ",wins,"/36 totals player/blob/fakes ",total)
 		print("Heavy attempts ",charges,". Announced chains of 2/3/4/5 ",sequences.slice(2))
+	# Keep aim and reaction assumptions identical. Only the decision after
+	# a block changes. Count caught taps, points conceded and wins.
+	for band in [0,5]:
+		for choice in ["repeat","read"]:
+			var denied := 0
+			var wins := 0
+			var conceded := 0
+			for i in 36:
+				seed(720+i)
+				rng.seed = 810+i
+				id = -1 if i%2==0 else 3
+				var result := play(band,1,true,choice)
+				assert(maxi(result.x,result.y)==10)
+				denied += d.tactics.catches
+				conceded += result.y
+				wins += int(result.x==10)
+			print("REPLY band ",band+1," ",choice," wins ",wins,"/36 catches ",denied," conceded ",conceded)
 	print("PASS balance input runs")

@@ -72,6 +72,10 @@ func over() -> bool:
 func hunch() -> int:
 	if inherited and not over(): return inherited
 	if broken>=2: return SINGLE
+	# Experienced rivals can act on three identical completed pokes. A
+	# change of side, an ambiguous centre or a recovery turn still matters.
+	if rival.level>=4 and rival.pressure>=3 and replies.size()==3 and replies[0] and replies.count(replies[0])==3:
+		return replies[0]
 	if replies.size()==4:
 		for side in [-1,1]:
 			if replies.count(side)>=3: return side
@@ -216,7 +220,7 @@ func decide(x: float) -> Dictionary:
 
 func reveal_guard(side: int):
 	covered_side = side
-	if lean*side>0: lean -= side*2
+	if lean*side>0: lean -= side*mini(2,absi(lean))
 	spend(side)
 
 func observe(side: int):

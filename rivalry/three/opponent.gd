@@ -192,7 +192,8 @@ func plan_attack(d):
 		# Show the large shield on recovery. A covered tap now earns a
 		# bash, but the gap, a perfect block and the player's tricks work.
 		a.pressure_guard = true
-		a.guard = -t.covered_side if shield_reads>=2 else (signi(t.lean) if t.lean else t.covered_side)
+		if not a.guard:
+			a.guard = -t.covered_side if shield_reads>=2 else (signi(t.lean) if t.lean else t.covered_side)
 		last_bash = turn
 		fast_replies = 0
 		shield_reads = 0
