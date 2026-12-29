@@ -1322,6 +1322,8 @@ func draw_hud():
 	if not ranged: draw_trail()
 	if mixed: Player.draw(self)
 	if not record.data.calm and (not ranged or mode=="hit"): foreground()
+	# A vertical miss can pass behind both messages on a tall screen.
+	var vertical_miss: bool = mode=="miss" and not ranged and not boxing and not buckler.missed and not record.data.calm and direction().x==0
 	if mixed:
 		if mode=="notice" and visit>0:
 			scraps.tally(self,78+safe_top/unit)
@@ -1338,8 +1340,10 @@ func draw_hud():
 			for i in 10:
 				var pip := Vector2(screen.x/2+(i-4.5)*12*unit,safe_top+93*unit)
 				hud.draw_circle(pip,4*unit,Model.BRASS if i<value or value==0 else Color("e4d7c7"),true,-1,true)
-		if mode=="miss" and tactics.misses>=2:
-			label(Vector2(screen.x/2,safe_top+78*unit),"Try Slower play in the … menu",RUST,15)
+		if mode=="miss" and not slow and tactics.misses==2:
+			var tip := Vector2(screen.x/2,safe_top+78*unit)
+			if vertical_miss: scraps.backing(self,tip,252,27)
+			label(tip,"Try Slower play in the … menu",RUST,15)
 	var mid := screen.x/2
 	var bar := Vector2(mid,safe_top+33*unit)
 	var steel_clash: bool = mixed and mode=="block" and not boxing and not ranged and phase<RECOVER and not record.data.calm
@@ -1477,6 +1481,7 @@ func draw_hud():
 	if hint!="":
 		var line := Vector2(mid,minf(screen.y-safe_bottom-26*unit,screen.y/2+216*unit))
 		if steel_clash: scraps.backing(self,line,99,36)
+		elif vertical_miss: scraps.backing(self,line,180 if plan.has("heavy") else 135,36)
 		label(line,hint,color,22 if mode=="result" else 18)
 	if mode!="block" or phase<RECOVER: draw_contact(not ranged and not boxing and not record.data.calm)
 	if mixed:

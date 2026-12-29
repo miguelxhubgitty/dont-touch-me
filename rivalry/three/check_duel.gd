@@ -585,6 +585,14 @@ func combined(win: bool):
 			tap(body(1),id)
 			assert(game.mode=="hit")
 			if turn<2: await snapshot("glove-tap" if game.boxing else "pommel-tap")
+		if picture and not win and turn==1:
+			assert(game.mode=="miss" and game.tactics.misses==2)
+			await snapshot("speed-hint")
+			game.slow = true
+			game.hud.queue_redraw()
+			await snapshot("already-slow")
+			game.slow = false
+			game.hud.queue_redraw()
 		if turn==2:
 			advance(0.45)
 			await snapshot("frustrated" if win else "pleased")
