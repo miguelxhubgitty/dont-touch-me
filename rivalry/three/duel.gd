@@ -6,6 +6,8 @@ const Tactics := preload("tactics.gd")
 const Memory := preload("memory.gd")
 const Pastime := preload("pastime.gd")
 const CHECK_BEAT := 0.45
+const QUICK_CHARGE := 0.45
+const HEAVY_HOLD := 0.36
 const PERFECT := 0.81
 const MIN_CROSS := 0.81
 const STEP := 0.45
@@ -402,7 +404,8 @@ func brace():
 		if cut==0 and not plan.get("rush",false) and not plan.get("counter",false): wind += 0.36
 	if trick!=Feint.NONE: wind = Feint.RESET+Feint.RELOAD
 	elif cut==0: wind += plan.get("hold",0.0)
-	if plan.has("heavy"): wind += 0.63
+	if plan.has("heavy"):
+		wind += QUICK_CHARGE+(HEAVY_HOLD if plan.held else 0.0) if plan.has("held") else 0.63
 	elif plan.has("chain") and cut>0: wind = 0.18
 	tempo.windup(self)
 	change("brace")
@@ -1009,6 +1012,11 @@ func pose():
 			var answer: int = plan.get("answer",0)
 			var delay := Feint.RESET if trick!=Feint.NONE else 0.0
 			var u := clampf((phase-delay)/(Steel.WIND if answer==Tactics.HESITATE else wind-delay),0,1)
+			if plan.get("held",false):
+				# Ease to a stop at peak compression and release into the
+				# ordinary loaded pose. The live trajectory stays identical.
+				var hold := HEAVY_HOLD*smoothstep(0.54,1.08,phase)
+				u = clampf((phase-hold)/(wind-HEAVY_HOLD),0,1)
 			p = start.toward(Motion.loaded(direction(),x),smoothstep(0.0,0.9,u))
 			p.squash += 0.063*sin(TAU*u)*sin(PI*u)
 			p.lift -= 0.09*sin(PI*u)

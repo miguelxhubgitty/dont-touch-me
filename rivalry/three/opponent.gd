@@ -7,6 +7,7 @@ const HEAVIES := [0,0,1,2,3,4]
 const MAX_CUTS := [2,2,3,3,4,5]
 var pace := 1.0
 var heavy_count := 0
+var hold_heavy := false
 var last_heavy := -9
 var last_extended := -9
 var mistakes := 0
@@ -181,6 +182,11 @@ func charge(d) -> bool:
 	if level<3 or heavy_count>=HEAVIES[level-1] or d.exchanges<3: return false
 	if a.easy or a.answer!=0 or d.tactics.blob>=8 or d.exchanges-last_heavy<3: return false
 	a.heavy = true
+	if level==6:
+		# Check an eager defender on the first charge. Change rhythm on the
+		# next one. Store the decision so a re-cue never toggles the beat.
+		hold_heavy = (remembered>=2 or d.early_swings>=2) if heavy_count==0 else not hold_heavy
+		a.held = hold_heavy
 	a.cuts.resize(1)
 	a.hop = -1
 	last_heavy = d.exchanges

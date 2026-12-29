@@ -171,6 +171,7 @@ func checks(host):
 	await pressure_checks()
 	await paired_swipes()
 	await learned_opener()
+	await heavy_rhythm()
 	begin(0)
 	d.mixed = false
 	d.change("reading")
@@ -324,6 +325,39 @@ func learned_opener():
 	d.plan.answer = 1
 	assert(not rival.read_sword(d))
 	print("PASS Nemesis learned lead, cooldown, relief, committed answer, range switch and recovery")
+
+func heavy_rhythm():
+	for early in [false,true]:
+		begin(90)
+		var r = d.tactics.rival
+		r.remembered = 2 if early else 0
+		var first_wind := 0.0
+		for turn in [3,6]:
+			sword_plan(turn)
+			assert(r.charge(d))
+			var held: bool = early==(turn==3)
+			assert(d.plan.held==held)
+			d.brace()
+			var wind: float = d.wind
+			if turn==3: first_wind = wind
+			else: assert(is_equal_approx(absf(first_wind-wind),0.36))
+			h.advance(0.81/r.pace)
+			if turn==3: await h.snapshot("charge-hold" if held else "charge-direct")
+			h.advance((wind-0.81)/r.pace-0.009)
+			assert(d.mode=="brace")
+			h.advance(0.018)
+			assert(d.mode=="cut")
+			d.restart_cut()
+			assert(d.wind==wind and d.plan.held==held)
+			h.advance(wind)
+			h.advance(1.071)
+			assert(d.mode=="cut" and d.tactics.blob==0)
+			cross_sword(false)
+			assert(d.mode=="block" and d.perfect)
+			h.advance(d.RECOVER)
+			assert(d.mode=="reply")
+		assert(r.heavy_count==2)
+	print("PASS Nemesis heavy rhythms, re-cue and unchanged late defense")
 
 func pressure_checks():
 	for i in 6:
