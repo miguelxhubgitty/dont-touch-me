@@ -1194,9 +1194,8 @@ func apply_pose(p: Motion.Pose, shield: float, stow: float, reset: float):
 	hud.queue_redraw()
 
 func screen_point(along: float) -> Vector2:
-	# Project the same line through the visible guard and tip for swipes
-	# and arrows. The original horizontal stroke uses its original edge.
-	if mode in ["cut","miss"] and not boxing and not ranged and direction().y!=0:
+	# Project the line through the visible guard and tip for all eight cuts.
+	if mode in ["cut","miss"] and not boxing and not ranged and aimed():
 		var fraction := (along-Motion.GUARD)/(Model.LENGTH-Motion.GUARD)
 		return camera.unproject_position(rig.sword.to_global(Vector3(0,Model.TIP.y*fraction,along)))
 	return super.screen_point(along)

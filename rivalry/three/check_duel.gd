@@ -47,9 +47,18 @@ func all_cuts():
 			game.cut = 0
 			game.brace()
 			advance(game.wind)
+			var d: Vector2 = game.direction()
+			var heading := d.normalized()
+			# The blade's narrow local X axis is normal to its cutting plane.
+			# A broadside sword can pass the tip and swipe tests on its own.
+			var normal := eye.basis*Vector3(heading.y,heading.x,0)
+			var loaded_face: Vector3 = game.rig.sword.global_basis.x
+			assert(absf(absf(loaded_face.dot(normal))-cos(deg_to_rad(9.0)))<0.001)
 			if origin==0: await snapshot("wind-%d"%i)
 			# Both brass end caps must stay above the floor through the low draw.
 			for frame in 9:
+				var launch: Vector2 = game.visible_tip()
+				margin = minf(margin,minf(launch.x,game.screen.x-launch.x)/game.unit)
 				for side in [-1,1]:
 					var cap: Vector3 = game.rig.sword.to_global(Vector3(0,side*0.405,0.269))
 					assert(cap.y>0.09)
@@ -57,8 +66,6 @@ func all_cuts():
 			var first: Vector2 = game.screen_point(game.rig.LENGTH)
 			var closest := INF
 			var best := -1
-			var d: Vector2 = game.direction()
-			var heading := d.normalized()
 			var last_tip := first
 			for sample in 55:
 				assert(game.camera.global_transform.is_equal_approx(eye))
@@ -75,13 +82,18 @@ func all_cuts():
 				margin = minf(margin,clearance/game.unit)
 				var a: Vector2 = game.steel.edge[0]
 				var b: Vector2 = game.steel.edge[1]
+				var guard: Vector2 = game.screen_point(game.Motion.GUARD)
+				assert(absf(game.rig.sword.global_basis.x.dot(normal))>0.9999)
+				assert(guard.direction_to(tip).dot(-heading)>0.999)
+				assert(a.direction_to(b).dot(-heading)>0.999)
+				assert(absf((tip-centre).cross(heading))<game.unit)
+				for side in [-1,1]:
+					var cap: Vector3 = game.rig.sword.to_global(Vector3(0,side*0.405,0.269))
+					assert(cap.y>0.09)
+					if d==Vector2.UP:
+						var top: Vector2 = game.camera.unproject_position(cap+Vector3.UP*0.09)
+						assert(top.y>60*game.unit)
 				if d.y!=0:
-					# The real mesh must advertise the same direction as the
-					# swipe target all the way to the player's viewpoint.
-					var guard: Vector2 = game.screen_point(game.Motion.GUARD)
-					assert(guard.direction_to(tip).dot(-heading)>0.999)
-					assert(a.direction_to(b).dot(-heading)>0.999)
-					assert(absf((tip-centre).cross(heading))<game.unit)
 					assert((tip-last_tip).dot(heading)>=-0.01)
 					last_tip = tip
 				assert(a.distance_to(game.screen_point(0.387))<0.01)
@@ -105,9 +117,8 @@ func all_cuts():
 			advance(0.081)
 			if origin==0: await snapshot("miss-%d"%i)
 			var travel: Vector2 = game.screen_point(game.rig.LENGTH)-first
-			if d.y!=0:
-				assert(game.visible_tip().distance_to(first+travel)<0.01)
-				assert(absf(travel.cross(heading))<game.unit)
+			assert(game.visible_tip().distance_to(first+travel)<0.01)
+			assert(absf(travel.cross(heading))<game.unit)
 			if d.x!=0: assert(travel.x*d.x>135*game.unit)
 			if d.y!=0: assert(travel.y*d.y>90*game.unit)
 			for frame in 36:
